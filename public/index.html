@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=4.6">
+    <link rel="stylesheet" href="style.css?v=4.7">
     <link rel="manifest" href="manifest.json">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -307,6 +307,17 @@
                 <span>Direct</span>
                 <span id="dm-tab-badge" class="lobby-tab-badge hidden">0</span>
             </button>
+            <button id="tab-lobby-games" class="lobby-tab-btn" role="tab" aria-selected="false" type="button">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="6" width="20" height="12" rx="6"></rect>
+                    <line x1="6" y1="12" x2="10" y2="12"></line>
+                    <line x1="8" y1="10" x2="8" y2="14"></line>
+                    <circle cx="15.5" cy="10.5" r="1" fill="currentColor"></circle>
+                    <circle cx="17.5" cy="13.5" r="1" fill="currentColor"></circle>
+                </svg>
+                <span>Play AI</span>
+            </button>
         </div>
 
         <div class="rooms-container">
@@ -337,7 +348,7 @@
                             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                         </svg></div>
                     <h4 class="empty-rooms-title">No rooms available</h4>
-                    <p class="empty-rooms-sub">Create a brand new room to start chatting with friends or AI!</p>
+                    <p class="empty-rooms-sub">Create a brand new room to start chatting with friends!</p>
                 </div>
             </div>
 
@@ -371,6 +382,112 @@
                     </div>
                     <h4 class="empty-rooms-title">No Direct Messages yet</h4>
                     <p class="empty-rooms-sub">Tap someone above or tap any avatar in a room to send a private DM!</p>
+                </div>
+            </div>
+
+            <!-- Play with AI Arcade Panel (Zero Limits, Anyone Can Play!) -->
+            <div id="play-ai-panel" class="lobby-tab-panel play-ai-panel hidden">
+                <div class="play-ai-hero-card">
+                    <div class="play-ai-hero-lead">
+                        <div class="play-ai-avatar-wrap">
+                            <img src="/ai-icon.svg" alt="KittBot AI" class="play-ai-avatar">
+                            <span class="play-ai-live-dot"></span>
+                        </div>
+                        <div class="play-ai-hero-meta">
+                            <h3 class="play-ai-hero-title">Play with KittBot AI</h3>
+                            <p class="play-ai-hero-sub">Unlimited built-in game AI — play anytime!</p>
+                        </div>
+                    </div>
+                    <button id="play-ai-reset-scores-btn" class="clean-subtle-btn play-ai-reset-btn" type="button"
+                        title="Reset Session Scores" aria-label="Reset Session Scores">Reset</button>
+                </div>
+
+                <div class="play-ai-scoreboard" aria-label="Game Scoreboard">
+                    <div class="play-ai-score-pill score-you">
+                        <span class="score-label">You</span>
+                        <span id="play-ai-score-you" class="score-value">0</span>
+                    </div>
+                    <div class="play-ai-score-pill score-draw">
+                        <span class="score-label">Draws</span>
+                        <span id="play-ai-score-draw" class="score-value">0</span>
+                    </div>
+                    <div class="play-ai-score-pill score-ai">
+                        <span class="score-label">KittBot</span>
+                        <span id="play-ai-score-ai" class="score-value">0</span>
+                    </div>
+                </div>
+
+                <div class="play-ai-game-tabs" role="tablist" aria-label="Choose AI Game">
+                    <button class="play-ai-game-pill active" data-game="xox" type="button" role="tab" aria-selected="true">
+                        <span>❌</span><span>Tic-Tac-Toe</span>
+                    </button>
+                    <button class="play-ai-game-pill" data-game="c4" type="button" role="tab" aria-selected="false">
+                        <span>🔴</span><span>Connect 4</span>
+                    </button>
+                    <button class="play-ai-game-pill" data-game="rps" type="button" role="tab" aria-selected="false">
+                        <span>✊</span><span>RPS Match</span>
+                    </button>
+                </div>
+
+                <div class="play-ai-card">
+                    <div class="play-ai-controls-row">
+                        <div class="play-ai-diff-pills" role="group" aria-label="AI Difficulty">
+                            <button class="play-ai-diff-btn" data-diff="easy" type="button">Casual</button>
+                            <button class="play-ai-diff-btn active" data-diff="medium" type="button">Smart</button>
+                            <button class="play-ai-diff-btn" data-diff="hard" type="button">Pro</button>
+                        </div>
+                        <button id="play-ai-starter-btn" class="play-ai-starter-btn" type="button"
+                            title="Switch who goes first">You First</button>
+                    </div>
+
+                    <div id="play-ai-status" class="play-ai-status-banner">Your turn! Tap any square to start.</div>
+
+                    <div id="play-ai-stage" class="play-ai-stage">
+                        <!-- 1. Tic-Tac-Toe -->
+                        <div id="arcade-xox-view" class="arcade-game-view">
+                            <div id="arcade-xox-grid" class="arcade-xox-grid" role="grid" aria-label="Tic-Tac-Toe Board"></div>
+                        </div>
+
+                        <!-- 2. Connect 4 -->
+                        <div id="arcade-c4-view" class="arcade-game-view hidden">
+                            <div id="arcade-c4-grid" class="arcade-c4-grid" role="grid" aria-label="Connect 4 Board"></div>
+                        </div>
+
+                        <!-- 3. Rock Paper Scissors Best of 5 -->
+                        <div id="arcade-rps-view" class="arcade-game-view hidden">
+                            <div id="rps-match-header" class="rps-match-header">Best of 5 • Round 1</div>
+                            <div class="rps-arena">
+                                <div class="rps-fighter-box">
+                                    <span class="rps-fighter-name">You</span>
+                                    <div id="rps-you-pick" class="rps-pick-orb">❔</div>
+                                </div>
+                                <div class="rps-vs-badge">VS</div>
+                                <div class="rps-fighter-box">
+                                    <span class="rps-fighter-name">KittBot</span>
+                                    <div id="rps-ai-pick" class="rps-pick-orb">🤖</div>
+                                </div>
+                            </div>
+                            <div id="rps-round-result" class="rps-round-result">Choose Rock, Paper, or Scissors!</div>
+                            <div class="rps-choices-row">
+                                <button class="rps-choice-btn" data-move="rock" type="button" aria-label="Choose Rock">
+                                    <span class="rps-emoji">✊</span>
+                                    <span>Rock</span>
+                                </button>
+                                <button class="rps-choice-btn" data-move="paper" type="button" aria-label="Choose Paper">
+                                    <span class="rps-emoji">✋</span>
+                                    <span>Paper</span>
+                                </button>
+                                <button class="rps-choice-btn" data-move="scissors" type="button" aria-label="Choose Scissors">
+                                    <span class="rps-emoji">✌️</span>
+                                    <span>Scissors</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="play-ai-footer-actions">
+                        <button id="play-ai-new-round-btn" class="primary-btn play-ai-rematch-btn" type="button">New Game</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1558,24 +1675,6 @@
                         <button id="btn-clear-cache" class="clean-subtle-btn danger" title="Clear Offline Cache"
                             aria-label="Clear Offline Cache" type="button">Clear</button>
                     </div>
-
-                    <div class="clean-row">
-                        <div class="clean-row-lead">
-                            <div class="clean-icon-box icon-ai">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2">
-                                    <polygon
-                                        points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                                </svg>
-                            </div>
-                            <label for="toggle-ai-chat" class="clean-label">AI Assistant</label>
-                        </div>
-                        <label class="switch" for="toggle-ai-chat">
-                            <input type="checkbox" id="toggle-ai-chat" title="Toggle AI Assistant"
-                                aria-label="Toggle AI Assistant">
-                            <span class="slider"></span>
-                        </label>
-                    </div>
                 </div>
             </div>
 
@@ -1853,23 +1952,25 @@
     </div>
 
 
-    <!-- Private AI Disabled Notice Modal -->
-    <div id="ai-disabled-modal" class="modal hidden">
-        <div class="modal-content form-modal modal-content--centered">
+    <!-- Tic-Tac-Toe Mode Picker Modal -->
+    <div id="xox-mode-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="xox-mode-title">
+        <div class="modal-content form-modal modal-content--centered xox-mode-card">
             <div class="modal-drag-pill"></div>
             <div class="ai-modal-icon-wrap">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                </svg>
+                <img src="/ai-icon.svg" alt="KittBot AI" style="width: 34px; height: 34px; border-radius: 50%;">
             </div>
-            <h3>Private AI is Turned Off</h3>
+            <h3 id="xox-mode-title">Start Tic-Tac-Toe</h3>
             <p class="modal-subtitle modal-subtitle--ai">
-                AI is <strong>disabled by default</strong> for maximum privacy. When enabled in Settings, your conversations in AI Lounge and with @Bot are <strong>100% private to you</strong> and never visible to other users.
+                Play instantly against built-in <strong>KittBot AI</strong> with no limits, or challenge someone in this chat!
             </p>
-            <div class="ai-modal-actions">
-                <button type="button" class="icon-btn cancel-btn ai-modal-btn" id="btn-cancel-ai-modal">Cancel</button>
-                <button type="button" class="primary-btn ai-modal-btn ai-modal-btn--primary" id="btn-enable-ai-modal">Open Settings</button>
+            <div class="xox-mode-actions">
+                <button type="button" class="primary-btn xox-mode-btn" id="btn-xox-vs-ai">
+                    <span>🤖 Play vs KittBot AI</span>
+                </button>
+                <button type="button" class="secondary-btn xox-mode-btn" id="btn-xox-vs-friend">
+                    <span>👥 Challenge Friend in Chat</span>
+                </button>
+                <button type="button" class="icon-btn cancel-btn xox-mode-cancel-btn" id="btn-cancel-xox-mode">Cancel</button>
             </div>
         </div>
     </div>
@@ -1899,7 +2000,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=4.6" defer></script>
+    <script src="script.js?v=4.7" defer></script>
 </body>
 
 </html>

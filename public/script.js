@@ -129,7 +129,7 @@ function getInlineSvgAvatar(name) {
 function getSafeAvatarUrl(avatar, name) {
     const cleanName = String(name || 'Alex').trim() || 'Alex';
     const alphaName = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const isBot = cleanName === '🤖 Bot' || alphaName === 'bot' || alphaName === 'chitchatai' || alphaName === 'chitchatbot' || alphaName === 'kittchatai' || alphaName === 'kittchatbot';
+    const isBot = cleanName === '🤖 Bot' || cleanName === '🤖 KittBot' || alphaName === 'bot' || alphaName === 'kittbot' || alphaName === 'chitchatai' || alphaName === 'chitchatbot' || alphaName === 'kittchatai' || alphaName === 'kittchatbot';
     if (isBot) {
         return '/ai-icon.svg';
     }
@@ -154,7 +154,7 @@ window.handleAvatarError = function(img, name) {
     img.onerror = null;
     const cleanName = String(name || 'Alex').trim();
     const alphaName = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (cleanName === '🤖 Bot' || alphaName === 'bot' || alphaName === 'chitchatai' || alphaName === 'chitchatbot' || alphaName === 'kittchatai' || alphaName === 'kittchatbot') {
+    if (cleanName === '🤖 Bot' || cleanName === '🤖 KittBot' || alphaName === 'bot' || alphaName === 'kittbot' || alphaName === 'chitchatai' || alphaName === 'chitchatbot' || alphaName === 'kittchatai' || alphaName === 'kittchatbot') {
         img.src = '/ai-icon.svg';
         return;
     }
@@ -456,8 +456,7 @@ let editingMsgId = null;
 let isGhostMode = false;
 let unreadCounts = Object.create(null);
 const defaultRooms = [
-    { id: 'lobby', name: 'Lobby', logo: '/icon.svg', isPrivate: 0 },
-    { id: 'ai_lounge', name: 'AI Lounge', logo: '/ai-icon.svg', isPrivate: 0 }
+    { id: 'lobby', name: 'Lobby', logo: '/icon.svg', isPrivate: 0 }
 ];
 let globalRoomList = [...defaultRooms];
 let currentlyTyping = new Map();
@@ -1842,78 +1841,7 @@ if (clearCacheBtn) {
     };
 }
 
-// ==========================================
-// 🤖 Private AI Assistant Controls (Default OFF)
-// ==========================================
-function isAiAssistantEnabled() {
-    return localStorage.getItem('chitchat_ai_enabled') === 'true'; // Default is false!
-}
-
-const toggleAiChat = document.getElementById('toggle-ai-chat');
-
-function updateAiSettingsUI() {
-    const enabled = isAiAssistantEnabled();
-    if (toggleAiChat) toggleAiChat.checked = enabled;
-}
-
-if (toggleAiChat) {
-    toggleAiChat.addEventListener('change', (e) => {
-        hapticFeedback('light');
-        const enabled = e.target.checked;
-        localStorage.setItem('chitchat_ai_enabled', enabled ? 'true' : 'false');
-        updateAiSettingsUI();
-        renderRoomList();
-        if (!enabled && activeRoomId === 'ai_lounge') {
-            if (socket) socket.emit('leave room');
-            activeRoomId = null;
-            if (chatScreen) chatScreen.classList.add('hidden');
-            if (roomListScreen) roomListScreen.classList.remove('hidden');
-            try { history.pushState({ screen: 'lobby' }, '', '#lobby'); } catch (err) { }
-        }
-        showToast(enabled ? '✨ AI Assistant enabled' : 'AI Assistant turned off');
-    });
-}
-updateAiSettingsUI();
-
-// AI Disabled Modal Handlers
-const aiDisabledModal = document.getElementById('ai-disabled-modal');
-const btnCancelAiModal = document.getElementById('btn-cancel-ai-modal');
-const btnEnableAiModal = document.getElementById('btn-enable-ai-modal');
-
-function showAiDisabledModal() {
-    if (aiDisabledModal) aiDisabledModal.classList.remove('hidden');
-}
-
-if (btnCancelAiModal) {
-    btnCancelAiModal.onclick = () => {
-        if (aiDisabledModal) aiDisabledModal.classList.add('hidden');
-    };
-}
-
-if (btnEnableAiModal) {
-    btnEnableAiModal.onclick = () => {
-        if (aiDisabledModal) aiDisabledModal.classList.add('hidden');
-        history.pushState({ screen: 'settings' }, '', '#settings');
-        if (roomListScreen) roomListScreen.classList.add('hidden');
-        if (chatScreen) chatScreen.classList.add('hidden');
-        const setScr = document.getElementById('settings-screen');
-        if (setScr) setScr.classList.remove('hidden');
-
-        setTimeout(() => {
-            const row = toggleAiChat ? toggleAiChat.closest('.clean-row') : null;
-            if (row) {
-                row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                row.style.transition = 'box-shadow 0.4s ease, border-color 0.4s ease';
-                row.style.boxShadow = '0 0 16px var(--accent)';
-                row.style.borderColor = 'var(--accent)';
-                setTimeout(() => {
-                    row.style.boxShadow = '';
-                    row.style.borderColor = '';
-                }, 1600);
-            }
-        }, 250);
-    };
-}
+// AI Chat assistant removed — built-in unlimited Play AI games live in the Home Play AI tab & XOX picker.
 
 // Sync and Update Profile UI
 function updateProfileScreenUI() {
@@ -2286,11 +2214,16 @@ function startDirectMessage(targetUserId) {
 }
 
 function switchLobbyTab(tabName) {
-    lobbyTab = tabName === 'dm' ? 'dm' : 'rooms';
+    if (tabName === 'dm') lobbyTab = 'dm';
+    else if (tabName === 'games') lobbyTab = 'games';
+    else lobbyTab = 'rooms';
+
     const tabRoomsBtn = document.getElementById('tab-lobby-rooms');
     const tabDmsBtn = document.getElementById('tab-lobby-dms');
+    const tabGamesBtn = document.getElementById('tab-lobby-games');
     const roomsPanel = document.getElementById('rooms-tab-panel');
     const dmPanel = document.getElementById('dm-tab-panel');
+    const gamesPanel = document.getElementById('play-ai-panel');
     const fabCreateRoom = document.getElementById('show-create-room-btn');
 
     if (tabRoomsBtn) {
@@ -2301,20 +2234,29 @@ function switchLobbyTab(tabName) {
         tabDmsBtn.classList.toggle('active', lobbyTab === 'dm');
         tabDmsBtn.setAttribute('aria-selected', lobbyTab === 'dm' ? 'true' : 'false');
     }
+    if (tabGamesBtn) {
+        tabGamesBtn.classList.toggle('active', lobbyTab === 'games');
+        tabGamesBtn.setAttribute('aria-selected', lobbyTab === 'games' ? 'true' : 'false');
+    }
     if (roomsPanel) roomsPanel.classList.toggle('hidden', lobbyTab !== 'rooms');
     if (dmPanel) dmPanel.classList.toggle('hidden', lobbyTab !== 'dm');
+    if (gamesPanel) gamesPanel.classList.toggle('hidden', lobbyTab !== 'games');
     if (fabCreateRoom) fabCreateRoom.classList.toggle('hidden', lobbyTab !== 'rooms');
 
     if (lobbyTab === 'dm') {
         if (socket) socket.emit('get dm list');
         renderDmInbox();
+    } else if (lobbyTab === 'games' && typeof window.initPlayWithAiArcade === 'function') {
+        window.initPlayWithAiArcade();
     }
 }
 
 const tabLobbyRoomsBtn = document.getElementById('tab-lobby-rooms');
 const tabLobbyDmsBtn = document.getElementById('tab-lobby-dms');
+const tabLobbyGamesBtn = document.getElementById('tab-lobby-games');
 if (tabLobbyRoomsBtn) tabLobbyRoomsBtn.onclick = () => { hapticFeedback('light'); switchLobbyTab('rooms'); };
 if (tabLobbyDmsBtn) tabLobbyDmsBtn.onclick = () => { hapticFeedback('light'); switchLobbyTab('dm'); };
+if (tabLobbyGamesBtn) tabLobbyGamesBtn.onclick = () => { hapticFeedback('light'); switchLobbyTab('games'); };
 
 const dmSearchInput = document.getElementById('dm-search-input');
 if (dmSearchInput) {
@@ -2445,17 +2387,7 @@ function renderRoomList() {
     }
 
     const baseList = (globalRoomList && globalRoomList.length > 0) ? globalRoomList : defaultRooms;
-    const aiActive = isAiAssistantEnabled();
-
-    // When AI Assistant is turned OFF in Settings, completely hide AI rooms from Home!
-    const listToRender = baseList.filter(room => {
-        const roomNameLower = (room.name || '').toLowerCase();
-        const isAI = room.id === 'ai_lounge' || room.isAI || roomNameLower.includes('ai lounge') || roomNameLower === 'ai' || (roomNameLower.includes('bot') && room.id.startsWith('ai_'));
-        if (isAI && !aiActive) {
-            return false;
-        }
-        return true;
-    });
+    const listToRender = baseList.filter(room => room && room.id !== 'ai_lounge');
 
     const renderedRoomIdsKey = listToRender.map(r => `${r.id}:${r.name}:${r.logo || ''}:${r.isPrivate ? 1 : 0}`).join('|');
     const shouldAnimateStagger = listEl.dataset.renderedRooms !== renderedRoomIdsKey;
@@ -2472,23 +2404,16 @@ function renderRoomList() {
             const li = document.createElement('li');
             li.className = 'room-card-item';
 
-            const roomNameLower = (room.name || '').toLowerCase();
-            const isAI = room.id === 'ai_lounge' || room.isAI || roomNameLower.includes('ai lounge') || roomNameLower === 'ai' || (roomNameLower.includes('bot') && room.id.startsWith('ai_'));
             const safeLogoUrl = sanitizeUrl(room.logo, true) || `https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(room.id || 'room')}`;
             const unreadCount = Object.prototype.hasOwnProperty.call(unreadCounts, room.id) ? (unreadCounts[room.id] || 0) : 0;
             const badgeHTML = unreadCount > 0 ? `<span class="unread-badge-pill">${unreadCount}</span>` : '';
 
-            let subtitleText = '';
-            if (isAI) {
-                subtitleText = `24/7 Smart Companion • Ask anything`;
-            } else if (room.isPrivate) {
-                subtitleText = `Passcode protected room`;
-            } else {
-                subtitleText = `Public group • Tap to join chat`;
-            }
+            const subtitleText = room.isPrivate
+                ? `Passcode protected room`
+                : `Public group • Tap to join chat`;
 
             li.innerHTML = `
-                <div class="room-avatar-box ${isAI ? 'ai-glow' : ''}">
+                <div class="room-avatar-box">
                     <img src="${escapeHTML(safeLogoUrl)}" data-fallback-name="${escapeHTML(room.name || 'Room')}" alt="Room Avatar" class="room-avatar-img">
                     <span class="room-status-dot ${room.isPrivate ? 'private-dot' : 'online-dot'}"></span>
                 </div>
@@ -2625,12 +2550,6 @@ if (createRoomSubmit) {
 let pendingJoinRoom = null;
 function joinRoomPrompt(room) {
     hapticFeedback('light');
-    const roomNameLower = (room.name || '').toLowerCase();
-    const isAI = room.id === 'ai_lounge' || roomNameLower.includes('ai') || roomNameLower.includes('lounge');
-    if (isAI && !isAiAssistantEnabled()) {
-        showAiDisabledModal();
-        return;
-    }
     if (room.isPrivate) {
         pendingJoinRoom = room;
         const joinPass = document.getElementById('join-room-pass');
@@ -2649,7 +2568,7 @@ if (joinRoomSubmit) {
     };
 }
 
-function joinRoom(roomId, password, isReconnect) { socket.emit('join room', { roomId, password, user: currentUser, isReconnect, aiEnabled: isAiAssistantEnabled() }); }
+function joinRoom(roomId, password, isReconnect) { socket.emit('join room', { roomId, password, user: currentUser, isReconnect }); }
 
 socket.on('connect', () => {
     if (typeof completeAppOpening === 'function') {
@@ -2696,7 +2615,7 @@ socket.on('chat history', (data) => {
         renderRoomList();
     }
 
-    setSendBtnState(activeRoomId === 'ai_lounge' ? 'send' : 'mic');
+    setSendBtnState('mic');
 
     updateGroupHeader(data.room);
     if (activeRoomIsDM) {
@@ -3285,9 +3204,7 @@ function updateHeaderSubtitle() {
 socket.on('room users', (usersList) => {
     currentRoomMembersCache = usersList || [];
     const names = (usersList || []).map(u => typeof u === 'string' ? u : u.name);
-    if (activeRoomId === 'ai_lounge') {
-        baseOnlineText = "🤖 Bot • AI Assistant";
-    } else if (activeRoomIsDM) {
+    if (activeRoomIsDM) {
         const peerInRoom = activeDmPeer && activeDmPeer.userId && (usersList || []).some(u => typeof u === 'object' && u && u.userId === activeDmPeer.userId);
         if (peerInRoom && activeDmPeer) {
             activeDmPeer.isOnline = true;
@@ -3344,7 +3261,7 @@ socket.on('user typing', (data) => {
     updateHeaderSubtitle();
 });
 
-[createRoomModal, passwordModal, msgOptionsModal, viewProfileModal, createPollModal, document.getElementById('customization-modal')].forEach(modal => {
+[createRoomModal, passwordModal, msgOptionsModal, viewProfileModal, createPollModal, document.getElementById('customization-modal'), document.getElementById('xox-mode-modal')].forEach(modal => {
     if (modal) {
         modal.addEventListener('click', (e) => { if (e.target === modal) closeModalAnimated(modal); });
     }
@@ -3404,7 +3321,7 @@ function renderRoomSettingsMembers(usersList) {
     roomSettingsMembersList.innerHTML = users.map(userItem => {
         const userName = (typeof userItem === 'object' && userItem !== null) ? userItem.name : String(userItem || '');
         const isMe = (currentUser && currentUser.name === userName);
-        const isBot = (userName === '🤖 Bot' || userName === 'ChitChat AI' || userName === 'KittChat AI' || userName.toLowerCase().includes('bot'));
+        const isBot = (userName === '🤖 Bot' || userName === '🤖 KittBot' || userName === 'ChitChat AI' || userName === 'KittChat AI' || userName.toLowerCase().includes('bot'));
         const rawAvatar = (typeof userItem === 'object' && userItem !== null) ? userItem.avatar : (isMe ? currentUser.avatar : '');
         const avatarUrl = isBot 
             ? '/ai-icon.svg' 
@@ -3454,9 +3371,7 @@ function openRoomSettingsScreen() {
         if (infoRoomName) infoRoomName.value = roomName;
         if (roomSettingsTitleDisplay) roomSettingsTitleDisplay.textContent = roomName;
         if (roomSettingsStatusDisplay) {
-            roomSettingsStatusDisplay.textContent = (activeRoomId === 'ai_lounge') 
-                ? 'Private AI Assistant Lounge' 
-                : (activeRoomId === 'lobby' ? 'Public Lobby • Open Discussion' : `Custom Room #${activeRoomId}`);
+            roomSettingsStatusDisplay.textContent = (activeRoomId === 'lobby' ? 'Public Lobby • Open Discussion' : `Custom Room #${activeRoomId}`);
         }
         renderRoomSettingsMembers(currentRoomMembersCache);
         const scrollArea = roomSettingsScreen.querySelector('.settings-clean-scroll');
@@ -4083,7 +3998,7 @@ if (input) {
     const handleInputChange = () => {
         if (editingMsgId) {
             setSendBtnState('check');
-        } else if ((input.value && input.value.trim().length > 0) || activeRoomId === 'ai_lounge') {
+        } else if (input.value && input.value.trim().length > 0) {
             setSendBtnState('send');
         } else {
             setSendBtnState('mic');
@@ -4124,16 +4039,6 @@ function sendMessage() {
 
     const targetRoomId = activeRoomId || 'lobby';
 
-    if (targetRoomId === 'ai_lounge' && !isAiAssistantEnabled()) {
-        showAiDisabledModal();
-        return;
-    }
-
-    if (text && text.toLowerCase().includes('@bot') && !isAiAssistantEnabled()) {
-        showToast('🔒 AI Assistant is off in Settings. Turn on "Private AI Assistant" to use @Bot.');
-        return;
-    }
-
     if (editingMsgId) {
         if (!text) {
             showToast('Message cannot be empty');
@@ -4157,8 +4062,7 @@ function sendMessage() {
             time: formatTo12HourTime(new Date()),
             replyTo: replyingTo,
             isGhost: isGhostMode,
-            roomId: targetRoomId,
-            aiEnabled: isAiAssistantEnabled()
+            roomId: targetRoomId
         });
         playUiSound('send');
     }
@@ -4167,7 +4071,7 @@ function sendMessage() {
     try {
         input.dispatchEvent(new Event('input', { bubbles: true }));
     } catch (e) { }
-    setSendBtnState(activeRoomId === 'ai_lounge' ? 'send' : 'mic');
+    setSendBtnState('mic');
     replyingTo = null;
     if (replyPreviewContainer) replyPreviewContainer.classList.add('hidden');
 }
@@ -5451,7 +5355,7 @@ function updateXoxGameCard(card, data) {
     return true;
 }
 
-function sendXoxGame() {
+function sendXoxGame(vsAI = false) {
     if (!currentUser || !currentUser.name) {
         showToast('Please set your username first!', { icon: '🌸', type: 'error' });
         return;
@@ -5461,12 +5365,7 @@ function sendXoxGame() {
     hapticFeedback('medium');
     playUiSound('pop');
 
-    const isAILounge = activeRoomId === 'ai_lounge';
-    if (isAILounge && !isAiAssistantEnabled()) {
-        showAiDisabledModal();
-        return;
-    }
-
+    const playVsAI = !!vsAI;
     const gameId = 'msg_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
     const gameMsg = {
         id: gameId,
@@ -5476,19 +5375,18 @@ function sendXoxGame() {
         userId: currentUser.id || currentUser.userId || currentUser.name,
         time: formatTo12HourTime(new Date()),
         status: 'sent',
-        isPrivateAI: isAILounge,
-        aiEnabled: isAiAssistantEnabled(),
-        text: isAILounge ? '🎮 Tic-Tac-Toe match vs 🤖 Bot started! Tap squares to play.' : '🎮 Tic-Tac-Toe match started! Tap squares to play.',
+        text: playVsAI ? '🎮 Tic-Tac-Toe match vs 🤖 KittBot started! Tap squares to play.' : '🎮 Tic-Tac-Toe match started! Tap squares to play.',
         xox: {
             board: Array(9).fill(''),
             turn: 'X',
+            vsAI: playVsAI,
             players: {
                 X: currentUser.name,
-                O: isAILounge ? '🤖 Bot' : null
+                O: playVsAI ? '🤖 KittBot' : null
             },
             playerAvatars: {
                 X: currentUser.avatar || `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(currentUser.name || 'Alex')}`,
-                O: isAILounge ? '/ai-icon.svg' : null
+                O: playVsAI ? '/ai-icon.svg' : null
             },
             status: 'in_progress',
             winner: null,
@@ -5498,7 +5396,7 @@ function sendXoxGame() {
 
     if (socket) {
         socket.emit('chat message', gameMsg);
-        showToast(isAILounge ? '🎮 Challenge vs AI started!' : '🎮 Tic-Tac-Toe challenge sent!', { icon: isAILounge ? '🤖' : '🎮', type: 'game' });
+        showToast(playVsAI ? '🎮 Game vs KittBot AI started!' : '🎮 Tic-Tac-Toe challenge sent!', { icon: playVsAI ? '🤖' : '🎮', type: 'game' });
     }
 }
 
@@ -5534,8 +5432,8 @@ function handleXoxCellClick(msgId, index) {
                     return;
                 }
             } else if (players.O !== myName) {
-                if (players.O === '🤖 Bot') {
-                    showToast("🤖 AI Bot is thinking...", { icon: '🤖', type: 'game' });
+                if (players.O === '🤖 Bot' || players.O === '🤖 KittBot') {
+                    showToast("🤖 KittBot AI is thinking...", { icon: '🤖', type: 'game' });
                 } else {
                     showToast(`🌸 It's ${players.O}'s (O) turn! Please wait for them to move.`, { icon: '🌸', type: 'game' });
                 }
@@ -5994,12 +5892,37 @@ if (emojiBtn && emojiDrawer) {
     });
 }
 
-// XOX Game Launcher Button
+// XOX Game Launcher Button -> Opens mode picker (Play vs AI or Challenge Friend)
 const xoxBtn = document.getElementById('xox-btn');
+const xoxModeModal = document.getElementById('xox-mode-modal');
+const btnXoxVsAi = document.getElementById('btn-xox-vs-ai');
+const btnXoxVsFriend = document.getElementById('btn-xox-vs-friend');
+const btnCancelXoxMode = document.getElementById('btn-cancel-xox-mode');
+
 if (xoxBtn) {
     xoxBtn.addEventListener('click', () => {
-        sendXoxGame();
+        hapticFeedback('light');
+        if (xoxModeModal) {
+            openModalAnimated(xoxModeModal);
+        } else {
+            sendXoxGame(false);
+        }
     });
+}
+if (btnXoxVsAi) {
+    btnXoxVsAi.addEventListener('click', () => {
+        closeModalAnimated(xoxModeModal);
+        sendXoxGame(true);
+    });
+}
+if (btnXoxVsFriend) {
+    btnXoxVsFriend.addEventListener('click', () => {
+        closeModalAnimated(xoxModeModal);
+        sendXoxGame(false);
+    });
+}
+if (btnCancelXoxMode) {
+    btnCancelXoxMode.addEventListener('click', () => closeModalAnimated(xoxModeModal));
 }
 
 if (closeEmojiDrawer && emojiDrawer) {
@@ -6285,7 +6208,7 @@ function cleanupPreviewAudio() {
 
 async function startRecording(e) {
     if (e && e.cancelable) e.preventDefault();
-    if ((input && input.value && input.value.trim().length > 0) || activeRoomId === 'ai_lounge') return;
+    if (input && input.value && input.value.trim().length > 0) return;
     if (isRecording) return;
 
     if (input) {
@@ -7160,6 +7083,713 @@ if (lightboxCloseBtn) {
             window.triggerVibeReactionBurst(emoji, rect.left + rect.width / 2, rect.top + rect.height / 2);
         }
     });
+})();
+
+// ==========================================
+// 🎮 PLAY WITH AI ARCADE (Zero-Limit Built-In Game AI)
+// ==========================================
+(() => {
+    const XOX_WINS = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8],
+        [0, 3, 6], [1, 4, 7], [2, 5, 8],
+        [0, 4, 8], [2, 4, 6]
+    ];
+    const C4_ROWS = 6;
+    const C4_COLS = 7;
+    const C4_ORDER = [3, 2, 4, 1, 5, 0, 6];
+    const RPS_EMOJI = { rock: '✊', paper: '✋', scissors: '✌️' };
+    const RPS_BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+    const RPS_COUNTER = { rock: 'paper', paper: 'scissors', scissors: 'rock' };
+
+    const state = {
+        initialized: false,
+        game: 'xox',
+        difficulty: 'medium',
+        humanFirst: true,
+        aiThinking: false,
+        generation: 0,
+        aiTimer: null,
+        scores: { you: 0, draws: 0, ai: 0 },
+        xox: { board: Array(9).fill(''), turn: 'X', status: 'in_progress', winner: null, winLine: [], lastIdx: -1 },
+        c4: { board: Array(C4_ROWS * C4_COLS).fill(0), turn: 1, status: 'in_progress', winner: 0, winCells: [], lastIdx: -1 },
+        rps: { you: 0, ai: 0, ties: 0, round: 1, matchOver: false, history: [], youPick: '❔', aiPick: '🤖', resultText: 'Choose Rock, Paper, or Scissors!', resultTone: '' }
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function clearPendingAi() {
+        if (state.aiTimer) {
+            clearTimeout(state.aiTimer);
+            state.aiTimer = null;
+        }
+        state.aiThinking = false;
+        state.generation++;
+    }
+
+    function updateScoresUI() {
+        const y = $('play-ai-score-you');
+        const d = $('play-ai-score-draw');
+        const a = $('play-ai-score-ai');
+        if (y) y.textContent = String(state.scores.you);
+        if (d) d.textContent = String(state.scores.draws);
+        if (a) a.textContent = String(state.scores.ai);
+    }
+
+    function setStatus(text, tone = '') {
+        const el = $('play-ai-status');
+        if (!el) return;
+        el.textContent = text;
+        el.className = 'play-ai-status-banner' + (tone ? ` status-${tone}` : '');
+    }
+
+    // --- TIC-TAC-TOE AI ENGINE ---
+    function evalXox(b) {
+        for (const line of XOX_WINS) {
+            const [a, c, d] = line;
+            if (b[a] && b[a] === b[c] && b[a] === b[d]) {
+                return { status: 'won', winner: b[a], winLine: line };
+            }
+        }
+        if (b.every(cell => cell !== '')) {
+            return { status: 'draw', winner: null, winLine: [] };
+        }
+        return { status: 'in_progress', winner: null, winLine: [] };
+    }
+
+    function xoxMinimax(b, depth, isMax) {
+        const res = evalXox(b);
+        if (res.status === 'won') return res.winner === 'O' ? 10 - depth : depth - 10;
+        if (res.status === 'draw') return 0;
+
+        let best = isMax ? -Infinity : Infinity;
+        for (let i = 0; i < 9; i++) {
+            if (!b[i]) {
+                b[i] = isMax ? 'O' : 'X';
+                const score = xoxMinimax(b, depth + 1, !isMax);
+                b[i] = '';
+                best = isMax ? Math.max(best, score) : Math.min(best, score);
+            }
+        }
+        return best;
+    }
+
+    function pickXoxAiMove(board, diff) {
+        const empty = [];
+        for (let i = 0; i < 9; i++) if (!board[i]) empty.push(i);
+        if (empty.length === 0) return -1;
+
+        const findImmediate = (sym) => {
+            for (const idx of empty) {
+                board[idx] = sym;
+                const won = evalXox(board).winner === sym;
+                board[idx] = '';
+                if (won) return idx;
+            }
+            return -1;
+        };
+
+        if (diff === 'easy') {
+            const winNow = findImmediate('O');
+            if (winNow !== -1 && Math.random() < 0.55) return winNow;
+            return empty[Math.floor(Math.random() * empty.length)];
+        }
+
+        if (diff === 'medium') {
+            const winNow = findImmediate('O');
+            if (winNow !== -1) return winNow;
+            const blockNow = findImmediate('X');
+            if (blockNow !== -1) return blockNow;
+            if (!board[4] && Math.random() < 0.65) return 4;
+            return empty[Math.floor(Math.random() * empty.length)];
+        }
+
+        // Pro: Full Minimax with randomized optimal tie-break
+        if (empty.length === 9) {
+            const openings = [0, 2, 4, 6, 8];
+            return openings[Math.floor(Math.random() * openings.length)];
+        }
+        let bestScore = -Infinity;
+        let bestMoves = [];
+        for (const idx of empty) {
+            board[idx] = 'O';
+            const score = xoxMinimax(board, 0, false);
+            board[idx] = '';
+            if (score > bestScore) {
+                bestScore = score;
+                bestMoves = [idx];
+            } else if (score === bestScore) {
+                bestMoves.push(idx);
+            }
+        }
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+    }
+
+    function renderXoxArcade() {
+        const grid = $('arcade-xox-grid');
+        if (!grid) return;
+        const g = state.xox;
+        grid.innerHTML = g.board.map((val, idx) => {
+            const isWin = g.winLine.includes(idx);
+            const valClass = val === 'X' ? 'val-x' : (val === 'O' ? 'val-o' : '');
+            const markHtml = val
+                ? (typeof renderPencilMark === 'function' ? renderPencilMark(val, idx === g.lastIdx) : escapeHTML(val))
+                : '';
+            return `<button class="arcade-xox-cell ${val ? 'filled' : 'empty'} ${isWin ? 'winning-cell' : ''}" data-idx="${idx}" type="button" aria-label="Tic-Tac-Toe cell ${idx + 1}: ${val || 'Empty'}">${val ? `<span class="xox-symbol ${valClass}">${markHtml}</span>` : ''}</button>`;
+        }).join('');
+
+        if (g.status === 'won') {
+            setStatus(g.winner === 'X' ? '🎉 You win! Awesome play!' : '🤖 KittBot wins this round!', g.winner === 'X' ? 'win' : 'lose');
+        } else if (g.status === 'draw') {
+            setStatus("🤝 It's a tie! Ready for another round?", 'draw');
+        } else if (state.aiThinking || g.turn === 'O') {
+            setStatus('🤖 KittBot is thinking...', 'thinking');
+        } else {
+            setStatus('Your turn (X) — tap any square!', '');
+        }
+    }
+
+    function resetXoxArcade() {
+        clearPendingAi();
+        const starter = state.humanFirst ? 'X' : 'O';
+        state.xox = { board: Array(9).fill(''), turn: starter, status: 'in_progress', winner: null, winLine: [], lastIdx: -1 };
+        renderXoxArcade();
+        if (starter === 'O') {
+            scheduleArcadeAiTurn();
+        }
+    }
+
+    function handleArcadeXoxTap(idx) {
+        if (state.aiThinking) return;
+        const g = state.xox;
+        if (g.status !== 'in_progress' || g.turn !== 'X' || g.board[idx]) return;
+
+        hapticFeedback('medium');
+        playUiSound('pop');
+        g.board[idx] = 'X';
+        g.lastIdx = idx;
+
+        const res = evalXox(g.board);
+        g.status = res.status;
+        g.winner = res.winner;
+        g.winLine = res.winLine;
+
+        if (res.status === 'won') {
+            state.scores.you++;
+            updateScoresUI();
+            try { playUiSound('celebrate'); } catch (e) { }
+            triggerReactionParticles(window.innerWidth / 2, window.innerHeight / 2, '🎉');
+        } else if (res.status === 'draw') {
+            state.scores.draws++;
+            updateScoresUI();
+        } else {
+            g.turn = 'O';
+        }
+        renderXoxArcade();
+        if (g.status === 'in_progress' && g.turn === 'O') {
+            scheduleArcadeAiTurn();
+        }
+    }
+
+    // --- CONNECT 4 ALPHA-BETA AI ENGINE ---
+    function findC4DropRow(b, col) {
+        for (let r = C4_ROWS - 1; r >= 0; r--) {
+            if (b[r * C4_COLS + col] === 0) return r;
+        }
+        return -1;
+    }
+
+    function evalC4Board(b) {
+        const dirs = [[0, 1], [1, 0], [1, 1], [-1, 1]];
+        for (let r = 0; r < C4_ROWS; r++) {
+            for (let c = 0; c < C4_COLS; c++) {
+                const p = b[r * C4_COLS + c];
+                if (!p) continue;
+                for (const [dr, dc] of dirs) {
+                    const cells = [r * C4_COLS + c];
+                    for (let k = 1; k < 4; k++) {
+                        const nr = r + dr * k;
+                        const nc = c + dc * k;
+                        if (nr < 0 || nr >= C4_ROWS || nc < 0 || nc >= C4_COLS) break;
+                        if (b[nr * C4_COLS + nc] !== p) break;
+                        cells.push(nr * C4_COLS + nc);
+                    }
+                    if (cells.length === 4) {
+                        return { status: 'won', winner: p, winCells: cells };
+                    }
+                }
+            }
+        }
+        if (b.every(v => v !== 0)) return { status: 'draw', winner: 0, winCells: [] };
+        return { status: 'in_progress', winner: 0, winCells: [] };
+    }
+
+    function scoreC4Window(w) {
+        let ai = 0, hu = 0, emp = 0;
+        for (let i = 0; i < 4; i++) {
+            if (w[i] === 2) ai++;
+            else if (w[i] === 1) hu++;
+            else emp++;
+        }
+        if (ai === 4) return 10000;
+        if (hu === 4) return -10000;
+        if (ai === 3 && emp === 1) return 12;
+        if (ai === 2 && emp === 2) return 3;
+        if (hu === 3 && emp === 1) return -14;
+        if (hu === 2 && emp === 2) return -2;
+        return 0;
+    }
+
+    function scoreC4Position(b) {
+        let score = 0;
+        for (let r = 0; r < C4_ROWS; r++) {
+            if (b[r * C4_COLS + 3] === 2) score += 4;
+            else if (b[r * C4_COLS + 3] === 1) score -= 4;
+        }
+        const dirs = [[0, 1], [1, 0], [1, 1], [-1, 1]];
+        const win = [0, 0, 0, 0];
+        for (let r = 0; r < C4_ROWS; r++) {
+            for (let c = 0; c < C4_COLS; c++) {
+                for (const [dr, dc] of dirs) {
+                    const er = r + dr * 3;
+                    const ec = c + dc * 3;
+                    if (er < 0 || er >= C4_ROWS || ec < 0 || ec >= C4_COLS) continue;
+                    for (let k = 0; k < 4; k++) win[k] = b[(r + dr * k) * C4_COLS + (c + dc * k)];
+                    score += scoreC4Window(win);
+                }
+            }
+        }
+        return score;
+    }
+
+    function c4Minimax(b, depth, alpha, beta, isMax) {
+        const ev = evalC4Board(b);
+        if (ev.status === 'won') return ev.winner === 2 ? 100000 + depth : -100000 - depth;
+        if (ev.status === 'draw') return 0;
+        if (depth === 0) return scoreC4Position(b);
+
+        if (isMax) {
+            let value = -Infinity;
+            for (const c of C4_ORDER) {
+                const r = findC4DropRow(b, c);
+                if (r === -1) continue;
+                b[r * C4_COLS + c] = 2;
+                value = Math.max(value, c4Minimax(b, depth - 1, alpha, beta, false));
+                b[r * C4_COLS + c] = 0;
+                alpha = Math.max(alpha, value);
+                if (alpha >= beta) break;
+            }
+            return value;
+        } else {
+            let value = Infinity;
+            for (const c of C4_ORDER) {
+                const r = findC4DropRow(b, c);
+                if (r === -1) continue;
+                b[r * C4_COLS + c] = 1;
+                value = Math.min(value, c4Minimax(b, depth - 1, alpha, beta, true));
+                b[r * C4_COLS + c] = 0;
+                beta = Math.min(beta, value);
+                if (alpha >= beta) break;
+            }
+            return value;
+        }
+    }
+
+    function pickC4Column(b, diff) {
+        const validCols = C4_ORDER.filter(c => findC4DropRow(b, c) !== -1);
+        if (validCols.length === 0) return -1;
+
+        for (const c of validCols) {
+            const r = findC4DropRow(b, c);
+            b[r * C4_COLS + c] = 2;
+            const win = evalC4Board(b).winner === 2;
+            b[r * C4_COLS + c] = 0;
+            if (win) return c;
+        }
+
+        if (diff !== 'easy') {
+            for (const c of validCols) {
+                const r = findC4DropRow(b, c);
+                b[r * C4_COLS + c] = 1;
+                const block = evalC4Board(b).winner === 1;
+                b[r * C4_COLS + c] = 0;
+                if (block) return c;
+            }
+        }
+
+        if (diff === 'easy') {
+            return validCols[Math.floor(Math.random() * validCols.length)];
+        }
+
+        const depth = diff === 'hard' ? 5 : 3;
+        let bestScore = -Infinity;
+        let bestCols = [];
+        for (const c of validCols) {
+            const r = findC4DropRow(b, c);
+            b[r * C4_COLS + c] = 2;
+            const sc = c4Minimax(b, depth - 1, -Infinity, Infinity, false);
+            b[r * C4_COLS + c] = 0;
+            if (sc > bestScore) {
+                bestScore = sc;
+                bestCols = [c];
+            } else if (sc === bestScore) {
+                bestCols.push(c);
+            }
+        }
+        return bestCols[Math.floor(Math.random() * bestCols.length)];
+    }
+
+    function renderC4Arcade() {
+        const grid = $('arcade-c4-grid');
+        if (!grid) return;
+        const g = state.c4;
+        let html = '';
+        for (let r = 0; r < C4_ROWS; r++) {
+            for (let c = 0; c < C4_COLS; c++) {
+                const idx = r * C4_COLS + c;
+                const val = g.board[idx];
+                const isWin = g.winCells.includes(idx);
+                const discClass = val === 1 ? 'disc-you' : (val === 2 ? 'disc-ai' : '');
+                const dropClass = idx === g.lastIdx ? 'just-dropped' : '';
+                html += `<button class="arcade-c4-cell ${isWin ? 'winning-cell' : ''}" data-col="${c}" type="button" aria-label="Column ${c + 1}"><span class="c4-disc ${discClass} ${dropClass}"></span></button>`;
+            }
+        }
+        grid.innerHTML = html;
+
+        if (g.status === 'won') {
+            setStatus(g.winner === 1 ? '🎉 Connect 4! You beat KittBot!' : '🤖 KittBot connected 4! Try again?', g.winner === 1 ? 'win' : 'lose');
+        } else if (g.status === 'draw') {
+            setStatus('🤝 Board is full — Draw game!', 'draw');
+        } else if (state.aiThinking || g.turn === 2) {
+            setStatus('🤖 KittBot is planning a drop...', 'thinking');
+        } else {
+            setStatus('Your turn — tap any column to drop your disc!', '');
+        }
+    }
+
+    function resetC4Arcade() {
+        clearPendingAi();
+        const starter = state.humanFirst ? 1 : 2;
+        state.c4 = { board: Array(C4_ROWS * C4_COLS).fill(0), turn: starter, status: 'in_progress', winner: 0, winCells: [], lastIdx: -1 };
+        renderC4Arcade();
+        if (starter === 2) {
+            scheduleArcadeAiTurn();
+        }
+    }
+
+    function handleArcadeC4Tap(col) {
+        if (state.aiThinking) return;
+        const g = state.c4;
+        if (g.status !== 'in_progress' || g.turn !== 1) return;
+        const r = findC4DropRow(g.board, col);
+        if (r === -1) {
+            showToast('Column is full! Pick another column.', { type: 'game' });
+            return;
+        }
+        const idx = r * C4_COLS + col;
+        hapticFeedback('medium');
+        playUiSound('pop');
+        g.board[idx] = 1;
+        g.lastIdx = idx;
+
+        const res = evalC4Board(g.board);
+        g.status = res.status;
+        g.winner = res.winner;
+        g.winCells = res.winCells;
+        if (res.status === 'won') {
+            state.scores.you++;
+            updateScoresUI();
+            try { playUiSound('celebrate'); } catch (e) { }
+            triggerReactionParticles(window.innerWidth / 2, window.innerHeight / 2, '🏆');
+        } else if (res.status === 'draw') {
+            state.scores.draws++;
+            updateScoresUI();
+        } else {
+            g.turn = 2;
+        }
+        renderC4Arcade();
+        if (g.status === 'in_progress' && g.turn === 2) {
+            scheduleArcadeAiTurn();
+        }
+    }
+
+    // --- ROCK PAPER SCISSORS BEST OF 5 ---
+    function pickRpsAiMove(diff) {
+        const moves = ['rock', 'paper', 'scissors'];
+        const hist = state.rps.history;
+        if (diff === 'easy' || hist.length === 0) {
+            return moves[Math.floor(Math.random() * 3)];
+        }
+        if (diff === 'medium') {
+            if (hist.length >= 2 && hist[hist.length - 1] === hist[hist.length - 2] && Math.random() < 0.7) {
+                return RPS_COUNTER[hist[hist.length - 1]];
+            }
+            return Math.random() < 0.45 ? RPS_COUNTER[hist[hist.length - 1]] : moves[Math.floor(Math.random() * 3)];
+        }
+        // Pro: Markov 1-step transition predictor over player move history
+        const last = hist[hist.length - 1];
+        const counts = { rock: 0, paper: 0, scissors: 0 };
+        for (let i = 0; i < hist.length - 1; i++) {
+            if (hist[i] === last) counts[hist[i + 1]]++;
+        }
+        let predicted = last;
+        let maxCount = 0;
+        for (const m of moves) {
+            if (counts[m] > maxCount) {
+                maxCount = counts[m];
+                predicted = m;
+            }
+        }
+        if (maxCount > 0 && Math.random() < 0.75) {
+            return RPS_COUNTER[predicted];
+        }
+        return moves[Math.floor(Math.random() * 3)];
+    }
+
+    function renderRpsArcade() {
+        const g = state.rps;
+        const header = $('rps-match-header');
+        const youEl = $('rps-you-pick');
+        const aiEl = $('rps-ai-pick');
+        const resEl = $('rps-round-result');
+        if (header) header.textContent = `Best of 5 • You ${g.you} — ${g.ai} KittBot`;
+        if (youEl) youEl.textContent = g.youPick;
+        if (aiEl) aiEl.textContent = g.aiPick;
+        if (resEl) {
+            resEl.textContent = g.resultText;
+            resEl.className = 'rps-round-result' + (g.resultTone ? ` tone-${g.resultTone}` : '');
+        }
+        document.querySelectorAll('.rps-choice-btn').forEach(btn => {
+            btn.disabled = g.matchOver;
+        });
+        if (g.matchOver) {
+            setStatus(g.you > g.ai ? '🎉 You won the Best of 5 Match!' : '🤖 KittBot took the Best of 5 Match!', g.you > g.ai ? 'win' : 'lose');
+        } else {
+            setStatus(`Round ${g.round} — First to 3 wins!`, '');
+        }
+    }
+
+    function resetRpsArcade(keepHistory = true) {
+        const oldHist = keepHistory ? state.rps.history.slice(-20) : [];
+        state.rps = {
+            you: 0, ai: 0, ties: 0, round: 1, matchOver: false,
+            history: oldHist, youPick: '❔', aiPick: '🤖',
+            resultText: 'Choose Rock, Paper, or Scissors!', resultTone: ''
+        };
+        renderRpsArcade();
+    }
+
+    function handleRpsChoice(move) {
+        const g = state.rps;
+        if (g.matchOver || !RPS_EMOJI[move]) return;
+        hapticFeedback('medium');
+        const aiMove = pickRpsAiMove(state.difficulty);
+        g.history.push(move);
+        g.youPick = RPS_EMOJI[move];
+        g.aiPick = RPS_EMOJI[aiMove];
+
+        if (move === aiMove) {
+            g.ties++;
+            g.resultText = 'Draw round! Go again.';
+            g.resultTone = 'draw';
+            try { playUiSound('pop'); } catch (e) { }
+        } else if (RPS_BEATS[move] === aiMove) {
+            g.you++;
+            g.resultText = `You win round ${g.round}! ✨`;
+            g.resultTone = 'win';
+            try { playUiSound('pop'); } catch (e) { }
+        } else {
+            g.ai++;
+            g.resultText = `KittBot takes round ${g.round}!`;
+            g.resultTone = 'lose';
+        }
+
+        if (g.you >= 3 || g.ai >= 3) {
+            g.matchOver = true;
+            if (g.you > g.ai) {
+                state.scores.you++;
+                try { playUiSound('celebrate'); } catch (e) { }
+                triggerReactionParticles(window.innerWidth / 2, window.innerHeight / 2, '🏆');
+            } else {
+                state.scores.ai++;
+            }
+            updateScoresUI();
+        } else {
+            g.round++;
+        }
+        renderRpsArcade();
+    }
+
+    // --- SHARED AI TURN DISPATCHER ---
+    function scheduleArcadeAiTurn() {
+        const gen = state.generation;
+        state.aiThinking = true;
+        if (state.game === 'xox') renderXoxArcade();
+        else if (state.game === 'c4') renderC4Arcade();
+
+        state.aiTimer = setTimeout(() => {
+            if (gen !== state.generation) return;
+            state.aiTimer = null;
+            state.aiThinking = false;
+
+            if (state.game === 'xox' && state.xox.status === 'in_progress' && state.xox.turn === 'O') {
+                const idx = pickXoxAiMove(state.xox.board, state.difficulty);
+                if (idx !== -1) {
+                    state.xox.board[idx] = 'O';
+                    state.xox.lastIdx = idx;
+                    const res = evalXox(state.xox.board);
+                    state.xox.status = res.status;
+                    state.xox.winner = res.winner;
+                    state.xox.winLine = res.winLine;
+                    if (res.status === 'won') {
+                        state.scores.ai++;
+                        updateScoresUI();
+                    } else if (res.status === 'draw') {
+                        state.scores.draws++;
+                        updateScoresUI();
+                    } else {
+                        state.xox.turn = 'X';
+                    }
+                    try { playUiSound('pop'); } catch (e) { }
+                }
+                renderXoxArcade();
+            } else if (state.game === 'c4' && state.c4.status === 'in_progress' && state.c4.turn === 2) {
+                const col = pickC4Column(state.c4.board, state.difficulty);
+                if (col !== -1) {
+                    const r = findC4DropRow(state.c4.board, col);
+                    if (r !== -1) {
+                        const idx = r * C4_COLS + col;
+                        state.c4.board[idx] = 2;
+                        state.c4.lastIdx = idx;
+                        const res = evalC4Board(state.c4.board);
+                        state.c4.status = res.status;
+                        state.c4.winner = res.winner;
+                        state.c4.winCells = res.winCells;
+                        if (res.status === 'won') {
+                            state.scores.ai++;
+                            updateScoresUI();
+                        } else if (res.status === 'draw') {
+                            state.scores.draws++;
+                            updateScoresUI();
+                        } else {
+                            state.c4.turn = 1;
+                        }
+                        try { playUiSound('pop'); } catch (e) { }
+                    }
+                }
+                renderC4Arcade();
+            }
+        }, 320);
+    }
+
+    function switchArcadeGame(gameKey) {
+        clearPendingAi();
+        state.game = gameKey;
+        document.querySelectorAll('.play-ai-game-pill').forEach(btn => {
+            const active = btn.dataset.game === gameKey;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        const xView = $('arcade-xox-view');
+        const c4View = $('arcade-c4-view');
+        const rpsView = $('arcade-rps-view');
+        const starterBtn = $('play-ai-starter-btn');
+        if (xView) xView.classList.toggle('hidden', gameKey !== 'xox');
+        if (c4View) c4View.classList.toggle('hidden', gameKey !== 'c4');
+        if (rpsView) rpsView.classList.toggle('hidden', gameKey !== 'rps');
+        if (starterBtn) starterBtn.classList.toggle('hidden', gameKey === 'rps');
+
+        if (gameKey === 'xox') renderXoxArcade();
+        else if (gameKey === 'c4') renderC4Arcade();
+        else renderRpsArcade();
+    }
+
+    window.initPlayWithAiArcade = function initPlayWithAiArcade() {
+        if (state.initialized) {
+            switchArcadeGame(state.game);
+            return;
+        }
+        state.initialized = true;
+
+        document.querySelectorAll('.play-ai-game-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                hapticFeedback('light');
+                switchArcadeGame(btn.dataset.game || 'xox');
+            });
+        });
+
+        document.querySelectorAll('.play-ai-diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                hapticFeedback('light');
+                state.difficulty = btn.dataset.diff || 'medium';
+                document.querySelectorAll('.play-ai-diff-btn').forEach(b => b.classList.toggle('active', b === btn));
+            });
+        });
+
+        const starterBtn = $('play-ai-starter-btn');
+        if (starterBtn) {
+            starterBtn.addEventListener('click', () => {
+                hapticFeedback('light');
+                state.humanFirst = !state.humanFirst;
+                starterBtn.textContent = state.humanFirst ? 'You First' : 'AI First';
+                starterBtn.classList.toggle('ai-first', !state.humanFirst);
+                if (state.game === 'xox') resetXoxArcade();
+                else if (state.game === 'c4') resetC4Arcade();
+            });
+        }
+
+        const newRoundBtn = $('play-ai-new-round-btn');
+        if (newRoundBtn) {
+            newRoundBtn.addEventListener('click', () => {
+                hapticFeedback('light');
+                if (state.game === 'xox') resetXoxArcade();
+                else if (state.game === 'c4') resetC4Arcade();
+                else resetRpsArcade(true);
+            });
+        }
+
+        const resetScoresBtn = $('play-ai-reset-scores-btn');
+        if (resetScoresBtn) {
+            resetScoresBtn.addEventListener('click', () => {
+                hapticFeedback('medium');
+                state.scores = { you: 0, draws: 0, ai: 0 };
+                updateScoresUI();
+                resetXoxArcade();
+                resetC4Arcade();
+                resetRpsArcade(false);
+                switchArcadeGame(state.game);
+                showToast('Scores reset!', { icon: '🔄', type: 'game' });
+            });
+        }
+
+        const xoxGrid = $('arcade-xox-grid');
+        if (xoxGrid) {
+            xoxGrid.addEventListener('click', (e) => {
+                const cell = e.target.closest('.arcade-xox-cell');
+                if (!cell) return;
+                const idx = parseInt(cell.dataset.idx, 10);
+                if (!isNaN(idx)) handleArcadeXoxTap(idx);
+            });
+        }
+
+        const c4Grid = $('arcade-c4-grid');
+        if (c4Grid) {
+            c4Grid.addEventListener('click', (e) => {
+                const cell = e.target.closest('.arcade-c4-cell');
+                if (!cell) return;
+                const col = parseInt(cell.dataset.col, 10);
+                if (!isNaN(col)) handleArcadeC4Tap(col);
+            });
+        }
+
+        document.querySelectorAll('.rps-choice-btn').forEach(btn => {
+            btn.addEventListener('click', () => handleRpsChoice(btn.dataset.move));
+        });
+
+        updateScoresUI();
+        renderXoxArcade();
+        renderC4Arcade();
+        renderRpsArcade();
+    };
 })();
 
 

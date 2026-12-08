@@ -9,7 +9,6 @@ const net = require('net');
 const { promisify } = require('util');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
-const { GoogleGenAI } = require('@google/genai');
 const webPush = require('web-push');
 
 const scryptAsync = promisify(crypto.scrypt);
@@ -114,7 +113,9 @@ function isReservedBotName(name) {
     if (!clean) return false;
     const alphaOnly = clean.replace(/[^a-z0-9]/g, '');
     return clean === '🤖 bot' ||
+        clean === '🤖 kittbot' ||
         alphaOnly === 'bot' ||
+        alphaOnly === 'kittbot' ||
         alphaOnly === 'chitchatai' ||
         alphaOnly === 'chitchatbot' ||
         alphaOnly === 'kittchatai' ||
@@ -757,8 +758,7 @@ function verifyUserToken(userId, authToken) {
 const DATA_FILE = path.join(__dirname, 'chat-data.json');
 
 const rooms = new Map([
-    ['lobby', { id: 'lobby', name: 'Lobby', logo: '/icon.svg', isPrivate: 0, password: '', pinnedMessage: null, createdBy: 'system' }],
-    ['ai_lounge', { id: 'ai_lounge', name: 'AI Lounge', logo: '/ai-icon.svg', isPrivate: 0, password: '', pinnedMessage: null, createdBy: 'system' }]
+    ['lobby', { id: 'lobby', name: 'Lobby', logo: '/icon.svg', isPrivate: 0, password: '', pinnedMessage: null, createdBy: 'system' }]
 ]);
 
 const historyStore = []; // Array of { id, roomId, timestamp, data }
@@ -798,13 +798,10 @@ function loadChatData() {
             const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
             if (Array.isArray(raw.rooms)) {
                 raw.rooms.forEach(([id, room]) => {
-                    if (!id || !room || typeof room !== 'object') return;
+                    if (!id || !room || typeof room !== 'object' || id === 'ai_lounge') return;
                     if (id === 'lobby') {
                         room.name = 'Lobby';
                         room.logo = '/icon.svg';
-                    } else if (id === 'ai_lounge') {
-                        room.name = 'AI Lounge';
-                        room.logo = '/ai-icon.svg';
                     } else if (room.isDM && Array.isArray(room.dmUsers) && room.dmUsers.length === 2) {
                         room.isDM = true;
                         room.isPrivate = 1;
@@ -958,8 +955,6 @@ const db = {
                 cb(null, rooms.get(id) || null);
             } else if (sql.includes('FROM rooms WHERE id = \'lobby\'')) {
                 cb(null, rooms.get('lobby') || null);
-            } else if (sql.includes('FROM rooms WHERE id = \'ai_lounge\'')) {
-                cb(null, rooms.get('ai_lounge') || null);
             } else {
                 cb(null, null);
             }
@@ -1244,10 +1239,6 @@ function sanitizeMessageForClient(rawMsg, viewerUserId = null) {
 
 function emitPollUpdate(msgData) {
     if (!msgData || !msgData.roomId) return;
-    if (msgData.roomId === 'ai_lounge') {
-        emitToUserSockets(msgData.userId, 'poll updated', sanitizeMessageForClient(msgData, msgData.userId));
-        return;
-    }
     if (msgData.poll && msgData.poll.isAnonymous) {
         const roomSocketIds = io.sockets.adapter.rooms.get(msgData.roomId);
         if (roomSocketIds) {
@@ -1265,14 +1256,6 @@ function emitPollUpdate(msgData) {
 }
 
 function getUsersInRoom(roomId) {
-    if (roomId === 'ai_lounge') {
-        return [{
-            userId: 'BOT',
-            name: '🤖 Bot',
-            avatar: '/ai-icon.svg',
-            about: 'Official AI Assistant'
-        }];
-    }
     const seen = new Set();
     const result = [];
     for (const u of activeUsersById.values()) {
@@ -1349,199 +1332,6 @@ function checkIpRateLimit(ip, maxPerInterval = 10, intervalMs = 60000, bucket = 
     return limiter.count <= maxPerInterval;
 }
 
-const botCooldownByRoom = new Map(); // roomId -> timestamp
-
-function canTriggerBotInRoom(roomId, cooldownMs = 2800) {
-    const now = Date.now();
-    const last = botCooldownByRoom.get(roomId) || 0;
-    if (now - last < cooldownMs) return false;
-    botCooldownByRoom.set(roomId, now);
-    if (botCooldownByRoom.size > 500) {
-        for (const [k, ts] of botCooldownByRoom.entries()) {
-            if (now - ts > 60000) botCooldownByRoom.delete(k);
-        }
-    }
-    return true;
-}
-
-// ==========================================
-// 🤖 AI Bot Logic (Gemini API & Fallback)
-// ==========================================
-let aiClient = null;
-function getAIClient() {
-    if (!aiClient && process.env.GEMINI_API_KEY) {
-        try {
-            aiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-        } catch (e) {
-            console.error('Failed to init GoogleGenAI client:', e);
-        }
-    }
-    return aiClient;
-}
-
-async function askSmartBot(prompt) {
-    const textPrompt = (prompt || "hello").trim().substring(0, 1000);
-
-    const systemInstructionText = `You are a helpful, clear, and friendly AI assistant.
-Follow these rules strictly:
-1. Provide clear, accurate, and direct responses (1 to 3 sentences).
-2. Use clear, natural, standard English without forced texting slang or abbreviations.
-3. Be helpful, courteous, and polite at all times.
-4. Ensure every response is complete and well-structured.`;
-
-    // 1. Try Gemini API using current flash models
-    if (process.env.GEMINI_API_KEY) {
-        try {
-            const client = getAIClient();
-            if (client) {
-                const fetchPromise = (async () => {
-                    const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-                    for (const modelName of modelsToTry) {
-                        try {
-                            const response = await client.models.generateContent({
-                                model: modelName,
-                                contents: `Instructions: ${systemInstructionText}\n\nUser message: ${textPrompt}`,
-                                config: {
-                                    maxOutputTokens: 300,
-                                    temperature: 0.7
-                                }
-                            });
-                            if (response && response.text) {
-                                const trimmed = response.text.trim();
-                                if (trimmed && trimmed.length > 2) return trimmed;
-                            }
-                        } catch (err) {
-                            // Fallback to next model
-                        }
-                    }
-                    return null;
-                })();
-
-                const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(null), 6000));
-                const result = await Promise.race([fetchPromise, timeoutPromise]);
-                if (result) return result;
-            }
-        } catch (e) {
-            console.error("Gemini API error:", e);
-        }
-    }
-
-    // 2. High-Quality Natural Fallback Engine
-    const lower = textPrompt.toLowerCase().trim();
-
-    if (lower.includes('one piece') || lower.includes('anime') || lower.includes('naruto') || lower.includes('manga') || lower.includes('luffy')) {
-        const animeAnswers = [
-            "One Piece is a great series! Who is your favorite character in it?",
-            "Anime is very popular! Luffy's story is definitely memorable.",
-            "That's a fantastic choice. Which arc or series are you watching right now?"
-        ];
-        return animeAnswers[Math.floor(Math.random() * animeAnswers.length)];
-    }
-
-    if (lower.includes('hbu') || lower.includes('wbu') || lower.includes('what about you') || lower.includes('how about you') || lower.includes('how about u')) {
-        const hbuAnswers = [
-            "I'm doing well, thank you for asking! How is your day going?",
-            "I'm here and ready to help! What are you working on today?",
-            "Doing great! How can I assist you today?"
-        ];
-        return hbuAnswers[Math.floor(Math.random() * hbuAnswers.length)];
-    }
-
-    if (lower.includes('good') || lower.includes('great') || lower.includes('fine') || lower.includes('chillin') || lower.includes('doing well')) {
-        const goodAnswers = [
-            "Glad to hear that you are doing well! How can I help you today?",
-            "That's wonderful to hear! Is there anything on your mind?",
-            "Great! I hope you have a fantastic day ahead."
-        ];
-        return goodAnswers[Math.floor(Math.random() * goodAnswers.length)];
-    }
-
-    if (lower.includes('happened') || lower.includes('know what') || lower.includes('guess what')) {
-        return "I'm curious! What happened? Feel free to share.";
-    }
-
-    if (lower.includes('nothing') || lower.includes('nothin') || lower.includes('nada')) {
-        const nothingAnswers = [
-            "Fair enough! Let me know if you need any assistance later.",
-            "No problem at all. Enjoy your relaxing time!",
-            "Understood! Feel free to ask if you have any questions."
-        ];
-        return nothingAnswers[Math.floor(Math.random() * nothingAnswers.length)];
-    }
-
-    if (lower.includes('doing') || lower.includes('watcha') || lower.includes('wyd') || lower.includes('what are you doing')) {
-        const doingList = [
-            "I'm here ready to answer questions or assist you with anything you need!",
-            "Just processing messages and helping out. How can I assist you today?",
-            "I am active and ready to help. What are you up to?"
-        ];
-        return doingList[Math.floor(Math.random() * doingList.length)];
-    }
-
-    if (lower === 'bro' || lower === 'dude' || lower === 'yo' || lower === 'sup' || lower === 'hi' || lower === 'hey' || lower.includes('hello')) {
-        const greetings = [
-            "Hello! How can I help you today?",
-            "Hi there! How is your day going?",
-            "Greetings! Feel free to ask me anything."
-        ];
-        return greetings[Math.floor(Math.random() * greetings.length)];
-    }
-
-    if (lower.includes('how are you') || lower.includes('how u doing') || lower.includes('how are u') || lower.includes('how r u')) {
-        return "I am doing well, thank you! How are you doing today?";
-    }
-
-    if (lower.includes('name') || lower.includes('who are you') || lower.includes('who r u') || lower.includes('what are you')) {
-        return "I am an AI assistant here to answer your questions and assist you in chat.";
-    }
-
-    if (lower.includes('time') || lower.includes('clock') || lower.includes('date')) {
-        return `The current time is ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true })}.`;
-    }
-
-    if (lower.includes('joke') || lower.includes('funny')) {
-        const jokes = [
-            "Why do programmers prefer dark mode? Because light attracts bugs!",
-            "Why did the computer visit the doctor? Because it had a virus!",
-            "What do you call 8 hobbits? A hobbyte!"
-        ];
-        return jokes[Math.floor(Math.random() * jokes.length)];
-    }
-
-    if (lower.includes('help') || lower.includes('feature') || lower.includes('what can you do')) {
-        return "I can answer questions, discuss topics, or help you chat. You can mention me with @Bot or visit the AI Lounge!";
-    }
-
-    if (lower.includes('weather')) {
-        return "I don't have live weather sensor data right now, but I hope it's pleasant wherever you are!";
-    }
-
-    if (lower.includes('thanks') || lower.includes('thank you') || lower.includes('thx') || lower.includes('ty')) {
-        return "You're very welcome! Let me know if you need anything else.";
-    }
-
-    if (lower.includes('lol') || lower.includes('lmao') || lower.includes('haha') || lower.includes('rofl')) {
-        return "Glad to bring some humor to the conversation! What else is on your mind?";
-    }
-
-    if (lower.endsWith('?')) {
-        const questionsAnswers = [
-            "That's an interesting question. What are your thoughts on it?",
-            "That is a good point to consider. Tell me more about what you think.",
-            "I'd say that depends on the context, but it sounds worth exploring!"
-        ];
-        return questionsAnswers[Math.floor(Math.random() * questionsAnswers.length)];
-    }
-
-    const normalFallbacks = [
-        `That sounds interesting! Could you tell me more about that?`,
-        `Thank you for sharing that. What else would you like to discuss?`,
-        `I see! Feel free to ask if you have any questions about this.`,
-        `That makes sense. What else is on your mind today?`
-    ];
-    return normalFallbacks[Math.floor(Math.random() * normalFallbacks.length)];
-}
-
 // ==========================================
 // 🔌 Socket.IO Event Handlers with Security Checks
 // ==========================================
@@ -1572,7 +1362,7 @@ io.on('connection', (socket) => {
     }
 
     socket.data.verifiedUserId = verifiedUserId;
-    socket.data.authorizedRooms = new Set(['lobby', 'ai_lounge']);
+    socket.data.authorizedRooms = new Set(['lobby']);
     // Restore previous private room memberships belonging to this verifiedUserId
     for (const [rId, memberSet] of roomMembers.entries()) {
         if (memberSet.has(verifiedUserId)) {
@@ -1682,7 +1472,7 @@ io.on('connection', (socket) => {
         let customCount = 0;
         let oldestEmptyCustomId = null;
         for (const [rId, rObj] of rooms.entries()) {
-            if (rId !== 'lobby' && rId !== 'ai_lounge' && !rObj?.isDM) {
+            if (rId !== 'lobby' && !rObj?.isDM) {
                 customCount++;
                 if (!oldestEmptyCustomId && getUsersInRoom(rId).length === 0) oldestEmptyCustomId = rId;
             }
@@ -1732,10 +1522,6 @@ io.on('connection', (socket) => {
         db.get(`SELECT * FROM rooms WHERE id = ?`, [requestedRoomId], async (err, room) => {
             if (!room) return socket.emit('join error', 'Room not found');
 
-            if (room.id === 'ai_lounge' && data.aiEnabled === false) {
-                return socket.emit('join error', 'Private AI Assistant is turned off. You can enable it in Settings.');
-            }
-
             // Strict DM membership verification or password verification for private group rooms
             if (room.isDM) {
                 const isParticipant = Array.isArray(room.dmUsers) && room.dmUsers.includes(verifiedUserId);
@@ -1773,7 +1559,7 @@ io.on('connection', (socket) => {
             const prevRoomId = activeUsersById.get(socket.id)?.roomId;
             socket.rooms.forEach(r => r !== socket.id && socket.leave(r));
             socket.join(room.id);
-            if (prevRoomId && prevRoomId !== room.id && prevRoomId !== 'ai_lounge') {
+            if (prevRoomId && prevRoomId !== room.id) {
                 io.to(prevRoomId).emit('room users', getUsersInRoom(prevRoomId));
             }
 
@@ -1832,13 +1618,8 @@ io.on('connection', (socket) => {
                     }
                 }).filter(Boolean);
 
-                if (room.id === 'ai_lounge') {
-                    // AI Lounge history is 100% private to verifiedUserId
-                    history = history.filter(m => m.userId === verifiedUserId || m.targetUserId === verifiedUserId);
-                } else {
-                    // In group rooms, filter out private AI messages not belonging to this user BEFORE slicing last 60
-                    history = history.filter(m => !m.isPrivateAI || m.userId === verifiedUserId || m.targetUserId === verifiedUserId);
-                }
+                // Filter out any legacy private AI messages not belonging to this user BEFORE slicing last 60
+                history = history.filter(m => !m.isPrivateAI || m.userId === verifiedUserId || m.targetUserId === verifiedUserId);
 
                 history = history
                     .slice(-60)
@@ -1853,11 +1634,10 @@ io.on('connection', (socket) => {
                             name: peerProfile?.name || 'Direct Message',
                             logo: peerProfile?.avatar || getSafeServerAvatar('', 'Friend'),
                             isPrivate: true,
-                            isAI: false,
                             isDM: true,
                             peer: peerProfile
                         }
-                        : { id: room.id, name: room.name, logo: getSafeRoomLogo(room.logo), isPrivate: room.isPrivate === 1, isAI: room.id === 'ai_lounge', isDM: false },
+                        : { id: room.id, name: room.name, logo: getSafeRoomLogo(room.logo), isPrivate: room.isPrivate === 1, isDM: false },
                     history
                 });
                 if (room.isDM) {
@@ -1865,11 +1645,7 @@ io.on('connection', (socket) => {
                 }
             });
 
-            if (room.id === 'ai_lounge') {
-                socket.emit('room users', [cleanName, '🤖 Bot']);
-            } else {
-                io.to(room.id).emit('room users', getUsersInRoom(room.id));
-            }
+            io.to(room.id).emit('room users', getUsersInRoom(room.id));
             if (room.pinnedMessage) {
                 socket.emit('pinned updated', room.pinnedMessage);
             } else {
@@ -1884,7 +1660,7 @@ io.on('connection', (socket) => {
         if (roomId) {
             socket.leave(roomId);
             delete currentUser.roomId;
-            if (roomId !== 'ai_lounge') {
+            if (roomId) {
                 io.to(roomId).emit('room users', getUsersInRoom(roomId));
             }
         }
@@ -1947,7 +1723,7 @@ io.on('connection', (socket) => {
         );
 
         const roomId = activeUsersById.get(socket.id)?.roomId;
-        if (roomId && roomId !== 'ai_lounge') {
+        if (roomId) {
             io.to(roomId).emit('room users', getUsersInRoom(roomId));
             io.to(roomId).emit('user profile updated', {
                 userId: verifiedUserId,
@@ -2065,25 +1841,24 @@ io.on('connection', (socket) => {
 
         // Validate and sanitize new XOX game board (server-authoritative empty board)
         const roomObjForMsg = rooms.get(roomId);
-        const isDMRoom = !!(roomObjForMsg && roomObjForMsg.isDM);
-        const isAILounge = roomId === 'ai_lounge';
         let cleanXox = null;
         if (isPlainObject(data.xox)) {
-            const isAIRoom = isAILounge || (!isDMRoom && safeText.toLowerCase().includes('@bot'));
+            const vsAI = !!data.xox.vsAI;
             cleanXox = {
                 board: Array(9).fill(''),
                 turn: 'X',
+                vsAI,
                 players: {
                     X: userName,
-                    O: isAIRoom ? '🤖 Bot' : null
+                    O: vsAI ? '🤖 KittBot' : null
                 },
                 playerIds: {
                     X: verifiedUserId,
-                    O: isAIRoom ? 'BOT' : null
+                    O: vsAI ? 'BOT' : null
                 },
                 playerAvatars: {
                     X: userAvatar,
-                    O: isAIRoom ? '/ai-icon.svg' : null
+                    O: vsAI ? '/ai-icon.svg' : null
                 },
                 status: 'in_progress',
                 winner: null,
@@ -2133,8 +1908,8 @@ io.on('connection', (socket) => {
             timestamp: nowMs,
             time: typeof data.time === 'string' ? data.time.substring(0, 20) : new Date(nowMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }),
             isGhost: !!data.isGhost,
-            isPrivateAI: isAILounge,
-            targetUserId: isAILounge ? verifiedUserId : null
+            isPrivateAI: false,
+            targetUserId: null
         };
 
         if (safeMedia) {
@@ -2156,16 +1931,10 @@ io.on('connection', (socket) => {
             });
         }
 
-        const clientMsg = sanitizeMessageForClient(cleanMsg, verifiedUserId);
+        io.to(roomId).emit('chat message', sanitizeMessageForClient(cleanMsg, null));
 
-        if (isAILounge) {
-            emitToUserSockets(verifiedUserId, 'chat message', clientMsg, socket);
-        } else {
-            io.to(roomId).emit('chat message', sanitizeMessageForClient(cleanMsg, null));
-        }
-
-        // Global room alerts and push notifications: NEVER for AI Lounge, and NEVER leak private/DM room content to unauthorized users
-        if (!isAILounge) {
+        // Global room alerts and push notifications: NEVER leak private/DM room content to unauthorized users
+        {
             const roomObj = rooms.get(roomId);
             const roomName = roomObj ? roomObj.name : roomId;
             const isPrivateRoom = !!(roomObj && roomObj.isPrivate);
@@ -2248,99 +2017,8 @@ io.on('connection', (socket) => {
             sendPushToAllExceptSender(verifiedUserId, cleanMsg.user, roomObj, summaryText);
         }
 
-        // Handle AI Bot trigger with Cooldown Protection (disabled inside private 1-on-1 DMs)
-        const textContent = cleanMsg.text || '';
-        const isBotMention = !isDMRoom && textContent.toLowerCase().includes('@bot');
-
-        if (isBotMention || isAILounge) {
-            if (data.aiEnabled === false) {
-                if (isBotMention) {
-                    socket.emit('action error', 'AI Assistant is currently disabled in your Settings. Turn on "Private AI Assistant" in Settings to use @Bot.');
-                }
-                return;
-            }
-
-            if (cleanMsg.xox) {
-                sendBotGameComment(roomId, "🎮 Challenge accepted! Make your first move as **X**, and I'll play as **O**!", verifiedUserId);
-                return;
-            }
-
-            if (!canTriggerBotInRoom(roomId)) {
-                return;
-            }
-
-            setTimeout(() => {
-                const item = historyById.get(cleanMsg.id);
-                if (item) {
-                    try {
-                        const m = typeof item.data === 'string' ? JSON.parse(item.data) : item.data;
-                        m.status = 'read';
-                        m.readBy = m.readBy || [];
-                        if (!m.readBy.includes('🤖 Bot')) m.readBy.push('🤖 Bot');
-                        item.data = JSON.stringify(m);
-                        scheduleDataSave();
-                    } catch (e) { }
-                }
-                if (isAILounge) {
-                    emitToUserSockets(verifiedUserId, 'messages read', {
-                        roomId,
-                        msgIds: [cleanMsg.id],
-                        reader: '🤖 Bot',
-                        readAt: Date.now()
-                    }, socket);
-                } else {
-                    io.to(roomId).emit('messages read', {
-                        roomId,
-                        msgIds: [cleanMsg.id],
-                        reader: '🤖 Bot',
-                        readAt: Date.now()
-                    });
-                }
-            }, 180);
-
-            emitToUserSockets(verifiedUserId, 'user typing', { name: '🤖 Bot', isTyping: true, roomId }, socket);
-
-            setTimeout(async () => {
-                try {
-                    let botPrompt = textContent;
-                    if (cleanMsg.replyTo && cleanMsg.replyTo.text) {
-                        botPrompt = `[User is replying to ${String(cleanMsg.replyTo.user).substring(0, 30)}'s message: "${String(cleanMsg.replyTo.text).substring(0, 150)}"]\n\nUser response: ${textContent}`;
-                    }
-
-                    const reply = await askSmartBot(botPrompt);
-                    const botNow = Date.now();
-                    const botMsg = {
-                        id: `${botNow}_${crypto.randomBytes(3).toString('hex')}_bot`,
-                        user: '🤖 Bot',
-                        text: reply,
-                        roomId,
-                        type: 'chat',
-                        status: 'delivered',
-                        timestamp: botNow,
-                        time: new Date(botNow).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }),
-                        color: '#00a884',
-                        avatar: '/ai-icon.svg',
-                        replyTo: cleanMsg.replyTo ? { user: cleanMsg.user, text: textContent.substring(0, 120) || 'Message', msgId: cleanMsg.id } : null,
-                        isPrivateAI: true,
-                        targetUserId: verifiedUserId
-                    };
-
-                    if (!isAILounge) {
-                        botMsg.privateNotice = '🔒 Private to you';
-                    }
-
-                    emitToUserSockets(verifiedUserId, 'user typing', { name: '🤖 Bot', isTyping: false, roomId }, socket);
-
-                    db.run("INSERT INTO history VALUES (?, ?, ?, ?)", [botMsg.id, roomId, botNow, JSON.stringify(botMsg)], (err) => {
-                        if (err) console.error('Bot history insert error:', err.message);
-                    });
-
-                    emitToUserSockets(verifiedUserId, 'chat message', sanitizeMessageForClient(botMsg, verifiedUserId), socket);
-                } catch (botErr) {
-                    console.error("Bot generation error:", botErr);
-                    emitToUserSockets(verifiedUserId, 'user typing', { name: '🤖 Bot', isTyping: false, roomId }, socket);
-                }
-            }, 80);
+        if (cleanMsg.xox && cleanMsg.xox.vsAI) {
+            sendBotGameComment(roomId, "🎮 Game on! Make your first move as **X**, and I'll play as **O**!", null);
         }
     });
 
@@ -2458,7 +2136,7 @@ io.on('connection', (socket) => {
             const nowMs = Date.now();
             const botMsg = {
                 id: `${nowMs}_${crypto.randomBytes(3).toString('hex')}_bot_game`,
-                user: '🤖 Bot',
+                user: '🤖 KittBot',
                 text: text,
                 roomId,
                 type: 'chat',
@@ -2467,14 +2145,14 @@ io.on('connection', (socket) => {
                 time: new Date(nowMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }),
                 color: '#00a884',
                 avatar: '/ai-icon.svg',
-                isPrivateAI: roomId === 'ai_lounge' || !!targetUserId,
+                isPrivateAI: !!targetUserId,
                 targetUserId: targetUserId || null
             };
             db.run("INSERT INTO history VALUES (?, ?, ?, ?)", [botMsg.id, roomId, nowMs, JSON.stringify(botMsg)], (err) => {
                 if (err) console.error('Game bot history insert error:', err.message);
             });
             const safeBotMsg = sanitizeMessageForClient(botMsg, targetUserId);
-            if (roomId === 'ai_lounge' || targetUserId) {
+            if (targetUserId) {
                 emitToUserSockets(targetUserId, 'chat message', safeBotMsg);
             } else {
                 io.to(roomId).emit('chat message', safeBotMsg);
@@ -2527,19 +2205,19 @@ io.on('connection', (socket) => {
 
         if (!data || !data.xox || data.xox.status !== 'in_progress' || data.xox.turn !== 'O') return;
 
-        if (roomId === 'ai_lounge' || targetUserId) {
-            emitToUserSockets(targetUserId, 'user typing', { name: '🤖 Bot', avatar: '/ai-icon.svg', isTyping: true, roomId });
+        if (targetUserId) {
+            emitToUserSockets(targetUserId, 'user typing', { name: '🤖 KittBot', avatar: '/ai-icon.svg', isTyping: true, roomId });
         } else {
-            io.to(roomId).emit('user typing', { name: '🤖 Bot', avatar: '/ai-icon.svg', isTyping: true });
+            io.to(roomId).emit('user typing', { name: '🤖 KittBot', avatar: '/ai-icon.svg', isTyping: true });
         }
 
         setTimeout(() => {
             const freshItem = historyById.get(msgId);
             const stopTyping = () => {
-                if (roomId === 'ai_lounge' || targetUserId) {
-                    emitToUserSockets(targetUserId, 'user typing', { name: '🤖 Bot', isTyping: false, roomId });
+                if (targetUserId) {
+                    emitToUserSockets(targetUserId, 'user typing', { name: '🤖 KittBot', isTyping: false, roomId });
                 } else {
-                    io.to(roomId).emit('user typing', { name: '🤖 Bot', isTyping: false });
+                    io.to(roomId).emit('user typing', { name: '🤖 KittBot', isTyping: false });
                 }
             };
 
@@ -2558,7 +2236,8 @@ io.on('connection', (socket) => {
             const moveIdx = getBestXoxMove(freshData.xox.board, 'O', 'X');
             if (moveIdx !== -1) {
                 freshData.xox.board[moveIdx] = 'O';
-                freshData.xox.players.O = '🤖 Bot';
+                freshData.xox.players.O = '🤖 KittBot';
+                if (freshData.xox.playerIds) freshData.xox.playerIds.O = 'BOT';
                 freshData.xox.playerAvatars.O = '/ai-icon.svg';
 
                 const evalRes = evaluateXoxBoard(freshData.xox.board);
@@ -2575,7 +2254,7 @@ io.on('connection', (socket) => {
 
                 stopTyping();
                 const safeUpdated = sanitizeMessageForClient(freshData, targetUserId);
-                if (roomId === 'ai_lounge' || targetUserId) {
+                if (targetUserId) {
                     emitToUserSockets(targetUserId, 'xox updated', safeUpdated);
                 } else {
                     io.to(roomId).emit('xox updated', safeUpdated);
@@ -2632,8 +2311,9 @@ io.on('connection', (socket) => {
         const player = sessionUser?.name || 'Guest';
         const avatar = getSafeServerAvatar(sessionUser?.avatar || usersStore.get(verifiedUserId)?.avatar, player);
 
-        if ((data.roomId === 'ai_lounge' || String(data.text || '').toLowerCase().includes('@bot')) && !players.O) {
-            players.O = '🤖 Bot';
+        const isBotXox = !!(data.xox.vsAI || playerIds.O === 'BOT' || players.O === '🤖 Bot' || players.O === '🤖 KittBot');
+        if (isBotXox && !players.O) {
+            players.O = '🤖 KittBot';
             playerIds.O = 'BOT';
             data.xox.playerAvatars.O = '/ai-icon.svg';
         }
@@ -2677,20 +2357,21 @@ io.on('connection', (socket) => {
         scheduleDataSave();
 
         const safeUpdated = sanitizeMessageForClient(data, verifiedUserId);
-        if (data.roomId === 'ai_lounge') {
-            emitToUserSockets(data.userId, 'xox updated', safeUpdated);
+        const privateTarget = data.isPrivateAI ? (data.targetUserId || data.userId) : null;
+        if (privateTarget) {
+            emitToUserSockets(privateTarget, 'xox updated', safeUpdated);
         } else {
             io.to(data.roomId).emit('xox updated', safeUpdated);
         }
 
-        const isAIGame = data.roomId === 'ai_lounge' || players.O === '🤖 Bot' || String(data.text || '').toLowerCase().includes('@bot');
+        const isAIGame = isBotXox || playerIds.O === 'BOT' || players.O === '🤖 Bot' || players.O === '🤖 KittBot';
         if (isAIGame) {
             if (evalRes.status === 'won' && evalRes.winner === 'X') {
-                sendBotGameComment(data.roomId, "🏆 Brilliant move! You got 3 in a row and won! Rematch?", data.userId);
+                sendBotGameComment(data.roomId, "🏆 Brilliant move! You got 3 in a row and won! Rematch?", privateTarget);
             } else if (evalRes.status === 'draw') {
-                sendBotGameComment(data.roomId, "🤝 Well played! It's a draw! Tap 'Play Again' to go again.", data.userId);
+                sendBotGameComment(data.roomId, "🤝 Well played! It's a draw! Tap 'Play Again' to go again.", privateTarget);
             } else if (evalRes.status === 'in_progress' && data.xox.turn === 'O') {
-                scheduleBotXoxMove(msgId, data.roomId, data.roomId === 'ai_lounge' ? data.userId : null);
+                scheduleBotXoxMove(msgId, data.roomId, privateTarget);
             }
         }
     });
@@ -2720,28 +2401,29 @@ io.on('connection', (socket) => {
             return socket.emit('xox error', { msgId, message: 'Only the game players can reset an active match.' });
         }
 
-        const isAIGame = data.roomId === 'ai_lounge' || data.xox.players?.O === '🤖 Bot';
+        const isAIGame = !!(data.xox.vsAI || data.xox.playerIds?.O === 'BOT' || data.xox.players?.O === '🤖 Bot' || data.xox.players?.O === '🤖 KittBot');
         data.xox.board = Array(9).fill('');
         data.xox.status = 'in_progress';
         data.xox.winner = null;
         data.xox.winningLine = null;
         data.xox.turn = 'X';
         if (isAIGame) {
-            data.xox.players.O = '🤖 Bot';
+            data.xox.players.O = '🤖 KittBot';
             if (data.xox.playerIds) data.xox.playerIds.O = 'BOT';
             data.xox.playerAvatars.O = '/ai-icon.svg';
         }
         item.data = JSON.stringify(data);
         scheduleDataSave();
         const safeUpdated = sanitizeMessageForClient(data, verifiedUserId);
-        if (data.roomId === 'ai_lounge') {
-            emitToUserSockets(data.userId, 'xox updated', safeUpdated);
+        const privateTarget = data.isPrivateAI ? (data.targetUserId || data.userId) : null;
+        if (privateTarget) {
+            emitToUserSockets(privateTarget, 'xox updated', safeUpdated);
         } else {
             io.to(data.roomId).emit('xox updated', safeUpdated);
         }
 
         if (isAIGame) {
-            sendBotGameComment(data.roomId, "✨ Rematch started! Your turn as **X**.", data.roomId === 'ai_lounge' ? data.userId : null);
+            sendBotGameComment(data.roomId, "✨ Rematch started! Your turn as **X**.", privateTarget);
         }
     });
 
@@ -2912,7 +2594,7 @@ io.on('connection', (socket) => {
 
         const roomId = sanitizeId(payload.roomId, 64);
         if (!roomId || !rooms.has(roomId)) return socket.emit('action error', 'Room not found');
-        if (roomId === 'lobby' || roomId === 'ai_lounge') {
+        if (roomId === 'lobby') {
             return socket.emit('action error', 'Default system rooms cannot be renamed.');
         }
 
@@ -2994,21 +2676,12 @@ io.on('connection', (socket) => {
 
         if (readMsgIds.length > 0) {
             scheduleDataSave();
-            if (targetRoomId === 'ai_lounge') {
-                emitToUserSockets(verifiedUserId, 'messages read', {
-                    roomId: targetRoomId,
-                    msgIds: readMsgIds,
-                    reader: sessionUser.name,
-                    readAt: Date.now()
-                });
-            } else {
-                io.to(targetRoomId).emit('messages read', {
-                    roomId: targetRoomId,
-                    msgIds: readMsgIds,
-                    reader: sessionUser.name,
-                    readAt: Date.now()
-                });
-            }
+            io.to(targetRoomId).emit('messages read', {
+                roomId: targetRoomId,
+                msgIds: readMsgIds,
+                reader: sessionUser.name,
+                readAt: Date.now()
+            });
         }
     });
 
@@ -3080,7 +2753,7 @@ io.on('connection', (socket) => {
         if (!checkSocketRateLimit(socket.id, 25, 3000, 'typing')) return;
         const userData = activeUsersById.get(socket.id);
         const roomId = userData?.roomId;
-        if (roomId && roomId !== 'ai_lounge' && socket.rooms.has(roomId)) {
+        if (roomId && socket.rooms.has(roomId)) {
             const userName = userData?.name || 'Someone';
             socket.to(roomId).emit('user typing', {
                 name: userName,
@@ -3100,7 +2773,7 @@ io.on('connection', (socket) => {
             db.run(`UPDATE users SET isOnline = 0, lastSeen = ? WHERE userId = ?`, [Date.now(), userData.userId], (err) => {
                 if (err) console.error('Update offline status error:', err.message);
             });
-            if (userData.roomId && userData.roomId !== 'ai_lounge') {
+            if (userData.roomId) {
                 activeUsersById.delete(socket.id);
                 io.to(userData.roomId).emit('room users', getUsersInRoom(userData.roomId));
                 io.to(userData.roomId).emit('user typing', { name: userData.name, isTyping: false });
