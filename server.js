@@ -81,7 +81,7 @@ if (!vapidKeys.publicKey || !vapidKeys.privateKey) {
 
 try {
     webPush.setVapidDetails(
-        'mailto:support@chitchat.app',
+        'mailto:support@kittchat.app',
         vapidKeys.publicKey,
         vapidKeys.privateKey
     );
@@ -117,6 +117,8 @@ function isReservedBotName(name) {
         alphaOnly === 'bot' ||
         alphaOnly === 'chitchatai' ||
         alphaOnly === 'chitchatbot' ||
+        alphaOnly === 'kittchatai' ||
+        alphaOnly === 'kittchatbot' ||
         alphaOnly === 'aiassistant' ||
         alphaOnly === 'system' ||
         alphaOnly === 'admin' ||
@@ -386,7 +388,7 @@ app.post('/api/push/send-test', (req, res) => {
     }
     const safeUserName = normalizeName(userName).substring(0, 30) || 'Friend';
     const payload = JSON.stringify({
-        title: 'ChitChat Push Test 🔔',
+        title: 'KittChat Push Test 🔔',
         body: `Hello ${safeUserName}! Web Push is securely configured! 🎉`,
         icon: '/icon-192.png',
         badge: '/icon-192.png',
@@ -570,7 +572,7 @@ app.get('/api/link-preview', async (req, res) => {
                     signal: controller.signal,
                     redirect: 'manual',
                     headers: {
-                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ChitChatPreview/1.0',
+                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) KittChatPreview/1.0',
                         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
                     }
                 });
@@ -1041,7 +1043,7 @@ function getUserPublicProfile(userId) {
         userId: cleanId,
         name: cleanName,
         avatar: getSafeServerAvatar(raw.avatar, cleanName),
-        about: normalizeName(raw.about || 'Hey there! I am using Chit Chat.').substring(0, 100),
+        about: normalizeName(raw.about || 'Hey there! I am using KittChat.').substring(0, 100),
         color: sanitizeColor(raw.color || raw.bubbleColor, '#dcf8c6'),
         isOnline: isUserOnline(cleanId),
         lastSeen: storedRec?.lastSeen || 0
@@ -1059,9 +1061,9 @@ function getDmSummariesAndDirectory(myUid) {
         if (!peerId || peerId === myUid) continue;
         const peerProfile = getUserPublicProfile(peerId) || {
             userId: peerId,
-            name: 'ChitChat User',
-            avatar: getSafeServerAvatar('', 'ChitChat User'),
-            about: 'Hey there! I am using Chit Chat.',
+            name: 'KittChat User',
+            avatar: getSafeServerAvatar('', 'KittChat User'),
+            about: 'Hey there! I am using KittChat.',
             color: '#dcf8c6',
             isOnline: isUserOnline(peerId),
             lastSeen: 0
@@ -1096,7 +1098,7 @@ function getDmSummariesAndDirectory(myUid) {
             userId: u.userId,
             name: cleanName,
             avatar: getSafeServerAvatar(u.avatar, cleanName),
-            about: normalizeName(u.about || 'Using Chit Chat').substring(0, 100),
+            about: normalizeName(u.about || 'Using KittChat').substring(0, 100),
             isOnline: true,
             lastSeen: Date.now()
         });
@@ -1114,7 +1116,7 @@ function getDmSummariesAndDirectory(myUid) {
                 userId: uid,
                 name: cleanName,
                 avatar: getSafeServerAvatar(u.avatar, cleanName),
-                about: normalizeName(u.about || 'Using Chit Chat').substring(0, 100),
+                about: normalizeName(u.about || 'Using KittChat').substring(0, 100),
                 isOnline: true,
                 lastSeen: Date.now()
             });
@@ -1127,7 +1129,7 @@ function getDmSummariesAndDirectory(myUid) {
             userId: uid,
             name: cleanName,
             avatar: getSafeServerAvatar(u.avatar, cleanName),
-            about: normalizeName(u.about || 'Using Chit Chat').substring(0, 100),
+            about: normalizeName(u.about || 'Using KittChat').substring(0, 100),
             isOnline: false,
             lastSeen: Number(u.lastSeen || 0)
         };
@@ -1280,7 +1282,7 @@ function getUsersInRoom(roomId) {
                 userId: u.userId,
                 name: u.name,
                 avatar: getSafeServerAvatar(u.avatar, u.name),
-                about: u.about || 'Hey there! I am using Chit Chat.',
+                about: u.about || 'Hey there! I am using KittChat.',
                 color: u.color || '#dcf8c6'
             });
         }
@@ -1780,7 +1782,7 @@ io.on('connection', (socket) => {
             if (isReservedBotName(cleanName)) cleanName = 'Guest';
 
             const safeAvatar = getSafeServerAvatar(userObj.avatar, cleanName);
-            const safeAbout = normalizeName(userObj.about || 'Using Chit Chat').substring(0, 100) || 'Using Chit Chat';
+            const safeAbout = normalizeName(userObj.about || 'Using KittChat').substring(0, 100) || 'Using KittChat';
             const safeColor = sanitizeColor(userObj.color, '#dcf8c6');
 
             activeUsersById.set(socket.id, {
@@ -1898,7 +1900,7 @@ io.on('connection', (socket) => {
         if (isReservedBotName(cleanName)) cleanName = 'Guest';
 
         const cleanAvatar = getSafeServerAvatar(user.avatar, cleanName);
-        const cleanAbout = normalizeName(user.about || 'Using Chit Chat').substring(0, 100) || 'Using Chit Chat';
+        const cleanAbout = normalizeName(user.about || 'Using KittChat').substring(0, 100) || 'Using KittChat';
         const cleanColor = sanitizeColor(user.color, '#dcf8c6');
 
         const existingSession = activeUsersById.get(socket.id);
@@ -3046,7 +3048,7 @@ io.on('connection', (socket) => {
             : `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(displayName)}`;
 
         const finalAvatar = getSafeServerAvatar(matched?.avatar, displayName) || defaultAvatar;
-        const finalAbout = (matched && matched.about) ? matched.about : (isBot ? 'Official AI Assistant' : 'Hey there! I am using Chit Chat.');
+        const finalAbout = (matched && matched.about) ? matched.about : (isBot ? 'Official AI Assistant' : 'Hey there! I am using KittChat.');
         const finalColor = (matched && (matched.color || matched.bubbleColor)) ? (matched.color || matched.bubbleColor) : '#dcf8c6';
 
         let isUserOnlineFlag = isBot;
@@ -3127,4 +3129,4 @@ process.on('SIGINT', handleGracefulShutdown);
 process.on('SIGTERM', handleGracefulShutdown);
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, '0.0.0.0', () => console.log(`🚀 Secure Chit Chat server running on http://0.0.0.0:${PORT}`));
+server.listen(PORT, '0.0.0.0', () => console.log(`🚀 Secure KittChat server running on http://0.0.0.0:${PORT}`));

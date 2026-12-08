@@ -16,7 +16,7 @@ self.addEventListener('fetch', (e) => {
 // Handle Background Web Push Notifications even when browser/tab is closed
 self.addEventListener('push', (event) => {
     let data = {
-        title: 'ChitChat Notification',
+        title: 'KittChat Notification',
         body: 'You have a new message!',
         icon: '/icon-192.png',
         badge: '/icon-192.png',
@@ -65,7 +65,7 @@ self.addEventListener('push', (event) => {
             ]
         };
 
-        return self.registration.showNotification(String(data.title || 'ChitChat Notification').slice(0, 80), options);
+        return self.registration.showNotification(String(data.title || 'KittChat Notification').slice(0, 80), options);
     });
 
     event.waitUntil(showNotificationPromise);

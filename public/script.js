@@ -129,7 +129,7 @@ function getInlineSvgAvatar(name) {
 function getSafeAvatarUrl(avatar, name) {
     const cleanName = String(name || 'Alex').trim() || 'Alex';
     const alphaName = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const isBot = cleanName === '🤖 Bot' || alphaName === 'bot' || alphaName === 'chitchatai' || alphaName === 'chitchatbot';
+    const isBot = cleanName === '🤖 Bot' || alphaName === 'bot' || alphaName === 'chitchatai' || alphaName === 'chitchatbot' || alphaName === 'kittchatai' || alphaName === 'kittchatbot';
     if (isBot) {
         return '/ai-icon.svg';
     }
@@ -154,7 +154,7 @@ window.handleAvatarError = function(img, name) {
     img.onerror = null;
     const cleanName = String(name || 'Alex').trim();
     const alphaName = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (cleanName === '🤖 Bot' || alphaName === 'bot' || alphaName === 'chitchatai') {
+    if (cleanName === '🤖 Bot' || alphaName === 'bot' || alphaName === 'chitchatai' || alphaName === 'chitchatbot' || alphaName === 'kittchatai' || alphaName === 'kittchatbot') {
         img.src = '/ai-icon.svg';
         return;
     }
@@ -439,7 +439,7 @@ function closeModalAnimated(modalEl) {
     }, 200);
 }
 
-let currentUser = { id: savedUserId, name: '', avatar: '', about: 'Hey there! I am using Chit Chat.', color: '#dcf8c6' };
+let currentUser = { id: savedUserId, name: '', avatar: '', about: 'Hey there! I am using KittChat.', color: '#dcf8c6' };
 let activeRoomId = null;
 let activeRoomIsDM = false;
 let activeDmPeer = null;
@@ -760,13 +760,13 @@ async function registerWebAuthnBiometric() {
         publicKey: {
             challenge: challenge,
             rp: {
-                name: 'Chit Chat',
+                name: 'KittChat',
                 id: window.location.hostname
             },
             user: {
                 id: userId,
-                name: userName || 'chitchat_user',
-                displayName: (currentUser && currentUser.name) || 'Chit Chat User'
+                name: userName || 'kittchat_user',
+                displayName: (currentUser && currentUser.name) || 'KittChat User'
             },
             pubKeyCredParams: [
                 { alg: -7, type: 'public-key' },  // ES256
@@ -798,8 +798,8 @@ async function verifyBiometrics(isAutoPrompt = false) {
         isPromptingBiometrics = true;
         try {
             await window.Capacitor.Plugins.NativeBiometric.verifyIdentity({
-                reason: 'Scan your fingerprint to unlock Chit Chat',
-                title: 'Unlock Chit Chat'
+                reason: 'Scan your fingerprint to unlock KittChat',
+                title: 'Unlock KittChat'
             });
             unlockAppSuccess();
             return;
@@ -934,7 +934,7 @@ function openPasscodeSetup(mode = 'CREATE') {
     if (mode === 'CREATE') {
         setupStep = 'ENTER_NEW';
         if (passcodeSetupTitle) passcodeSetupTitle.textContent = 'Set 4-Digit Passcode';
-        if (passcodeSetupDesc) passcodeSetupDesc.textContent = 'Choose a 4-digit PIN to secure your Chit Chat lobby';
+        if (passcodeSetupDesc) passcodeSetupDesc.textContent = 'Choose a 4-digit PIN to secure your KittChat lobby';
     } else if (mode === 'CHANGE') {
         setupStep = 'ENTER_OLD';
         if (passcodeSetupTitle) passcodeSetupTitle.textContent = 'Enter Current PIN';
@@ -1779,7 +1779,7 @@ function updateSettingsModalUI() {
 
     if (cardAvatar) cardAvatar.src = getSafeAvatarUrl(currentUser.avatar, currentUser.name || 'Alex');
     if (cardName) cardName.textContent = currentUser.name || 'Guest User';
-    if (cardAbout) cardAbout.textContent = currentUser.about || 'Hey there! I am using Chit Chat.';
+    if (cardAbout) cardAbout.textContent = currentUser.about || 'Hey there! I am using KittChat.';
 
     // Calculate Storage Usage
     const usageText = document.getElementById('storage-usage-text');
@@ -2188,7 +2188,7 @@ window.addEventListener('popstate', (e) => {
         showScreenAnimated(roomListScreen, 'back');
     } else if (state === 'exit') {
         if (roomListScreen && !roomListScreen.classList.contains('hidden')) {
-            if (confirm("Are you sure you want to exit Chit Chat?")) history.back(); else try { history.pushState({ screen: 'lobby' }, '', '#lobby'); } catch (e) { }
+            if (confirm("Are you sure you want to exit KittChat?")) history.back(); else try { history.pushState({ screen: 'lobby' }, '', '#lobby'); } catch (e) { }
         } else { history.back(); }
     }
 });
@@ -3404,7 +3404,7 @@ function renderRoomSettingsMembers(usersList) {
     roomSettingsMembersList.innerHTML = users.map(userItem => {
         const userName = (typeof userItem === 'object' && userItem !== null) ? userItem.name : String(userItem || '');
         const isMe = (currentUser && currentUser.name === userName);
-        const isBot = (userName === '🤖 Bot' || userName === 'ChitChat AI' || userName.toLowerCase().includes('bot'));
+        const isBot = (userName === '🤖 Bot' || userName === 'ChitChat AI' || userName === 'KittChat AI' || userName.toLowerCase().includes('bot'));
         const rawAvatar = (typeof userItem === 'object' && userItem !== null) ? userItem.avatar : (isMe ? currentUser.avatar : '');
         const avatarUrl = isBot 
             ? '/ai-icon.svg' 
@@ -5940,7 +5940,7 @@ socket.on('user info result', (info) => {
     const safeName = info.name || 'User Profile';
     viewedProfileUserId = sanitizeId(info.userId || '');
     if (nameEl) nameEl.textContent = safeName;
-    if (aboutEl) aboutEl.textContent = info.about || 'Hey there! I am using Chit Chat.';
+    if (aboutEl) aboutEl.textContent = info.about || 'Hey there! I am using KittChat.';
     if (avatarEl) {
         delete avatarEl.dataset.avatarErrored;
         avatarEl.dataset.fallbackName = safeName;
