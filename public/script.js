@@ -339,6 +339,62 @@ const lightboxVideo = document.getElementById('lightbox-video');
 
 const prefersReducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
+(function initKeyboardViewportLock() {
+    let prevVpHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    let rafId = null;
+
+    function applyViewportGeometry() {
+        rafId = null;
+        const vv = window.visualViewport;
+        const vpHeight = vv ? vv.height : window.innerHeight;
+        const vpOffsetTop = vv ? vv.offsetTop : 0;
+
+        if (vpHeight > 0) {
+            document.documentElement.style.setProperty('--app-height', `${Math.round(vpHeight)}px`);
+        }
+        document.documentElement.style.setProperty('--app-offset-top', `${Math.max(0, Math.round(vpOffsetTop))}px`);
+
+        if (window.scrollY !== 0 || window.scrollX !== 0) {
+            window.scrollTo(0, 0);
+        }
+
+        const heightShrank = vpHeight < prevVpHeight - 60;
+        prevVpHeight = vpHeight;
+
+        if (heightShrank && chatScreen && !chatScreen.classList.contains('hidden') && messages) {
+            const nearBottom = (messages.scrollHeight - messages.scrollTop - messages.clientHeight) < 220;
+            if (nearBottom || document.activeElement === input) {
+                messages.scrollTop = messages.scrollHeight;
+            }
+        }
+    }
+
+    function scheduleViewportSync() {
+        if (!rafId) {
+            rafId = requestAnimationFrame(applyViewportGeometry);
+        }
+    }
+
+    applyViewportGeometry();
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', scheduleViewportSync);
+        window.visualViewport.addEventListener('scroll', scheduleViewportSync);
+    }
+    window.addEventListener('resize', scheduleViewportSync);
+    window.addEventListener('orientationchange', () => setTimeout(scheduleViewportSync, 120));
+
+    if (input) {
+        input.addEventListener('focus', () => {
+            scheduleViewportSync();
+            setTimeout(scheduleViewportSync, 150);
+            setTimeout(scheduleViewportSync, 350);
+        });
+        input.addEventListener('blur', () => {
+            setTimeout(scheduleViewportSync, 100);
+        });
+    }
+})();
+
 function showScreenAnimated(screenEl, direction = 'forward') {
     if (!screenEl) return;
     [loginScreen, roomListScreen, chatScreen, profileScreen, settingsScreen, roomSettingsScreen].forEach(s => {
@@ -3532,7 +3588,7 @@ function applyChatWallpaper(wallpaperVal) {
     chatScreen.style.setProperty('background-size', 'cover', 'important');
     chatScreen.style.setProperty('background-position', 'center', 'important');
     chatScreen.style.setProperty('background-repeat', 'no-repeat', 'important');
-    chatScreen.style.setProperty('background-attachment', 'fixed', 'important');
+    chatScreen.style.setProperty('background-attachment', 'scroll', 'important');
 }
 
 function setAndSaveWallpaper(wallpaperVal) {
