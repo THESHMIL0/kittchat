@@ -3,9 +3,11 @@ let savedUserId = localStorage.getItem('chitchat_user_id') || '';
 let savedAuthToken = localStorage.getItem('chitchat_auth_token') || '';
 
 const socket = io({
-    auth: {
-        userId: savedUserId,
-        authToken: savedAuthToken
+    auth: (cb) => {
+        cb({
+            userId: localStorage.getItem('chitchat_user_id') || savedUserId || '',
+            authToken: localStorage.getItem('chitchat_auth_token') || savedAuthToken || ''
+        });
     }
 });
 
@@ -20,6 +22,9 @@ socket.on('session assigned', (creds) => {
             saveUserLocally();
             if (currentUser.name) {
                 socket.emit('update profile', currentUser);
+                if (typeof activeRoomId !== 'undefined' && activeRoomId) {
+                    joinRoom(activeRoomId, typeof currentRoomPassword !== 'undefined' ? currentRoomPassword : '', true);
+                }
             }
         }
     }
@@ -2326,7 +2331,14 @@ function renderDmInbox() {
 
     // 1. Render Instagram-style horizontal Active & People strip
     if (peopleStrip && peopleSection) {
-        const filteredPeople = dmPeopleCache.filter(p => !q || (p.name || '').toLowerCase().includes(q));
+        const myNameLower = (currentUser && currentUser.name) ? currentUser.name.trim().toLowerCase() : '';
+        const myUid = (currentUser && currentUser.id) ? currentUser.id : savedUserId;
+        const filteredPeople = dmPeopleCache.filter(p => {
+            if (!p || !p.userId || p.userId === myUid) return false;
+            const pNameLower = (p.name || '').trim().toLowerCase();
+            if (!p.isOnline && myNameLower && pNameLower === myNameLower) return false;
+            return !q || pNameLower.includes(q);
+        });
         if (filteredPeople.length === 0) {
             peopleSection.classList.add('hidden');
             peopleStrip.innerHTML = '';
@@ -2353,7 +2365,9 @@ function renderDmInbox() {
     }
 
     // 2. Render Direct Message conversations list
+    const myThreadUid = (currentUser && currentUser.id) ? currentUser.id : savedUserId;
     const filteredThreads = dmThreadsCache.filter(t => {
+        if (!t || !t.peerUserId || t.peerUserId === myThreadUid) return false;
         if (!q) return true;
         return (t.peerName || '').toLowerCase().includes(q) || (t.lastMessage || '').toLowerCase().includes(q);
     });
@@ -2634,7 +2648,13 @@ socket.on('connect', () => {
     } else if (loadingScreen) {
         loadingScreen.classList.add('hidden');
     }
-    if (currentUser.name) { socket.emit('update profile', currentUser); loginScreen.classList.add('hidden'); roomListScreen.classList.remove('hidden'); }
+    if (currentUser.name) {
+        socket.emit('update profile', currentUser);
+        if (loginScreen && !loginScreen.classList.contains('hidden')) {
+            showScreenAnimated(roomListScreen, 'forward');
+        }
+        if (lobbyTab === 'dm') socket.emit('get dm list');
+    }
     if (currentUser.name && activeRoomId) joinRoom(activeRoomId, currentRoomPassword, true);
 });
 
@@ -2691,7 +2711,13 @@ socket.on('chat history', (data) => {
     emitMarkRead();
 });
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden && activeRoomId) { emitMarkRead(); } });
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+        if (socket && !socket.connected) socket.connect();
+        if (activeRoomId) emitMarkRead();
+        if (socket && socket.connected && lobbyTab === 'dm') socket.emit('get dm list');
+    }
+});
 
 // ==========================
 // 🔔 NOTIFICATIONS SYSTEM

@@ -1043,12 +1043,14 @@ function getUserPublicProfile(userId) {
 }
 
 function getDmSummariesAndDirectory(myUid) {
+    const myProfile = getUserPublicProfile(myUid);
+    const myNameLower = (myProfile && myProfile.name) ? myProfile.name.trim().toLowerCase() : '';
     const threads = [];
     for (const room of rooms.values()) {
         if (!room || !room.isDM || !Array.isArray(room.dmUsers) || !room.dmUsers.includes(myUid)) continue;
         if (!room.hasMessages && room.createdBy !== myUid) continue;
         const peerId = getDmPeerId(room, myUid);
-        if (!peerId) continue;
+        if (!peerId || peerId === myUid) continue;
         const peerProfile = getUserPublicProfile(peerId) || {
             userId: peerId,
             name: 'ChitChat User',
@@ -1076,12 +1078,14 @@ function getDmSummariesAndDirectory(myUid) {
     }
     threads.sort((a, b) => (b.lastTimestamp || 0) - (a.lastTimestamp || 0));
 
-    // Directory of active/recent people to start a DM with
+    // Directory of active/recent people to start a DM with (deduplicated; never show offline self copies)
     const peopleMap = new Map();
+    const onlineNamesLower = new Set();
     for (const u of activeUsersById.values()) {
         if (!u || !u.userId || u.userId === myUid || isReservedBotName(u.name)) continue;
         const cleanName = normalizeName(u.name).substring(0, 30);
         if (!cleanName) continue;
+        onlineNamesLower.add(cleanName.toLowerCase());
         peopleMap.set(u.userId, {
             userId: u.userId,
             name: cleanName,
@@ -1091,18 +1095,43 @@ function getDmSummariesAndDirectory(myUid) {
             lastSeen: Date.now()
         });
     }
+    const offlineBestByName = new Map();
     for (const [uid, u] of usersStore.entries()) {
         if (!uid || uid === myUid || peopleMap.has(uid) || !u || isReservedBotName(u.name)) continue;
         const cleanName = normalizeName(u.name).substring(0, 30);
         if (!cleanName || cleanName === 'Guest') continue;
-        peopleMap.set(uid, {
+        const online = isUserOnline(uid);
+        const nameLower = cleanName.toLowerCase();
+        if (online) {
+            onlineNamesLower.add(nameLower);
+            peopleMap.set(uid, {
+                userId: uid,
+                name: cleanName,
+                avatar: getSafeServerAvatar(u.avatar, cleanName),
+                about: normalizeName(u.about || 'Using Chit Chat').substring(0, 100),
+                isOnline: true,
+                lastSeen: Date.now()
+            });
+            continue;
+        }
+        // Suppress offline duplicate copies of yourself or an already-online user
+        if (myNameLower && nameLower === myNameLower) continue;
+        if (onlineNamesLower.has(nameLower)) continue;
+        const candidate = {
             userId: uid,
             name: cleanName,
             avatar: getSafeServerAvatar(u.avatar, cleanName),
             about: normalizeName(u.about || 'Using Chit Chat').substring(0, 100),
-            isOnline: isUserOnline(uid),
+            isOnline: false,
             lastSeen: Number(u.lastSeen || 0)
-        });
+        };
+        const prevBest = offlineBestByName.get(nameLower);
+        if (!prevBest || candidate.lastSeen > prevBest.lastSeen) {
+            offlineBestByName.set(nameLower, candidate);
+        }
+    }
+    for (const offlinePerson of offlineBestByName.values()) {
+        peopleMap.set(offlinePerson.userId, offlinePerson);
     }
 
     const people = Array.from(peopleMap.values())
@@ -1884,6 +1913,24 @@ io.on('connection', (socket) => {
         }
 
         usersStore.set(verifiedUserId, { userId: verifiedUserId, name: cleanName, avatar: cleanAvatar, about: cleanAbout, isOnline: 1, lastSeen: Date.now(), bubbleColor: cleanColor });
+
+        // Prune orphaned offline duplicate entries sharing the same name & avatar with no DM history
+        const cleanNameLower = cleanName.toLowerCase();
+        for (const [otherUid, otherRec] of usersStore.entries()) {
+            if (!otherUid || otherUid === verifiedUserId || isUserOnline(otherUid)) continue;
+            if (otherRec && otherRec.name && otherRec.name.trim().toLowerCase() === cleanNameLower && otherRec.avatar === cleanAvatar) {
+                let hasDm = false;
+                for (const r of rooms.values()) {
+                    if (r && r.isDM && Array.isArray(r.dmUsers) && r.dmUsers.includes(otherUid)) {
+                        hasDm = true;
+                        break;
+                    }
+                }
+                if (!hasDm) {
+                    usersStore.delete(otherUid);
+                }
+            }
+        }
         scheduleDataSave();
 
         db.run("INSERT OR REPLACE INTO users (userId, name, avatar, about, isOnline, lastSeen, bubbleColor) VALUES (?, ?, ?, ?, ?, ?, ?)",
