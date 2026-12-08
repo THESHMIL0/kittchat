@@ -39,21 +39,24 @@ self.addEventListener('push', (event) => {
             return;
         }
 
-        // Ensure icon uses PNG format for Android / Mobile NotificationManager compatibility
+        // Ensure icon uses safe local PNG format for Android / Mobile NotificationManager compatibility
         let notifIcon = '/icon-192.png';
-        if (data.icon && typeof data.icon === 'string' && !data.icon.endsWith('.svg') && !data.icon.includes('/svg')) {
+        if (data.icon && typeof data.icon === 'string' && data.icon.startsWith('/') && !data.icon.startsWith('//') && !data.icon.endsWith('.svg') && !data.icon.includes('/svg')) {
             notifIcon = data.icon;
         }
 
+        const safeRoomId = (typeof data.roomId === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(data.roomId)) ? data.roomId : 'lobby';
+        const safeUrl = `/?room=${encodeURIComponent(safeRoomId)}`;
+
         const options = {
-            body: data.body,
+            body: String(data.body || 'You have a new message!').slice(0, 200),
             icon: notifIcon,
             badge: '/icon-192.png',
             data: {
-                url: data.url || '/',
-                roomId: data.roomId
+                url: safeUrl,
+                roomId: safeRoomId
             },
-            tag: 'chitchat-msg-' + (data.roomId || 'lobby'),
+            tag: 'chitchat-msg-' + safeRoomId,
             renotify: true,
             requireInteraction: false,
             vibrate: [100, 50, 100],
@@ -62,7 +65,7 @@ self.addEventListener('push', (event) => {
             ]
         };
 
-        return self.registration.showNotification(data.title, options);
+        return self.registration.showNotification(String(data.title || 'ChitChat Notification').slice(0, 80), options);
     });
 
     event.waitUntil(showNotificationPromise);
@@ -71,14 +74,19 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
 
-    const targetUrl = event.notification.data ? event.notification.data.url : '/';
+    const rawUrl = event.notification.data ? event.notification.data.url : '/';
+    const targetUrl = (typeof rawUrl === 'string' && rawUrl.startsWith('/') && !rawUrl.startsWith('//')) ? rawUrl : '/';
     const targetRoomId = event.notification.data ? event.notification.data.roomId : null;
 
     event.waitUntil(
         clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
             for (let i = 0; i < clientList.length; i++) {
-                let client = clientList[i];
-                if (client.url.includes(self.location.origin) && 'focus' in client) {
+                const client = clientList[i];
+                let sameOrigin = false;
+                try {
+                    sameOrigin = new URL(client.url).origin === self.location.origin;
+                } catch (e) { }
+                if (sameOrigin && 'focus' in client) {
                     if (targetRoomId && client.postMessage) {
                         client.postMessage({ type: 'OPEN_ROOM', roomId: targetRoomId });
                     }

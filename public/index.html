@@ -11,25 +11,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=3.9">
+    <link rel="stylesheet" href="style.css?v=4.0">
     <link rel="manifest" href="manifest.json">
+    <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
-    <script src="vendor/anime.min.js"></script>
-    <script src="vendor/gsap.min.js"></script>
-    <script>
-        (function () {
-            try {
-                var theme = localStorage.getItem('chitchat_theme');
-                if (theme && theme !== 'light') {
-                    document.documentElement.setAttribute('data-theme', theme);
-                }
-                var fontSize = localStorage.getItem('chitchat_font_size');
-                if (fontSize) {
-                    document.documentElement.style.setProperty('--chat-font-size', fontSize);
-                }
-            } catch (e) { }
-        })();
-    </script>
+    <script src="vendor/anime.min.js" defer></script>
 </head>
 
 <body>
@@ -79,10 +65,6 @@
                                 <stop offset="0%" stop-color="#34d399" />
                                 <stop offset="100%" stop-color="#10b981" />
                             </linearGradient>
-                            <filter id="mascotGlow" x="-20%" y="-20%" width="140%" height="140%">
-                                <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#10b981"
-                                    flood-opacity="0.35" />
-                            </filter>
                         </defs>
                         <!-- Outer Glow Aura -->
                         <circle cx="256" cy="256" r="248" fill="url(#accentBubbleCute)" opacity="0.14" />
@@ -93,7 +75,7 @@
                         <!-- Primary Front Chat Bubble (Cute Bouncy Body) -->
                         <path class="mascot-front-bubble"
                             d="M 210 120 C 130 120, 80 165, 80 235 C 80 272, 98 303, 128 324 C 120 352, 100 372, 82 385 C 118 385, 152 368, 174 348 C 186 352, 198 355, 210 355 C 290 355, 340 310, 340 235 C 340 165, 290 120, 210 120 Z"
-                            fill="url(#bubbleGradCute)" filter="url(#mascotGlow)" />
+                            fill="url(#bubbleGradCute)" />
                         <!-- Blushing Cheeks -->
                         <ellipse class="mascot-blush left" cx="140" cy="245" rx="15" ry="8" fill="#ff758f" />
                         <ellipse class="mascot-blush right" cx="280" cy="245" rx="15" ry="8" fill="#ff758f" />
@@ -235,7 +217,7 @@
             <div class="avatar-setup-section">
                 <div id="avatar-preview-container" class="avatar-preview-wrap">
                     <img id="avatar-preview" src="https://api.dicebear.com/7.x/lorelei/svg?seed=Felix" alt="Avatar"
-                        title="Avatar" onerror="window.handleAvatarError(this, 'User');">
+                        title="Avatar" data-fallback-name="User">
                     <button type="button" id="btn-trigger-upload" class="edit-avatar-btn" title="Upload Photo"
                         aria-label="Upload Photo">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -303,7 +285,7 @@
             <div class="lobby-title-wrap">
                 <div class="lobby-user-profile-trigger" id="lobby-profile-btn" title="View Profile">
                     <img id="lobby-user-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=Felix"
-                        alt="User Avatar" class="lobby-user-avatar-img" title="User Avatar" onerror="window.handleAvatarError(this, 'User');">
+                        alt="User Avatar" class="lobby-user-avatar-img" title="User Avatar" data-fallback-name="User">
                     <span class="lobby-user-online-pulse"></span>
                 </div>
                 <div class="lobby-brand-meta">
@@ -496,7 +478,7 @@
             <div id="floating-typing-bubble" class="floating-typing-bubble hidden">
                 <div class="typing-bubble-avatar-wrap">
                     <img id="floating-typing-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=ChitChat"
-                        alt="User Avatar" title="User Avatar" onerror="window.handleAvatarError(this, 'ChitChat');">
+                        alt="User Avatar" title="User Avatar" data-fallback-name="ChitChat">
                 </div>
                 <div class="typing-bubble-content">
                     <div class="typing-bubble-meta">
@@ -695,11 +677,10 @@
             <div class="profile-content-body">
                 <!-- Avatar Hero Area -->
                 <div class="profile-avatar-hero">
-                    <div id="settings-avatar-container" onclick="document.getElementById('profile-pic-upload').click()"
-                        title="Click to upload custom photo">
+                    <div id="settings-avatar-container" title="Click to upload custom photo">
                         <div class="avatar-ring-glow"></div>
                         <img id="settings-avatar-preview" src="https://api.dicebear.com/7.x/lorelei/svg?seed=Felix"
-                            alt="User Avatar" title="User Avatar" onerror="window.handleAvatarError(this, 'User');">
+                            alt="User Avatar" title="User Avatar" data-fallback-name="User">
                         <div class="edit-icon-badge">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2.5">
@@ -940,7 +921,7 @@
             <div class="modal-drag-pill"></div>
             <div class="view-profile-avatar-wrap">
                 <img id="view-profile-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=User" alt="User Avatar"
-                    class="view-profile-avatar-img" onerror="window.handleAvatarError(this, 'User');">
+                    class="view-profile-avatar-img" data-fallback-name="User">
             </div>
             <h3 id="view-profile-name">User Profile</h3>
             <p id="view-profile-about" class="modal-subtitle">Hey there! I am using Chit Chat.</p>
@@ -969,10 +950,9 @@
             <div class="room-settings-hero-card">
                 <div class="room-hero-avatar-wrap">
                     <img id="info-room-logo" class="room-hero-avatar" src="/icon.svg" alt="Room Logo" title="Room Logo"
-                        onerror="this.onerror=null;this.src='/icon.svg';">
+                        data-fallback-src="/icon.svg">
                     <button type="button" id="btn-trigger-room-pic" class="room-avatar-edit-badge"
-                        onclick="document.getElementById('group-pic-upload').click()" title="Change room logo"
-                        aria-label="Change room logo">
+                        title="Change room logo" aria-label="Change room logo">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
                             <circle cx="12" cy="13" r="4"></circle>
@@ -1280,7 +1260,7 @@
             <div id="settings-profile-card" class="clean-profile-tile" role="button" tabindex="0">
                 <div class="clean-avatar-wrap">
                     <img id="settings-card-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=Felix"
-                        alt="User Avatar" title="User Avatar" onerror="window.handleAvatarError(this, 'User');">
+                        alt="User Avatar" title="User Avatar" data-fallback-name="User">
                     <span class="clean-online-dot"></span>
                 </div>
                 <div class="clean-profile-meta">
@@ -1772,7 +1752,7 @@
     <div id="in-app-notification-banner" class="in-app-notif-banner hidden">
         <div class="notif-banner-avatar-wrap">
             <img id="notif-banner-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=ChitChat"
-                alt="Notification Avatar" title="Notification Avatar" onerror="window.handleAvatarError(this, 'ChitChat');">
+                alt="Notification Avatar" title="Notification Avatar" data-fallback-name="ChitChat">
         </div>
         <div class="notif-banner-content">
             <div class="notif-banner-title">
@@ -1887,22 +1867,11 @@
         <div class="lightbox-img-wrap">
             <img id="lightbox-img" class="lightbox-media-img" alt="Expanded Media Preview"
                 title="Expanded Media Preview">
+            <video id="lightbox-video" class="lightbox-media-img hidden" controls playsinline></video>
         </div>
     </div>
 
-    <script src="script.js?v=3.9"></script>
-    <script>
-        (function () {
-            try {
-                if (typeof initAppView === 'function') {
-                    initAppView();
-                }
-                if (typeof renderRoomList === 'function') {
-                    renderRoomList();
-                }
-            } catch (e) { console.error('Fallback init error', e); }
-        })();
-    </script>
+    <script src="script.js?v=4.0" defer></script>
 </body>
 
 </html>
