@@ -6168,8 +6168,7 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 /* Remove outer chat bubble box from game widgets */
 .xox-message .msg-bubble,
 .msg-bubble-xox,
-.msg-bubble:has(.xox-game-card),
-li[id^="msg-msg_"] .msg-bubble {
+.msg-bubble:has(.xox-game-card) {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
@@ -6178,8 +6177,7 @@ li[id^="msg-msg_"] .msg-bubble {
 
 .xox-message .meta-row,
 .msg-bubble-xox .meta-row,
-.msg-bubble:has(.xox-game-card) .meta-row,
-li[id^="msg-msg_"] .meta-row {
+.msg-bubble:has(.xox-game-card) .meta-row {
     padding-right: 6px;
     margin-top: 4px;
 }
@@ -8185,12 +8183,12 @@ li[id^="msg-msg_"] .meta-row {
    ========================================================================== */
 
 /* 1. STRICT MESSAGE BUBBLE THEME ADAPTATION (Overrides any rogue user colors) */
-[data-theme="dark"] .my-message .msg-bubble {
+[data-theme="dark"] .my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox) {
     background: var(--message-my) !important;
     color: var(--message-my-text) !important;
     border: 1px solid #333338 !important;
 }
-[data-theme="dark"] .other-message .msg-bubble {
+[data-theme="dark"] .other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox) {
     background: var(--message-other) !important;
     color: var(--message-other-text) !important;
     border: 1px solid #27272a !important;
@@ -8209,12 +8207,12 @@ li[id^="msg-msg_"] .meta-row {
     color: #a1a1aa !important;
 }
 
-[data-theme="pink"] .my-message .msg-bubble {
+[data-theme="pink"] .my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox) {
     background: var(--message-my) !important;
     color: var(--message-my-text) !important;
     border: 1px solid #ffccd5 !important;
 }
-[data-theme="pink"] .other-message .msg-bubble {
+[data-theme="pink"] .other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox) {
     background: var(--message-other) !important;
     color: var(--message-other-text) !important;
     border: 1px solid #ffe4e8 !important;
@@ -8223,12 +8221,12 @@ li[id^="msg-msg_"] .meta-row {
     color: #be185d !important;
 }
 
-[data-theme="emerald"] .my-message .msg-bubble {
+[data-theme="emerald"] .my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox) {
     background: var(--message-my) !important;
     color: var(--message-my-text) !important;
     border: 1px solid #bbf7d0 !important;
 }
-[data-theme="emerald"] .other-message .msg-bubble {
+[data-theme="emerald"] .other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox) {
     background: var(--message-other) !important;
     color: var(--message-other-text) !important;
     border: 1px solid #e2f7eb !important;
