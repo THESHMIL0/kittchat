@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=4.1">
+    <link rel="stylesheet" href="style.css?v=4.2">
     <link rel="manifest" href="manifest.json">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -328,6 +328,28 @@
 
 
 
+        <div class="lobby-tabs-bar" role="tablist" aria-label="Chat Sections">
+            <button id="tab-lobby-rooms" class="lobby-tab-btn active" role="tab" aria-selected="true" type="button">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                <span>Rooms</span>
+                <span id="rooms-tab-badge" class="lobby-tab-badge hidden">0</span>
+            </button>
+            <button id="tab-lobby-dms" class="lobby-tab-btn" role="tab" aria-selected="false" type="button">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                </svg>
+                <span>Direct</span>
+                <span id="dm-tab-badge" class="lobby-tab-badge hidden">0</span>
+            </button>
+        </div>
+
         <div class="rooms-container">
             <!-- Visual Web Push Notification Permission Prompt Card -->
             <div id="push-permission-prompt-card" class="push-prompt-card hidden">
@@ -348,14 +370,49 @@
                 </div>
             </div>
 
-            <ul id="rooms-ul"></ul>
-            <div id="empty-rooms-state" class="empty-rooms-card hidden">
-                <div class="empty-rooms-icon"><svg width="40" height="40" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                    </svg></div>
-                <h4 class="empty-rooms-title">No rooms available</h4>
-                <p class="empty-rooms-sub">Create a brand new room to start chatting with friends or AI!</p>
+            <div id="rooms-tab-panel" class="lobby-tab-panel">
+                <ul id="rooms-ul"></ul>
+                <div id="empty-rooms-state" class="empty-rooms-card hidden">
+                    <div class="empty-rooms-icon"><svg width="40" height="40" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                        </svg></div>
+                    <h4 class="empty-rooms-title">No rooms available</h4>
+                    <p class="empty-rooms-sub">Create a brand new room to start chatting with friends or AI!</p>
+                </div>
+            </div>
+
+            <div id="dm-tab-panel" class="lobby-tab-panel hidden">
+                <div class="dm-search-wrap">
+                    <svg class="dm-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <label for="dm-search-input" class="sr-only">Search people or direct messages</label>
+                    <input type="search" id="dm-search-input" placeholder="Search people or DMs..."
+                        autocomplete="off" maxlength="40">
+                </div>
+
+                <div id="dm-people-section" class="dm-people-section">
+                    <div class="dm-section-label">Active & People</div>
+                    <div id="dm-people-strip" class="dm-people-strip" role="list"></div>
+                </div>
+
+                <div class="dm-section-label dm-threads-label">Messages</div>
+                <ul id="dm-threads-ul"></ul>
+
+                <div id="empty-dm-state" class="empty-rooms-card hidden">
+                    <div class="empty-rooms-icon">
+                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                    </div>
+                    <h4 class="empty-rooms-title">No Direct Messages yet</h4>
+                    <p class="empty-rooms-sub">Tap someone above or tap any avatar in a room to send a private DM!</p>
+                </div>
             </div>
         </div>
 
@@ -383,7 +440,7 @@
                 <div class="avatar-status-wrapper">
                     <img id="current-room-logo" class="header-avatar" alt="Current Room Avatar" src="/icon.svg"
                         title="Current Room Avatar">
-                    <span class="live-online-dot"></span>
+                    <span id="chat-header-online-dot" class="live-online-dot"></span>
                 </div>
                 <div class="header-text-container">
                     <span id="current-room-name">Lobby</span>
@@ -924,9 +981,21 @@
                     class="view-profile-avatar-img" data-fallback-name="User">
             </div>
             <h3 id="view-profile-name">User Profile</h3>
+            <div id="view-profile-status" class="view-profile-status-pill hidden"></div>
             <p id="view-profile-about" class="modal-subtitle">Hey there! I am using Chit Chat.</p>
-            <button id="close-view-profile-btn" class="primary-btn view-profile-close-btn" type="button" title="Close"
-                aria-label="Close">Close</button>
+            <div class="view-profile-actions">
+                <button id="view-profile-message-btn" class="primary-btn view-profile-msg-btn hidden" type="button"
+                    title="Send Direct Message" aria-label="Send Direct Message">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                    <span>Message</span>
+                </button>
+                <button id="close-view-profile-btn" class="secondary-btn view-profile-close-btn" type="button"
+                    title="Close" aria-label="Close">Close</button>
+            </div>
         </div>
     </div>
 
@@ -1871,7 +1940,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=4.0" defer></script>
+    <script src="script.js?v=4.2" defer></script>
 </body>
 
 </html>

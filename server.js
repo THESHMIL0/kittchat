@@ -212,15 +212,16 @@ loadPushSubscriptions();
 function sendPushToAllExceptSender(senderUserId, senderName, roomObj, summaryText) {
     const roomId = roomObj?.id || 'lobby';
     const roomName = roomObj?.name || roomId;
+    const isDM = !!(roomObj && roomObj.isDM);
     const isPrivateRoom = !!(roomObj && roomObj.isPrivate);
     const allowedMembers = isPrivateRoom ? roomMembers.get(roomId) : null;
 
-    const safeSummary = isPrivateRoom
+    const safeSummary = (isPrivateRoom && !isDM)
         ? 'Sent a new message'
         : String(summaryText || 'Sent a message').substring(0, 180);
     const safeSender = String(senderName || 'Someone').substring(0, 30);
     const payload = JSON.stringify({
-        title: `${safeSender}${roomName ? ' in ' + roomName : ''}`,
+        title: isDM ? safeSender : `${safeSender}${roomName ? ' in ' + roomName : ''}`,
         body: safeSummary,
         icon: '/icon-192.png',
         badge: '/icon-192.png',
@@ -759,8 +760,20 @@ const userSecrets = new Map(); // userId -> sha256(authToken)
 const roomMembers = new Map(); // roomId -> Set<userId> (authorized members for private rooms)
 
 const MAX_CUSTOM_ROOMS = 150;
+const MAX_DM_ROOMS = 400;
 const MAX_USERS_STORE = 2000;
 const MAX_USER_SECRETS = 5000;
+
+function getDmRoomId(uidA, uidB) {
+    const sorted = [String(uidA || ''), String(uidB || '')].sort();
+    const hash = crypto.createHash('sha256').update(sorted.join(':')).digest('hex').slice(0, 24);
+    return 'dm_' + hash;
+}
+
+function getDmPeerId(room, myUid) {
+    if (!room || !room.isDM || !Array.isArray(room.dmUsers)) return '';
+    return room.dmUsers.find(id => id && id !== myUid) || '';
+}
 
 function stripInternalMessageFields(msg) {
     if (!msg || typeof msg !== 'object') return msg;
@@ -784,6 +797,13 @@ function loadChatData() {
                     } else if (id === 'ai_lounge') {
                         room.name = 'AI Lounge';
                         room.logo = '/ai-icon.svg';
+                    } else if (room.isDM && Array.isArray(room.dmUsers) && room.dmUsers.length === 2) {
+                        room.isDM = true;
+                        room.isPrivate = 1;
+                        room.dmUsers = room.dmUsers.map(u => sanitizeId(String(u), 64)).filter(Boolean);
+                        if (room.dmUsers.length !== 2) return;
+                        if (!room.unreadByUser || typeof room.unreadByUser !== 'object') room.unreadByUser = {};
+                        roomMembers.set(id, new Set(room.dmUsers));
                     }
                     rooms.set(id, room);
                 });
@@ -965,8 +985,16 @@ const activeUsersById = new Map(); // socket.id -> user session
 function emitToUserSockets(userId, event, payload, fallbackSocket = null) {
     let delivered = false;
     if (userId) {
+        const sentSocketIds = new Set();
+        for (const [sId, targetSocket] of io.sockets.sockets.entries()) {
+            if (targetSocket.data?.verifiedUserId === userId) {
+                targetSocket.emit(event, payload);
+                sentSocketIds.add(sId);
+                delivered = true;
+            }
+        }
         for (const [sId, u] of activeUsersById.entries()) {
-            if (u.userId === userId) {
+            if (u.userId === userId && !sentSocketIds.has(sId)) {
                 io.to(sId).emit(event, payload);
                 delivered = true;
             }
@@ -974,6 +1002,135 @@ function emitToUserSockets(userId, event, payload, fallbackSocket = null) {
     }
     if (!delivered && fallbackSocket) {
         fallbackSocket.emit(event, payload);
+    }
+}
+
+function isUserOnline(userId) {
+    if (!userId) return false;
+    for (const [, targetSocket] of io.sockets.sockets.entries()) {
+        if (targetSocket.data?.verifiedUserId === userId) return true;
+    }
+    for (const u of activeUsersById.values()) {
+        if (u && u.userId === userId) return true;
+    }
+    return false;
+}
+
+function getUserPublicProfile(userId) {
+    const cleanId = sanitizeId(userId, 64);
+    if (!cleanId) return null;
+    let activeRec = null;
+    for (const u of activeUsersById.values()) {
+        if (u && u.userId === cleanId) {
+            activeRec = u;
+            break;
+        }
+    }
+    const storedRec = usersStore.get(cleanId) || null;
+    const raw = activeRec || storedRec;
+    if (!raw) return null;
+    const cleanName = normalizeName(raw.name || 'Friend').substring(0, 30) || 'Friend';
+    if (isReservedBotName(cleanName)) return null;
+    return {
+        userId: cleanId,
+        name: cleanName,
+        avatar: getSafeServerAvatar(raw.avatar, cleanName),
+        about: normalizeName(raw.about || 'Hey there! I am using Chit Chat.').substring(0, 100),
+        color: sanitizeColor(raw.color || raw.bubbleColor, '#dcf8c6'),
+        isOnline: isUserOnline(cleanId),
+        lastSeen: storedRec?.lastSeen || 0
+    };
+}
+
+function getDmSummariesAndDirectory(myUid) {
+    const threads = [];
+    for (const room of rooms.values()) {
+        if (!room || !room.isDM || !Array.isArray(room.dmUsers) || !room.dmUsers.includes(myUid)) continue;
+        if (!room.hasMessages && room.createdBy !== myUid) continue;
+        const peerId = getDmPeerId(room, myUid);
+        if (!peerId) continue;
+        const peerProfile = getUserPublicProfile(peerId) || {
+            userId: peerId,
+            name: 'ChitChat User',
+            avatar: getSafeServerAvatar('', 'ChitChat User'),
+            about: 'Hey there! I am using Chit Chat.',
+            color: '#dcf8c6',
+            isOnline: isUserOnline(peerId),
+            lastSeen: 0
+        };
+        const unread = Number(room.unreadByUser?.[myUid] || 0);
+        threads.push({
+            roomId: room.id,
+            peerUserId: peerId,
+            peerName: peerProfile.name,
+            peerAvatar: peerProfile.avatar,
+            peerAbout: peerProfile.about,
+            peerIsOnline: peerProfile.isOnline,
+            peerLastSeen: peerProfile.lastSeen,
+            lastMessage: String(room.lastMessage || ''),
+            lastSenderId: room.lastSenderId || '',
+            lastSenderName: String(room.lastSenderName || ''),
+            lastTimestamp: Number(room.lastTimestamp || 0),
+            unreadCount: unread > 0 ? unread : 0
+        });
+    }
+    threads.sort((a, b) => (b.lastTimestamp || 0) - (a.lastTimestamp || 0));
+
+    // Directory of active/recent people to start a DM with
+    const peopleMap = new Map();
+    for (const u of activeUsersById.values()) {
+        if (!u || !u.userId || u.userId === myUid || isReservedBotName(u.name)) continue;
+        const cleanName = normalizeName(u.name).substring(0, 30);
+        if (!cleanName) continue;
+        peopleMap.set(u.userId, {
+            userId: u.userId,
+            name: cleanName,
+            avatar: getSafeServerAvatar(u.avatar, cleanName),
+            about: normalizeName(u.about || 'Using Chit Chat').substring(0, 100),
+            isOnline: true,
+            lastSeen: Date.now()
+        });
+    }
+    for (const [uid, u] of usersStore.entries()) {
+        if (!uid || uid === myUid || peopleMap.has(uid) || !u || isReservedBotName(u.name)) continue;
+        const cleanName = normalizeName(u.name).substring(0, 30);
+        if (!cleanName || cleanName === 'Guest') continue;
+        peopleMap.set(uid, {
+            userId: uid,
+            name: cleanName,
+            avatar: getSafeServerAvatar(u.avatar, cleanName),
+            about: normalizeName(u.about || 'Using Chit Chat').substring(0, 100),
+            isOnline: isUserOnline(uid),
+            lastSeen: Number(u.lastSeen || 0)
+        });
+    }
+
+    const people = Array.from(peopleMap.values())
+        .sort((a, b) => {
+            if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+            return (b.lastSeen || 0) - (a.lastSeen || 0);
+        })
+        .slice(0, 60);
+
+    return { threads, people };
+}
+
+function emitDmListToUser(userId) {
+    if (!userId) return;
+    emitToUserSockets(userId, 'dm list', getDmSummariesAndDirectory(userId));
+}
+
+function refreshDmPeersForUser(userId) {
+    if (!userId) return;
+    const notifiedPeers = new Set();
+    for (const room of rooms.values()) {
+        if (room && room.isDM && Array.isArray(room.dmUsers) && room.dmUsers.includes(userId)) {
+            const peerId = getDmPeerId(room, userId);
+            if (peerId && !notifiedPeers.has(peerId)) {
+                notifiedPeers.add(peerId);
+                if (isUserOnline(peerId)) emitDmListToUser(peerId);
+            }
+        }
     }
 }
 
@@ -1073,15 +1230,19 @@ function emitPollUpdate(msgData) {
 function getUsersInRoom(roomId) {
     if (roomId === 'ai_lounge') {
         return [{
+            userId: 'BOT',
             name: '🤖 Bot',
             avatar: '/ai-icon.svg',
             about: 'Official AI Assistant'
         }];
     }
+    const seen = new Set();
     const result = [];
     for (const u of activeUsersById.values()) {
-        if (u.roomId === roomId) {
+        if (u.roomId === roomId && u.userId && !seen.has(u.userId)) {
+            seen.add(u.userId);
             result.push({
+                userId: u.userId,
                 name: u.name,
                 avatar: getSafeServerAvatar(u.avatar, u.name),
                 about: u.about || 'Hey there! I am using Chit Chat.',
@@ -1095,13 +1256,15 @@ function getUsersInRoom(roomId) {
 function broadcastRooms(targetSocket = io) {
     db.all(`SELECT id, name, logo, isPrivate FROM rooms`, (err, rows) => {
         if (rows) {
-            // Strictly exclude room passwords and creator secrets from client broadcasts
-            const safeRooms = rows.map(r => ({
-                id: r.id,
-                name: r.name,
-                logo: getSafeRoomLogo(r.logo),
-                isPrivate: r.isPrivate === 1
-            }));
+            // Strictly exclude DM conversations, room passwords, and creator secrets from public room broadcasts
+            const safeRooms = rows
+                .filter(r => r && !r.isDM)
+                .map(r => ({
+                    id: r.id,
+                    name: r.name,
+                    logo: getSafeRoomLogo(r.logo),
+                    isPrivate: r.isPrivate === 1
+                }));
             targetSocket.emit('room list', safeRooms);
         }
     });
@@ -1381,6 +1544,84 @@ io.on('connection', (socket) => {
     }
 
     broadcastRooms(socket);
+    emitDmListToUser(verifiedUserId);
+    refreshDmPeersForUser(verifiedUserId);
+
+    socket.on('get dm list', () => {
+        if (!checkSocketRateLimit(socket.id, 20, 10000, 'dm_list')) return;
+        socket.emit('dm list', getDmSummariesAndDirectory(verifiedUserId));
+    });
+
+    socket.on('start dm', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 10, 30000, 'start_dm')) {
+            return socket.emit('rate limit', 'Opening too many conversations quickly. Please wait.');
+        }
+        if (!isPlainObject(payload)) return socket.emit('action error', 'Invalid user specified.');
+        const targetUserId = sanitizeId(payload.targetUserId, 64);
+        if (!targetUserId || targetUserId === 'BOT' || targetUserId === verifiedUserId) {
+            return socket.emit('action error', 'Cannot start a direct chat with this user.');
+        }
+
+        const peerProfile = getUserPublicProfile(targetUserId);
+        if (!peerProfile) {
+            return socket.emit('action error', 'User is no longer available.');
+        }
+
+        const dmRoomId = getDmRoomId(verifiedUserId, targetUserId);
+        let dmRoom = rooms.get(dmRoomId);
+
+        if (!dmRoom) {
+            // Bound total DM rooms in memory
+            let dmCount = 0;
+            let oldestDmId = null;
+            for (const [rId, rObj] of rooms.entries()) {
+                if (rObj && rObj.isDM) {
+                    dmCount++;
+                    if (!oldestDmId && getUsersInRoom(rId).length === 0) oldestDmId = rId;
+                }
+            }
+            if (dmCount >= MAX_DM_ROOMS) {
+                if (oldestDmId) {
+                    rooms.delete(oldestDmId);
+                    roomMembers.delete(oldestDmId);
+                } else {
+                    return socket.emit('action error', 'Direct message capacity reached. Try again later.');
+                }
+            }
+
+            dmRoom = {
+                id: dmRoomId,
+                name: 'Direct Message',
+                logo: '',
+                isPrivate: 1,
+                isDM: true,
+                dmUsers: [verifiedUserId, targetUserId].sort(),
+                password: '',
+                pinnedMessage: null,
+                createdBy: verifiedUserId,
+                hasMessages: false,
+                lastMessage: '',
+                lastSenderId: '',
+                lastSenderName: '',
+                lastTimestamp: Date.now(),
+                unreadByUser: {}
+            };
+            rooms.set(dmRoomId, dmRoom);
+        }
+
+        const membersSet = new Set([verifiedUserId, targetUserId]);
+        roomMembers.set(dmRoomId, membersSet);
+        for (const [, targetSocket] of io.sockets.sockets.entries()) {
+            const sUid = targetSocket.data?.verifiedUserId;
+            if (sUid === verifiedUserId || sUid === targetUserId) {
+                targetSocket.data?.authorizedRooms?.add(dmRoomId);
+            }
+        }
+        scheduleDataSave();
+
+        emitDmListToUser(verifiedUserId);
+        socket.emit('dm ready', { roomId: dmRoomId, peer: peerProfile });
+    });
 
     socket.on('create room', async (data) => {
         if (!checkSocketRateLimit(socket.id, 4, 30000, 'create_room') || !checkIpRateLimit(clientIp, 10, 600000, 'create_room')) {
@@ -1400,18 +1641,20 @@ io.on('connection', (socket) => {
             return socket.emit('action error', 'Private rooms require a password.');
         }
 
-        // Enforce max custom rooms cap to prevent memory/disk DoS
-        if (rooms.size >= MAX_CUSTOM_ROOMS + 2) {
-            let evicted = false;
-            for (const [rId, rObj] of rooms.entries()) {
-                if (rId !== 'lobby' && rId !== 'ai_lounge' && getUsersInRoom(rId).length === 0) {
-                    rooms.delete(rId);
-                    roomMembers.delete(rId);
-                    evicted = true;
-                    break;
-                }
+        // Enforce max custom rooms cap (excluding DM threads) to prevent memory/disk DoS
+        let customCount = 0;
+        let oldestEmptyCustomId = null;
+        for (const [rId, rObj] of rooms.entries()) {
+            if (rId !== 'lobby' && rId !== 'ai_lounge' && !rObj?.isDM) {
+                customCount++;
+                if (!oldestEmptyCustomId && getUsersInRoom(rId).length === 0) oldestEmptyCustomId = rId;
             }
-            if (!evicted) {
+        }
+        if (customCount >= MAX_CUSTOM_ROOMS) {
+            if (oldestEmptyCustomId) {
+                rooms.delete(oldestEmptyCustomId);
+                roomMembers.delete(oldestEmptyCustomId);
+            } else {
                 return socket.emit('action error', 'Maximum active room capacity reached. Please try again later.');
             }
         }
@@ -1456,8 +1699,18 @@ io.on('connection', (socket) => {
                 return socket.emit('join error', 'Private AI Assistant is turned off. You can enable it in Settings.');
             }
 
-            // Constant-time async password verification + brute-force protection
-            if (room.isPrivate) {
+            // Strict DM membership verification or password verification for private group rooms
+            if (room.isDM) {
+                const isParticipant = Array.isArray(room.dmUsers) && room.dmUsers.includes(verifiedUserId);
+                if (!isParticipant) {
+                    return socket.emit('join error', 'Permission denied for this direct conversation.');
+                }
+                socket.data.authorizedRooms.add(room.id);
+                if (!room.unreadByUser || typeof room.unreadByUser !== 'object') room.unreadByUser = {};
+                room.unreadByUser[verifiedUserId] = 0;
+                if (!roomMembers.has(room.id)) roomMembers.set(room.id, new Set(room.dmUsers));
+                scheduleDataSave();
+            } else if (room.isPrivate) {
                 const alreadyAuthorized = socket.data.authorizedRooms.has(room.id);
                 const inputPassword = String(data.password || '');
 
@@ -1555,10 +1808,24 @@ io.on('connection', (socket) => {
                     .map(m => sanitizeMessageForClient(m, verifiedUserId))
                     .filter(Boolean);
 
+                const peerProfile = room.isDM ? getUserPublicProfile(getDmPeerId(room, verifiedUserId)) : null;
                 socket.emit('chat history', {
-                    room: { id: room.id, name: room.name, logo: getSafeRoomLogo(room.logo), isPrivate: room.isPrivate === 1, isAI: room.id === 'ai_lounge' },
+                    room: room.isDM
+                        ? {
+                            id: room.id,
+                            name: peerProfile?.name || 'Direct Message',
+                            logo: peerProfile?.avatar || getSafeServerAvatar('', 'Friend'),
+                            isPrivate: true,
+                            isAI: false,
+                            isDM: true,
+                            peer: peerProfile
+                        }
+                        : { id: room.id, name: room.name, logo: getSafeRoomLogo(room.logo), isPrivate: room.isPrivate === 1, isAI: room.id === 'ai_lounge', isDM: false },
                     history
                 });
+                if (room.isDM) {
+                    emitDmListToUser(verifiedUserId);
+                }
             });
 
             if (room.id === 'ai_lounge') {
@@ -1628,13 +1895,17 @@ io.on('connection', (socket) => {
         if (roomId && roomId !== 'ai_lounge') {
             io.to(roomId).emit('room users', getUsersInRoom(roomId));
             io.to(roomId).emit('user profile updated', {
+                userId: verifiedUserId,
                 name: cleanName,
                 avatar: cleanAvatar,
                 about: cleanAbout,
                 color: cleanColor
             });
         }
+        refreshDmPeersForUser(verifiedUserId);
+        socket.emit('dm list', getDmSummariesAndDirectory(verifiedUserId));
         socket.emit('profile updated', {
+            userId: verifiedUserId,
             name: cleanName,
             avatar: cleanAvatar,
             about: cleanAbout,
@@ -1738,10 +2009,12 @@ io.on('connection', (socket) => {
         }
 
         // Validate and sanitize new XOX game board (server-authoritative empty board)
+        const roomObjForMsg = rooms.get(roomId);
+        const isDMRoom = !!(roomObjForMsg && roomObjForMsg.isDM);
         const isAILounge = roomId === 'ai_lounge';
         let cleanXox = null;
         if (isPlainObject(data.xox)) {
-            const isAIRoom = isAILounge || safeText.toLowerCase().includes('@bot');
+            const isAIRoom = isAILounge || (!isDMRoom && safeText.toLowerCase().includes('@bot'));
             cleanXox = {
                 board: Array(9).fill(''),
                 turn: 'X',
@@ -1836,11 +2109,12 @@ io.on('connection', (socket) => {
             io.to(roomId).emit('chat message', sanitizeMessageForClient(cleanMsg, null));
         }
 
-        // Global room alerts and push notifications: NEVER for AI Lounge, and NEVER leak private room content to unauthorized users
+        // Global room alerts and push notifications: NEVER for AI Lounge, and NEVER leak private/DM room content to unauthorized users
         if (!isAILounge) {
             const roomObj = rooms.get(roomId);
             const roomName = roomObj ? roomObj.name : roomId;
             const isPrivateRoom = !!(roomObj && roomObj.isPrivate);
+            const isDM = !!(roomObj && roomObj.isDM);
             let summaryText = cleanMsg.text || '';
             if (!summaryText) {
                 if (cleanMsg.isAudio) summaryText = '🎤 Voice Note';
@@ -1851,32 +2125,77 @@ io.on('connection', (socket) => {
                 else summaryText = 'Sent an attachment';
             }
 
-            const alertData = {
-                roomId,
-                roomName,
-                sender: cleanMsg.user,
-                avatar: cleanMsg.avatar,
-                text: isPrivateRoom ? 'New message in private room' : summaryText.substring(0, 180),
-                id: cleanMsg.id
-            };
+            if (isDM) {
+                const peerId = getDmPeerId(roomObj, verifiedUserId);
+                roomObj.hasMessages = true;
+                roomObj.lastMessage = summaryText.substring(0, 120);
+                roomObj.lastSenderId = verifiedUserId;
+                roomObj.lastSenderName = cleanMsg.user;
+                roomObj.lastTimestamp = nowMs;
+                if (!roomObj.unreadByUser || typeof roomObj.unreadByUser !== 'object') roomObj.unreadByUser = {};
+                roomObj.unreadByUser[verifiedUserId] = 0;
 
-            if (isPrivateRoom) {
-                // Only alert sockets authorized for this private room
-                for (const [, targetSocket] of io.sockets.sockets) {
-                    if (targetSocket.id !== socket.id && targetSocket.data?.authorizedRooms?.has(roomId)) {
-                        targetSocket.emit('global room alert', alertData);
+                let peerViewingDm = false;
+                if (peerId) {
+                    for (const u of activeUsersById.values()) {
+                        if (u && u.userId === peerId && u.roomId === roomId) {
+                            peerViewingDm = true;
+                            break;
+                        }
+                    }
+                    if (!peerViewingDm) {
+                        roomObj.unreadByUser[peerId] = Number(roomObj.unreadByUser[peerId] || 0) + 1;
                     }
                 }
+                scheduleDataSave();
+
+                if (peerId) {
+                    const dmAlertData = {
+                        roomId,
+                        roomName: cleanMsg.user,
+                        sender: cleanMsg.user,
+                        avatar: cleanMsg.avatar,
+                        text: summaryText.substring(0, 180),
+                        id: cleanMsg.id,
+                        isDM: true,
+                        peerUserId: verifiedUserId
+                    };
+                    for (const [, targetSocket] of io.sockets.sockets) {
+                        if (targetSocket.id !== socket.id && targetSocket.data?.verifiedUserId === peerId) {
+                            targetSocket.emit('global room alert', dmAlertData);
+                        }
+                    }
+                    emitDmListToUser(peerId);
+                }
+                emitDmListToUser(verifiedUserId);
             } else {
-                socket.broadcast.emit('global room alert', alertData);
+                const alertData = {
+                    roomId,
+                    roomName,
+                    sender: cleanMsg.user,
+                    avatar: cleanMsg.avatar,
+                    text: isPrivateRoom ? 'New message in private room' : summaryText.substring(0, 180),
+                    id: cleanMsg.id
+                };
+
+                if (isPrivateRoom) {
+                    // Only alert sockets authorized for this private room
+                    for (const [, targetSocket] of io.sockets.sockets) {
+                        if (targetSocket.id !== socket.id && targetSocket.data?.authorizedRooms?.has(roomId)) {
+                            targetSocket.emit('global room alert', alertData);
+                        }
+                    }
+                } else {
+                    socket.broadcast.emit('global room alert', alertData);
+                }
             }
 
             sendPushToAllExceptSender(verifiedUserId, cleanMsg.user, roomObj, summaryText);
         }
 
-        // Handle AI Bot trigger with Cooldown Protection
+        // Handle AI Bot trigger with Cooldown Protection (disabled inside private 1-on-1 DMs)
         const textContent = cleanMsg.text || '';
-        const isBotMention = textContent.toLowerCase().includes('@bot');
+        const isBotMention = !isDMRoom && textContent.toLowerCase().includes('@bot');
 
         if (isBotMention || isAILounge) {
             if (data.aiEnabled === false) {
@@ -2498,7 +2817,10 @@ io.on('connection', (socket) => {
         const roomId = activeUsersById.get(socket.id)?.roomId;
         if (roomId && rooms.has(roomId) && socket.rooms.has(roomId) && socket.data.authorizedRooms.has(roomId)) {
             const room = rooms.get(roomId);
-            if (!room || room.createdBy !== verifiedUserId) {
+            const canPin = room && (room.isDM
+                ? (Array.isArray(room.dmUsers) && room.dmUsers.includes(verifiedUserId))
+                : room.createdBy === verifiedUserId);
+            if (!canPin) {
                 return socket.emit('action error', 'Only the room creator can pin messages.');
             }
             const cleanMsg = {
@@ -2516,7 +2838,10 @@ io.on('connection', (socket) => {
         const roomId = activeUsersById.get(socket.id)?.roomId;
         if (roomId && rooms.has(roomId) && socket.rooms.has(roomId) && socket.data.authorizedRooms.has(roomId)) {
             const room = rooms.get(roomId);
-            if (!room || room.createdBy !== verifiedUserId) {
+            const canUnpin = room && (room.isDM
+                ? (Array.isArray(room.dmUsers) && room.dmUsers.includes(verifiedUserId))
+                : room.createdBy === verifiedUserId);
+            if (!canUnpin) {
                 return socket.emit('action error', 'Only the room creator can unpin messages.');
             }
             room.pinnedMessage = null;
@@ -2541,6 +2866,9 @@ io.on('connection', (socket) => {
         }
 
         const targetRoom = rooms.get(roomId);
+        if (targetRoom && targetRoom.isDM) {
+            return socket.emit('action error', 'Direct messages cannot be renamed.');
+        }
         if (!targetRoom || targetRoom.createdBy !== verifiedUserId) {
             return socket.emit('action error', 'Only the room creator can update group info.');
         }
@@ -2599,6 +2927,16 @@ io.on('connection', (socket) => {
             }
         }
 
+        const targetRoomObj = rooms.get(targetRoomId);
+        if (targetRoomObj && targetRoomObj.isDM) {
+            if (!targetRoomObj.unreadByUser || typeof targetRoomObj.unreadByUser !== 'object') targetRoomObj.unreadByUser = {};
+            if (targetRoomObj.unreadByUser[verifiedUserId]) {
+                targetRoomObj.unreadByUser[verifiedUserId] = 0;
+                scheduleDataSave();
+                emitDmListToUser(verifiedUserId);
+            }
+        }
+
         if (readMsgIds.length > 0) {
             scheduleDataSave();
             if (targetRoomId === 'ai_lounge') {
@@ -2619,20 +2957,26 @@ io.on('connection', (socket) => {
         }
     });
 
-    socket.on('get user info', (name) => {
+    socket.on('get user info', (query) => {
         if (!checkSocketRateLimit(socket.id, 20, 3000, 'user_info')) return;
-        const safeName = normalizeName(name).substring(0, 30);
-        if (!safeName) return;
+        const targetUid = isPlainObject(query) ? sanitizeId(query.userId, 64) : '';
+        const rawName = isPlainObject(query) ? query.name : query;
+        const safeName = normalizeName(rawName).substring(0, 30);
+        if (!targetUid && !safeName) return;
 
         let matched = null;
-        for (const u of activeUsersById.values()) {
-            if (u && u.name && u.name.toLowerCase() === safeName.toLowerCase()) {
-                matched = u;
-                break;
+        if (targetUid) {
+            matched = getUserPublicProfile(targetUid);
+        }
+        if (!matched && safeName) {
+            for (const u of activeUsersById.values()) {
+                if (u && u.name && u.name.toLowerCase() === safeName.toLowerCase()) {
+                    matched = u;
+                    break;
+                }
             }
         }
-
-        if (!matched) {
+        if (!matched && safeName) {
             for (const storeData of usersStore.values()) {
                 if (storeData && storeData.name && storeData.name.toLowerCase() === safeName.toLowerCase()) {
                     matched = storeData;
@@ -2641,31 +2985,39 @@ io.on('connection', (socket) => {
             }
         }
 
-        const isBot = safeName === '🤖 Bot' || isReservedBotName(safeName);
+        const displayName = matched?.name || safeName || 'User';
+        const isBot = displayName === '🤖 Bot' || isReservedBotName(displayName);
+        const matchedUid = isBot ? 'BOT' : (matched?.userId || matched?.id || null);
         const defaultAvatar = isBot
             ? '/ai-icon.svg'
-            : `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(safeName)}`;
+            : `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(displayName)}`;
 
-        const finalAvatar = getSafeServerAvatar(matched?.avatar, safeName) || defaultAvatar;
+        const finalAvatar = getSafeServerAvatar(matched?.avatar, displayName) || defaultAvatar;
         const finalAbout = (matched && matched.about) ? matched.about : (isBot ? 'Official AI Assistant' : 'Hey there! I am using Chit Chat.');
         const finalColor = (matched && (matched.color || matched.bubbleColor)) ? (matched.color || matched.bubbleColor) : '#dcf8c6';
 
-        let isUserOnline = isBot;
-        if (!isUserOnline) {
+        let isUserOnlineFlag = isBot;
+        if (!isUserOnlineFlag && matchedUid) {
+            isUserOnlineFlag = isUserOnline(matchedUid);
+        } else if (!isUserOnlineFlag && safeName) {
             for (const u of activeUsersById.values()) {
                 if (u.name && u.name.toLowerCase() === safeName.toLowerCase()) {
-                    isUserOnline = true;
+                    isUserOnlineFlag = true;
                     break;
                 }
             }
         }
 
         socket.emit('user info result', {
-            name: matched?.name || safeName,
+            userId: matchedUid,
+            name: displayName,
             avatar: finalAvatar,
             about: finalAbout,
             color: finalColor,
-            isOnline: isUserOnline
+            isOnline: isUserOnlineFlag,
+            isBot,
+            isSelf: !!(matchedUid && matchedUid === verifiedUserId),
+            lastSeen: matched?.lastSeen || 0
         });
     });
 
@@ -2700,6 +3052,7 @@ io.on('connection', (socket) => {
             } else {
                 activeUsersById.delete(socket.id);
             }
+            refreshDmPeersForUser(userData.userId);
         }
         for (const key of socketRateLimits.keys()) {
             if (key.startsWith(`${socket.id}:`)) {

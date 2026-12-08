@@ -8500,6 +8500,332 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     background: #ffffff !important;
 }
 
+/* ==========================================================================
+   💬 INSTAGRAM-STYLE DIRECT MESSAGES (DMs) & ACTIVE PEOPLE STRIP
+   ========================================================================== */
+.lobby-tabs-bar {
+    display: flex;
+    gap: 8px;
+    padding: 8px 16px 4px 16px;
+    background: transparent;
+    flex-shrink: 0;
+}
+
+.lobby-tab-btn {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px 14px;
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    background: var(--header-card-bg);
+    color: var(--text-secondary);
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.16s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lobby-tab-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+}
+
+.lobby-tab-btn:active {
+    transform: scale(0.97);
+}
+
+.lobby-tab-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: transparent;
+    box-shadow: 0 4px 14px var(--shadow-color);
+}
+
+[data-theme="dark"] .lobby-tab-btn.active {
+    background: #ffffff;
+    color: #09090b;
+}
+
+.lobby-tab-badge {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+.lobby-tab-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.dm-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.dm-search-icon {
+    position: absolute;
+    left: 14px;
+    color: var(--text-secondary);
+    pointer-events: none;
+}
+
+#dm-search-input {
+    width: 100%;
+    padding: 11px 14px 11px 40px;
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#dm-search-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+}
+
+[data-theme="dark"] #dm-search-input:focus {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12);
+}
+
+.dm-section-label {
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-secondary);
+    padding: 2px 4px;
+}
+
+.dm-people-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dm-people-strip {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding: 4px 2px 8px 2px;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+}
+
+.dm-people-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.dm-person-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 66px;
+    flex-shrink: 0;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    scroll-snap-align: start;
+    transition: transform 0.18s ease;
+}
+
+.dm-person-chip:hover {
+    transform: translateY(-2px);
+}
+
+.dm-person-chip:active {
+    transform: scale(0.95);
+}
+
+.dm-person-avatar-ring {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    padding: 2.5px;
+    background: var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dm-person-chip.is-online .dm-person-avatar-ring {
+    background: linear-gradient(135deg, var(--accent), #34d399);
+}
+
+[data-theme="pink"] .dm-person-chip.is-online .dm-person-avatar-ring {
+    background: linear-gradient(135deg, #fb7185, #ec4899);
+}
+
+[data-theme="dark"] .dm-person-chip.is-online .dm-person-avatar-ring {
+    background: linear-gradient(135deg, #ffffff, #a1a1aa);
+}
+
+.dm-person-avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--bg-screen);
+    background: var(--input-bg);
+}
+
+.dm-person-online-dot {
+    position: absolute;
+    bottom: 1px;
+    right: 1px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #10b981;
+    border: 2.5px solid var(--bg-screen);
+}
+
+[data-theme="dark"] .dm-person-online-dot {
+    background: #22c55e;
+}
+
+.dm-person-name {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    max-width: 66px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#dm-threads-ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+}
+
+.dm-thread-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.dm-thread-time {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.dm-thread-item.has-unread .room-card-name,
+.dm-thread-item.has-unread .dm-preview-text,
+.dm-thread-item.has-unread .dm-thread-time {
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.dm-preview-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.room-status-dot.offline-dot {
+    background: #71717a !important;
+    box-shadow: none !important;
+}
+
+.live-online-dot.offline {
+    background: #71717a !important;
+    box-shadow: none !important;
+    opacity: 0.7;
+}
+
+/* Profile Modal DM Status & Action Row */
+.view-profile-status-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin: 6px auto 10px auto;
+}
+
+.view-profile-status-pill.online {
+    background: rgba(16, 185, 129, 0.14);
+    color: #10b981;
+}
+
+.view-profile-status-pill.offline {
+    background: var(--input-bg);
+    color: var(--text-secondary);
+}
+
+[data-theme="dark"] .view-profile-status-pill.online {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+.view-profile-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+    width: 100%;
+}
+
+.view-profile-msg-btn,
+.view-profile-close-btn {
+    flex: 1;
+    margin-top: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.secondary-btn {
+    padding: 12px 18px;
+    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.16s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.secondary-btn:hover {
+    border-color: var(--accent);
+}
+
+.secondary-btn:active {
+    transform: scale(0.97);
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

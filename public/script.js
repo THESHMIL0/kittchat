@@ -377,6 +377,12 @@ function closeModalAnimated(modalEl) {
 
 let currentUser = { id: savedUserId, name: '', avatar: '', about: 'Hey there! I am using Chit Chat.', color: '#dcf8c6' };
 let activeRoomId = null;
+let activeRoomIsDM = false;
+let activeDmPeer = null;
+let lobbyTab = 'rooms';
+let dmThreadsCache = [];
+let dmPeopleCache = [];
+let dmSearchQuery = '';
 let currentRoomPassword = '';
 let replyingTo = null;
 let selectedMsgId = null;
@@ -2074,9 +2080,12 @@ if (backBtn) {
         if (chatSearchInput) chatSearchInput.value = '';
         clearChatSearchHighlights();
         if (socket) socket.emit('leave room');
-        activeRoomId = null; isGhostMode = false;
+        activeRoomId = null; activeRoomIsDM = false; activeDmPeer = null; isGhostMode = false;
         if (ghostBtn) ghostBtn.classList.remove('active');
         currentlyTyping.clear();
+        const headerDot = document.getElementById('chat-header-online-dot');
+        if (headerDot) headerDot.classList.remove('offline');
+        if (socket && lobbyTab === 'dm') socket.emit('get dm list');
         try { history.pushState({ screen: 'lobby' }, '', '#lobby'); } catch (e) { }
     };
 }
@@ -2105,8 +2114,11 @@ window.addEventListener('popstate', (e) => {
         if (chatSearchInput) chatSearchInput.value = '';
         clearChatSearchHighlights();
         if (activeRoomId) {
-            if (socket) socket.emit('leave room'); activeRoomId = null; isGhostMode = false;
+            if (socket) socket.emit('leave room'); activeRoomId = null; activeRoomIsDM = false; activeDmPeer = null; isGhostMode = false;
             if (ghostBtn) ghostBtn.classList.remove('active'); currentlyTyping.clear();
+            const headerDot = document.getElementById('chat-header-online-dot');
+            if (headerDot) headerDot.classList.remove('offline');
+            if (socket && lobbyTab === 'dm') socket.emit('get dm list');
         }
         showScreenAnimated(roomListScreen, 'back');
     } else if (state === 'exit') {
@@ -2143,6 +2155,210 @@ if (saveProfileBtn) {
 }
 
 let currentCategoryFilter = 'all';
+
+function formatDmTime(ts) {
+    if (!ts || isNaN(ts)) return '';
+    const diffSec = Math.max(0, Math.floor((Date.now() - Number(ts)) / 1000));
+    if (diffSec < 60) return 'now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h`;
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay < 7) return `${diffDay}d`;
+    try {
+        return new Date(Number(ts)).toLocaleDateString([], { month: 'short', day: 'numeric' });
+    } catch (e) {
+        return '';
+    }
+}
+
+function formatDmStatusText(peer) {
+    if (!peer) return 'Direct Message';
+    if (peer.isOnline) return 'Active now';
+    if (peer.lastSeen) {
+        const diffSec = Math.max(0, Math.floor((Date.now() - Number(peer.lastSeen)) / 1000));
+        if (diffSec < 60) return 'Active just now';
+        const t = formatDmTime(peer.lastSeen);
+        return t ? `Active ${t} ago` : 'Offline';
+    }
+    return 'Offline';
+}
+
+function updateLobbyTabBadges() {
+    const roomsBadge = document.getElementById('rooms-tab-badge');
+    const dmBadge = document.getElementById('dm-tab-badge');
+    if (roomsBadge) {
+        let totalRoomsUnread = 0;
+        for (const rId of Object.keys(unreadCounts)) {
+            if (!String(rId).startsWith('dm_')) {
+                totalRoomsUnread += Number(unreadCounts[rId] || 0);
+            }
+        }
+        roomsBadge.textContent = totalRoomsUnread > 99 ? '99+' : String(totalRoomsUnread);
+        roomsBadge.classList.toggle('hidden', totalRoomsUnread <= 0);
+    }
+    if (dmBadge) {
+        const totalDmUnread = dmThreadsCache.reduce((sum, t) => sum + Number(t.unreadCount || 0), 0);
+        dmBadge.textContent = totalDmUnread > 99 ? '99+' : String(totalDmUnread);
+        dmBadge.classList.toggle('hidden', totalDmUnread <= 0);
+    }
+}
+
+function startDirectMessage(targetUserId) {
+    const cleanTargetId = sanitizeId(targetUserId, 64);
+    if (!cleanTargetId || cleanTargetId === 'BOT' || (currentUser && cleanTargetId === currentUser.id)) {
+        return;
+    }
+    if (!currentUser.name || !currentUser.name.trim()) {
+        showToast('Enter your name first to send messages!');
+        return;
+    }
+    hapticFeedback('medium');
+    if (socket) {
+        socket.emit('start dm', { targetUserId: cleanTargetId });
+    }
+}
+
+function switchLobbyTab(tabName) {
+    lobbyTab = tabName === 'dm' ? 'dm' : 'rooms';
+    const tabRoomsBtn = document.getElementById('tab-lobby-rooms');
+    const tabDmsBtn = document.getElementById('tab-lobby-dms');
+    const roomsPanel = document.getElementById('rooms-tab-panel');
+    const dmPanel = document.getElementById('dm-tab-panel');
+    const fabCreateRoom = document.getElementById('show-create-room-btn');
+
+    if (tabRoomsBtn) {
+        tabRoomsBtn.classList.toggle('active', lobbyTab === 'rooms');
+        tabRoomsBtn.setAttribute('aria-selected', lobbyTab === 'rooms' ? 'true' : 'false');
+    }
+    if (tabDmsBtn) {
+        tabDmsBtn.classList.toggle('active', lobbyTab === 'dm');
+        tabDmsBtn.setAttribute('aria-selected', lobbyTab === 'dm' ? 'true' : 'false');
+    }
+    if (roomsPanel) roomsPanel.classList.toggle('hidden', lobbyTab !== 'rooms');
+    if (dmPanel) dmPanel.classList.toggle('hidden', lobbyTab !== 'dm');
+    if (fabCreateRoom) fabCreateRoom.classList.toggle('hidden', lobbyTab !== 'rooms');
+
+    if (lobbyTab === 'dm') {
+        if (socket) socket.emit('get dm list');
+        renderDmInbox();
+    }
+}
+
+const tabLobbyRoomsBtn = document.getElementById('tab-lobby-rooms');
+const tabLobbyDmsBtn = document.getElementById('tab-lobby-dms');
+if (tabLobbyRoomsBtn) tabLobbyRoomsBtn.onclick = () => { hapticFeedback('light'); switchLobbyTab('rooms'); };
+if (tabLobbyDmsBtn) tabLobbyDmsBtn.onclick = () => { hapticFeedback('light'); switchLobbyTab('dm'); };
+
+const dmSearchInput = document.getElementById('dm-search-input');
+if (dmSearchInput) {
+    dmSearchInput.addEventListener('input', (e) => {
+        dmSearchQuery = e.target.value || '';
+        renderDmInbox();
+    });
+}
+
+function renderDmInbox() {
+    const peopleSection = document.getElementById('dm-people-section');
+    const peopleStrip = document.getElementById('dm-people-strip');
+    const threadsListEl = document.getElementById('dm-threads-ul');
+    const emptyDmState = document.getElementById('empty-dm-state');
+    if (!threadsListEl) return;
+
+    const q = (dmSearchQuery || '').trim().toLowerCase();
+
+    // 1. Render Instagram-style horizontal Active & People strip
+    if (peopleStrip && peopleSection) {
+        const filteredPeople = dmPeopleCache.filter(p => !q || (p.name || '').toLowerCase().includes(q));
+        if (filteredPeople.length === 0) {
+            peopleSection.classList.add('hidden');
+            peopleStrip.innerHTML = '';
+        } else {
+            peopleSection.classList.remove('hidden');
+            peopleStrip.innerHTML = '';
+            filteredPeople.slice(0, 24).forEach(person => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = `dm-person-chip${person.isOnline ? ' is-online' : ''}`;
+                chip.title = `Message ${person.name}`;
+                const safeAvatar = getSafeAvatarUrl(person.avatar, person.name);
+                chip.innerHTML = `
+                    <div class="dm-person-avatar-ring">
+                        <img src="${escapeHTML(safeAvatar)}" alt="${escapeHTML(person.name)}" data-fallback-name="${escapeHTML(person.name)}" class="dm-person-avatar">
+                        ${person.isOnline ? '<span class="dm-person-online-dot"></span>' : ''}
+                    </div>
+                    <span class="dm-person-name">${escapeHTML(person.name)}</span>
+                `;
+                chip.onclick = () => startDirectMessage(person.userId);
+                peopleStrip.appendChild(chip);
+            });
+        }
+    }
+
+    // 2. Render Direct Message conversations list
+    const filteredThreads = dmThreadsCache.filter(t => {
+        if (!q) return true;
+        return (t.peerName || '').toLowerCase().includes(q) || (t.lastMessage || '').toLowerCase().includes(q);
+    });
+
+    threadsListEl.innerHTML = '';
+    if (filteredThreads.length === 0) {
+        if (emptyDmState) {
+            emptyDmState.classList.remove('hidden');
+            const titleEl = emptyDmState.querySelector('.empty-rooms-title');
+            const subEl = emptyDmState.querySelector('.empty-rooms-sub');
+            if (q) {
+                if (titleEl) titleEl.textContent = 'No matching DMs';
+                if (subEl) subEl.textContent = 'Try another name or tap a person above to start a chat.';
+            } else {
+                if (titleEl) titleEl.textContent = 'No Direct Messages yet';
+                if (subEl) subEl.textContent = 'Tap someone above or tap any avatar in a room to send a private DM!';
+            }
+        }
+    } else {
+        if (emptyDmState) emptyDmState.classList.add('hidden');
+        filteredThreads.forEach(t => {
+            const li = document.createElement('li');
+            const unread = Number(t.unreadCount || 0);
+            li.className = `room-card-item dm-thread-item${unread > 0 ? ' has-unread' : ''}`;
+            const safeAvatar = getSafeAvatarUrl(t.peerAvatar, t.peerName || 'Friend');
+            const timeLabel = formatDmTime(t.lastTimestamp);
+            const prefix = (t.lastSenderId && currentUser && t.lastSenderId === currentUser.id) ? 'You: ' : '';
+            const previewText = t.lastMessage ? `${prefix}${t.lastMessage}` : 'Tap to say hi!';
+
+            li.innerHTML = `
+                <div class="room-avatar-box dm-avatar-box">
+                    <img src="${escapeHTML(safeAvatar)}" data-fallback-name="${escapeHTML(t.peerName || 'Friend')}" alt="${escapeHTML(t.peerName || 'Friend')}" class="room-avatar-img">
+                    <span class="room-status-dot ${t.peerIsOnline ? 'online-dot' : 'offline-dot'}"></span>
+                </div>
+                <div class="room-card-info">
+                    <div class="room-card-top-row dm-thread-top">
+                        <span class="room-card-name">${escapeHTML(t.peerName || 'Friend')}</span>
+                        ${timeLabel ? `<span class="dm-thread-time">${escapeHTML(timeLabel)}</span>` : ''}
+                    </div>
+                    <div class="room-card-sub-row dm-thread-sub">
+                        <span class="room-card-subtitle dm-preview-text">${escapeHTML(previewText)}</span>
+                    </div>
+                </div>
+                <div class="room-card-right">
+                    ${unread > 0 ? `<span class="unread-badge-pill">${unread > 99 ? '99+' : unread}</span>` : ''}
+                    <span class="room-chevron">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </span>
+                </div>
+            `;
+            li.onclick = () => {
+                hapticFeedback('light');
+                t.unreadCount = 0;
+                updateLobbyTabBadges();
+                joinRoom(t.roomId, '', false);
+            };
+            threadsListEl.appendChild(li);
+        });
+    }
+    updateLobbyTabBadges();
+}
 
 function renderRoomList() {
     const listEl = document.getElementById('rooms-ul') || roomsUl;
@@ -2233,6 +2449,7 @@ function renderRoomList() {
             });
         }
     }
+    updateLobbyTabBadges();
 }
 
 if (socket) {
@@ -2240,17 +2457,60 @@ if (socket) {
         globalRoomList = (rooms && rooms.length > 0) ? rooms : defaultRooms;
         renderRoomList();
     });
+    socket.on('dm list', (payload) => {
+        if (!payload || typeof payload !== 'object') return;
+        dmThreadsCache = Array.isArray(payload.threads) ? payload.threads : [];
+        dmPeopleCache = Array.isArray(payload.people) ? payload.people : [];
+        updateLobbyTabBadges();
+        renderDmInbox();
+
+        // Live-sync active DM peer online status if currently viewing that DM
+        if (activeRoomIsDM && activeDmPeer && activeRoomId) {
+            const matchedThread = dmThreadsCache.find(t => t.roomId === activeRoomId);
+            if (matchedThread) {
+                activeDmPeer = {
+                    ...activeDmPeer,
+                    name: matchedThread.peerName || activeDmPeer.name,
+                    avatar: matchedThread.peerAvatar || activeDmPeer.avatar,
+                    about: matchedThread.peerAbout || activeDmPeer.about,
+                    isOnline: !!matchedThread.peerIsOnline,
+                    lastSeen: matchedThread.peerLastSeen || activeDmPeer.lastSeen
+                };
+                updateGroupHeader({
+                    id: activeRoomId,
+                    name: activeDmPeer.name,
+                    logo: activeDmPeer.avatar,
+                    isDM: true,
+                    peer: activeDmPeer
+                });
+                baseOnlineText = formatDmStatusText(activeDmPeer);
+                updateHeaderSubtitle();
+            }
+        }
+    });
+    socket.on('dm ready', (data) => {
+        if (data && data.roomId) {
+            lobbyTab = 'dm';
+            switchLobbyTab('dm');
+            joinRoom(data.roomId, '', false);
+        }
+    });
     socket.on('global room alert', (alertData) => {
         const roomId = (typeof alertData === 'object' && alertData.roomId) ? alertData.roomId : alertData;
+        const isDmAlert = !!(typeof alertData === 'object' && alertData && alertData.isDM);
         if (activeRoomId !== roomId) {
-            unreadCounts[roomId] = (unreadCounts[roomId] || 0) + 1;
-            renderRoomList();
+            if (!isDmAlert) {
+                unreadCounts[roomId] = (unreadCounts[roomId] || 0) + 1;
+                renderRoomList();
+            } else {
+                updateLobbyTabBadges();
+            }
 
             if (typeof alertData === 'object' && alertData.sender && alertData.sender !== currentUser.name) {
                 playUiSound('receive');
                 hapticFeedback('medium');
                 showInAppNotificationBanner(alertData);
-                triggerSystemNotification(alertData.sender, alertData.roomName, alertData.text, alertData.avatar, alertData.roomId);
+                triggerSystemNotification(alertData.sender, isDmAlert ? '' : alertData.roomName, alertData.text, alertData.avatar, alertData.roomId);
             }
         }
     });
@@ -2340,12 +2600,23 @@ socket.on('chat history', (data) => {
         if (unreadBadge) unreadBadge.classList.add('hidden');
     }
     activeRoomId = data.room.id;
+    activeRoomIsDM = !!(data.room && data.room.isDM);
+    activeDmPeer = (data.room && data.room.peer) ? data.room.peer : null;
     unreadCounts[activeRoomId] = 0;
-    renderRoomList();
+    if (activeRoomIsDM) {
+        lobbyTab = 'dm';
+        switchLobbyTab('dm');
+    } else {
+        renderRoomList();
+    }
 
     setSendBtnState(activeRoomId === 'ai_lounge' ? 'send' : 'mic');
 
     updateGroupHeader(data.room);
+    if (activeRoomIsDM) {
+        baseOnlineText = formatDmStatusText(activeDmPeer);
+        updateHeaderSubtitle();
+    }
     const savedWallpaper = (activeRoomId && localStorage.getItem('wallpaper_' + activeRoomId)) || localStorage.getItem('chitchat_global_wallpaper');
     applyChatWallpaper(savedWallpaper);
 
@@ -2853,10 +3124,18 @@ socket.on('room users', (usersList) => {
     const names = (usersList || []).map(u => typeof u === 'string' ? u : u.name);
     if (activeRoomId === 'ai_lounge') {
         baseOnlineText = "🤖 Bot • AI Assistant";
-    } else if (names.length <= 1) { 
-        baseOnlineText = "Only you are here"; 
-    } else { 
-        baseOnlineText = "Online: You, " + names.filter(n => n !== currentUser.name).join(', '); 
+    } else if (activeRoomIsDM) {
+        const peerInRoom = activeDmPeer && activeDmPeer.userId && (usersList || []).some(u => typeof u === 'object' && u && u.userId === activeDmPeer.userId);
+        if (peerInRoom && activeDmPeer) {
+            activeDmPeer.isOnline = true;
+        }
+        const headerDot = document.getElementById('chat-header-online-dot');
+        if (headerDot) headerDot.classList.toggle('offline', !(activeDmPeer && activeDmPeer.isOnline));
+        baseOnlineText = formatDmStatusText(activeDmPeer);
+    } else if (names.length <= 1) {
+        baseOnlineText = "Only you are here";
+    } else {
+        baseOnlineText = "Online: You, " + names.filter(n => n !== currentUser.name).join(', ');
     }
     updateHeaderSubtitle();
     if (roomSettingsScreen && !roomSettingsScreen.classList.contains('hidden')) {
@@ -2909,11 +3188,24 @@ socket.on('user typing', (data) => {
 });
 
 function updateGroupHeader(room) {
-    const safeLogo = sanitizeUrl(room.logo, true) || `https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(room.id || 'room')}`;
-    if (currentRoomName) currentRoomName.textContent = room.name;
+    const isDM = !!(room && room.isDM);
+    const peer = (room && room.peer) ? room.peer : null;
+    const safeLogo = isDM
+        ? getSafeAvatarUrl(peer?.avatar || room.logo, peer?.name || room.name || 'Friend')
+        : (sanitizeUrl(room.logo) || `https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(room.id || 'room')}`);
+    if (currentRoomName) currentRoomName.textContent = (isDM && peer?.name) ? peer.name : room.name;
     if (currentRoomLogo) currentRoomLogo.src = safeLogo;
-    if (infoRoomLogo && room.logo) infoRoomLogo.src = safeLogo;
+    if (infoRoomLogo && (room.logo || isDM)) infoRoomLogo.src = safeLogo;
     if (roomSettingsTitleDisplay && room.name) roomSettingsTitleDisplay.textContent = room.name;
+
+    const headerDot = document.getElementById('chat-header-online-dot');
+    if (headerDot) {
+        if (isDM) {
+            headerDot.classList.toggle('offline', !(peer && peer.isOnline));
+        } else {
+            headerDot.classList.remove('offline');
+        }
+    }
 }
 if (socket) socket.on('group info updated', updateGroupHeader);
 
@@ -2955,8 +3247,9 @@ function renderRoomSettingsMembers(usersList) {
             ? '/ai-icon.svg' 
             : getSafeAvatarUrl(rawAvatar, userName);
 
+        const userIdAttr = (typeof userItem === 'object' && userItem !== null && userItem.userId) ? sanitizeId(userItem.userId) : '';
         return `
-            <div class="room-member-row" data-name="${escapeHTML(userName)}" style="cursor: pointer;" title="Tap to view ${escapeHTML(userName)}'s profile">
+            <div class="room-member-row" data-userid="${escapeHTML(userIdAttr)}" data-name="${escapeHTML(userName)}" style="cursor: pointer;" title="Tap to view ${escapeHTML(userName)}'s profile">
                 <div class="room-member-lead">
                     <img class="room-member-avatar" src="${escapeHTML(avatarUrl)}" alt="${escapeHTML(userName)}"
                         data-fallback-name="${escapeHTML(userName)}">
@@ -2974,10 +3267,11 @@ function renderRoomSettingsMembers(usersList) {
 if (roomSettingsMembersList) {
     roomSettingsMembersList.addEventListener('click', (e) => {
         const row = e.target.closest('.room-member-row');
-        if (row && row.dataset.name) {
-            const memberName = row.dataset.name;
-            if (memberName && socket) {
-                socket.emit('get user info', memberName);
+        if (row && (row.dataset.userid || row.dataset.name)) {
+            const memberName = row.dataset.name || '';
+            const memberUid = row.dataset.userid || '';
+            if ((memberUid || memberName) && socket) {
+                socket.emit('get user info', memberUid ? { userId: memberUid, name: memberName } : memberName);
             }
         }
     });
@@ -3022,6 +3316,11 @@ function closeRoomSettingsScreen() {
 
 if (headerClickArea) {
     headerClickArea.onclick = () => {
+        if (activeRoomIsDM && activeDmPeer && activeDmPeer.userId && socket) {
+            hapticFeedback('light');
+            socket.emit('get user info', { userId: activeDmPeer.userId, name: activeDmPeer.name });
+            return;
+        }
         openRoomSettingsScreen();
     };
 }
@@ -4673,8 +4972,9 @@ function getMessageInnerHTML(data, isMe, isStacked) {
             </div>`;
     } else {
         const safeAvatar = getSafeAvatarUrl(data.avatar, data.user);
+        const safeSenderUid = sanitizeId(data.userId || '');
         const avatarHTML = !isStacked
-            ? `<img src="${escapeHTML(safeAvatar)}" class="avatar-small" data-name="${escapeHTML(data.user)}" data-fallback-name="${escapeHTML(data.user)}" title="${escapeHTML(data.user)}">`
+            ? `<img src="${escapeHTML(safeAvatar)}" class="avatar-small" data-userid="${escapeHTML(safeSenderUid)}" data-name="${escapeHTML(data.user)}" data-fallback-name="${escapeHTML(data.user)}" title="${escapeHTML(data.user)}">`
             : `<div class="avatar-placeholder"></div>`;
         return `
             ${avatarHTML}
@@ -5457,17 +5757,25 @@ document.getElementById('messages').addEventListener('click', (e) => {
     }
 
     if (e.target.classList.contains('chat-image')) { openLightboxModal(e.target.src); }
-    if (e.target.classList.contains('avatar-small')) { const friendName = e.target.dataset.name; socket.emit('get user info', friendName); }
+    if (e.target.classList.contains('avatar-small')) {
+        const friendName = e.target.dataset.name || '';
+        const friendUid = e.target.dataset.userid || '';
+        socket.emit('get user info', friendUid ? { userId: friendUid, name: friendName } : friendName);
+    }
 });
 
 // View User Profile socket response handler
+let viewedProfileUserId = null;
 socket.on('user info result', (info) => {
     if (!info) return;
     const modal = document.getElementById('view-profile-modal');
     const nameEl = document.getElementById('view-profile-name');
     const aboutEl = document.getElementById('view-profile-about');
     const avatarEl = document.getElementById('view-profile-avatar');
+    const statusEl = document.getElementById('view-profile-status');
+    const msgBtn = document.getElementById('view-profile-message-btn');
     const safeName = info.name || 'User Profile';
+    viewedProfileUserId = sanitizeId(info.userId || '');
     if (nameEl) nameEl.textContent = safeName;
     if (aboutEl) aboutEl.textContent = info.about || 'Hey there! I am using Chit Chat.';
     if (avatarEl) {
@@ -5475,8 +5783,33 @@ socket.on('user info result', (info) => {
         avatarEl.dataset.fallbackName = safeName;
         avatarEl.src = getSafeAvatarUrl(info.avatar, safeName);
     }
+    if (statusEl) {
+        statusEl.classList.remove('hidden', 'online', 'offline');
+        if (info.isOnline) {
+            statusEl.textContent = '● Active now';
+            statusEl.classList.add('online');
+        } else {
+            statusEl.textContent = info.lastSeen ? `Active ${formatDmTime(info.lastSeen)} ago` : 'Offline';
+            statusEl.classList.add('offline');
+        }
+    }
+    const canMessage = !!(viewedProfileUserId && !info.isSelf && !info.isBot && viewedProfileUserId !== (currentUser && currentUser.id));
+    if (msgBtn) {
+        msgBtn.classList.toggle('hidden', !canMessage);
+    }
     openModalAnimated(modal);
 });
+
+const viewProfileMsgBtn = document.getElementById('view-profile-message-btn');
+if (viewProfileMsgBtn) {
+    viewProfileMsgBtn.onclick = () => {
+        const modal = document.getElementById('view-profile-modal');
+        closeModalAnimated(modal);
+        if (viewedProfileUserId) {
+            startDirectMessage(viewedProfileUserId);
+        }
+    };
+}
 
 const closeViewProfileBtn = document.getElementById('close-view-profile-btn');
 if (closeViewProfileBtn) {
