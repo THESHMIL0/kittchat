@@ -325,7 +325,13 @@ app.post('/api/push/subscribe', (req, res) => {
 
     const existing = pushSubscriptions.get(subscription.endpoint);
     if (existing && existing.userId && existing.userId !== userId) {
-        return res.status(403).json({ error: 'Subscription endpoint belongs to another session' });
+        const sameBrowserKeys = existing.subscription &&
+            existing.subscription.keys &&
+            existing.subscription.keys.p256dh === subscription.keys.p256dh &&
+            existing.subscription.keys.auth === subscription.keys.auth;
+        if (!sameBrowserKeys && isUserOnline(existing.userId)) {
+            return res.status(403).json({ error: 'Subscription endpoint belongs to another session' });
+        }
     }
 
     const cleanName = normalizeName(userName).substring(0, 30) || 'Guest';

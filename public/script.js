@@ -27,6 +27,9 @@ socket.on('session assigned', (creds) => {
                 }
             }
         }
+        if (typeof syncPushSubscriptionWithServer === 'function') {
+            syncPushSubscriptionWithServer();
+        }
     }
 });
 
@@ -1753,6 +1756,7 @@ if (loginBtn) {
         showScreenAnimated(roomListScreen, 'forward');
         renderRoomList();
         saveUserLocally();
+        if (typeof checkShowPushPromptCard === 'function') checkShowPushPromptCard();
         try { history.replaceState({ screen: 'lobby' }, '', '#lobby'); } catch (e) { }
         if (socket) socket.emit('update profile', currentUser);
     });
@@ -2576,11 +2580,16 @@ if (socket) {
                 updateLobbyTabBadges();
             }
 
-            if (typeof alertData === 'object' && alertData.sender && alertData.sender !== currentUser.name) {
-                playUiSound('receive');
-                hapticFeedback('medium');
-                showInAppNotificationBanner(alertData);
-                triggerSystemNotification(alertData.sender, isDmAlert ? '' : alertData.roomName, alertData.text, alertData.avatar, alertData.roomId);
+            if (typeof alertData === 'object' && alertData.sender) {
+                const isFromMe = alertData.peerUserId
+                    ? (alertData.peerUserId === (currentUser && currentUser.id))
+                    : (alertData.sender === (currentUser && currentUser.name));
+                if (!isFromMe) {
+                    playUiSound('receive');
+                    hapticFeedback('medium');
+                    showInAppNotificationBanner(alertData);
+                    triggerSystemNotification(alertData.sender, isDmAlert ? '' : alertData.roomName, alertData.text, alertData.avatar, alertData.roomId);
+                }
             }
         }
     });
@@ -2656,6 +2665,7 @@ socket.on('connect', () => {
         if (lobbyTab === 'dm') socket.emit('get dm list');
     }
     if (currentUser.name && activeRoomId) joinRoom(activeRoomId, currentRoomPassword, true);
+    if (typeof syncPushSubscriptionWithServer === 'function') syncPushSubscriptionWithServer();
 });
 
 socket.on('join error', (msg) => showToast('⚠️ ' + msg, 3500));
@@ -2727,16 +2737,20 @@ let currentPushEndpoint = localStorage.getItem('chitchat_push_endpoint') || null
 
 function updateNotifStatusText() {
     const statusText = document.getElementById('notif-permission-status-text');
+    const savedPushPref = localStorage.getItem('chitchat_push_notif');
+    if (togglePushNotifications && 'Notification' in window) {
+        togglePushNotifications.checked = savedPushPref !== 'false' && Notification.permission === 'granted';
+    }
     if (!statusText) return;
 
     if (!('Notification' in window)) {
         statusText.textContent = 'Unsupported in browser';
     } else if (Notification.permission === 'granted') {
-        statusText.textContent = 'Active in background';
+        statusText.textContent = savedPushPref === 'false' ? 'Paused in settings' : 'Active in background';
     } else if (Notification.permission === 'denied') {
-        statusText.textContent = 'Blocked in browser';
+        statusText.textContent = 'Blocked in browser site settings';
     } else {
-        statusText.textContent = 'Alerts when app is closed';
+        statusText.textContent = 'Tap to allow notification permission';
     }
 
     checkShowPushPromptCard();
@@ -2747,7 +2761,8 @@ function checkShowPushPromptCard() {
     if (!promptCard) return;
 
     const isDismissed = localStorage.getItem('chitchat_push_prompt_dismissed') === 'true';
-    if ('Notification' in window && Notification.permission === 'default' && !isDismissed) {
+    const savedPushPref = localStorage.getItem('chitchat_push_notif');
+    if ('Notification' in window && Notification.permission === 'default' && !isDismissed && savedPushPref !== 'false') {
         promptCard.classList.remove('hidden');
     } else {
         promptCard.classList.add('hidden');
@@ -2768,61 +2783,101 @@ function urlBase64ToUint8Array(base64String) {
     return outputArray;
 }
 
-async function registerWebPushSubscription() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-        console.log('Web Push API not supported on this browser');
-        return;
+function areKeysEqual(bufA, arrB) {
+    if (!bufA || !arrB) return false;
+    const viewA = new Uint8Array(bufA);
+    if (viewA.length !== arrB.length) return false;
+    for (let i = 0; i < viewA.length; i++) {
+        if (viewA[i] !== arrB[i]) return false;
+    }
+    return true;
+}
+
+async function syncPushSubscriptionWithServer() {
+    const savedPushPref = localStorage.getItem('chitchat_push_notif');
+    if (savedPushPref === 'false') return;
+    if ('Notification' in window && Notification.permission === 'granted') {
+        await registerWebPushSubscription(false);
+    }
+}
+
+async function registerWebPushSubscription(interactive = false) {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        if (interactive) showToast('Push notifications are not supported on this browser.');
+        return false;
     }
 
     try {
-        const registration = await navigator.serviceWorker.ready;
-
         if (Notification.permission !== 'granted') {
+            if (!interactive && Notification.permission === 'denied') return false;
             const perm = await Notification.requestPermission();
             updateNotifStatusText();
-            if (perm !== 'granted') return;
+            if (perm !== 'granted') {
+                if (interactive) {
+                    showToast(perm === 'denied'
+                        ? 'Notifications blocked — allow them in browser Site Settings.'
+                        : 'Notification permission was not granted.');
+                }
+                return false;
+            }
         }
 
+        const activeAuthToken = localStorage.getItem('chitchat_auth_token') || savedAuthToken || '';
+        const activeUserId = (currentUser && currentUser.id) || localStorage.getItem('chitchat_user_id') || savedUserId || '';
+        if (!activeAuthToken || !activeUserId) {
+            // Will retry automatically once 'session assigned' finishes
+            return false;
+        }
+
+        const registration = await navigator.serviceWorker.ready;
         const res = await fetch('/api/push/vapid-public-key');
+        if (!res.ok) return false;
         const { publicKey } = await res.json();
-        if (!publicKey) return;
+        if (!publicKey) return false;
 
         const convertedVapidKey = urlBase64ToUint8Array(publicKey);
 
         let subscription = await registration.pushManager.getSubscription();
-        if (subscription) {
-            try {
-                await subscription.unsubscribe();
-            } catch (e) {
-                console.warn('Error unsubscribing old push subscription:', e);
+        const keyMatches = subscription && subscription.options && areKeysEqual(subscription.options.applicationServerKey, convertedVapidKey);
+        if (!subscription || !keyMatches) {
+            if (subscription) {
+                try { await subscription.unsubscribe(); } catch (e) { }
             }
+            subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: convertedVapidKey
+            });
         }
-
-        subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: convertedVapidKey
-        });
 
         if (subscription && subscription.endpoint) {
             currentPushEndpoint = subscription.endpoint;
             localStorage.setItem('chitchat_push_endpoint', subscription.endpoint);
         }
 
-        await fetch('/api/push/subscribe', {
+        const subRes = await fetch('/api/push/subscribe', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                userId: currentUser ? currentUser.id : savedUserId,
-                authToken: localStorage.getItem('chitchat_auth_token') || '',
+                userId: activeUserId,
+                authToken: activeAuthToken,
                 userName: currentUser ? currentUser.name : 'Guest',
                 subscription: subscription
             })
         });
 
-        console.log('Web Push subscription registered successfully!');
+        if (!subRes.ok) {
+            console.warn('Server rejected Web Push subscribe:', subRes.status);
+            return false;
+        }
+
+        localStorage.setItem('chitchat_push_notif', 'true');
         updateNotifStatusText();
+        if (interactive) showToast('🔔 Notifications enabled!', { icon: '🔔' });
+        return true;
     } catch (err) {
         console.error('Failed to register Web Push subscription:', err);
+        if (interactive) showToast('Could not enable notifications on this device.');
+        return false;
     }
 }
 
@@ -2857,15 +2912,14 @@ async function unregisterWebPushSubscription() {
 }
 
 if (togglePushNotifications) {
-    const savedPush = localStorage.getItem('chitchat_push_notif');
-    togglePushNotifications.checked = savedPush !== 'false';
     updateNotifStatusText();
 
     togglePushNotifications.addEventListener('change', (e) => {
-        localStorage.setItem('chitchat_push_notif', e.target.checked);
         if (e.target.checked) {
-            registerWebPushSubscription();
+            localStorage.setItem('chitchat_push_notif', 'true');
+            registerWebPushSubscription(true);
         } else {
+            localStorage.setItem('chitchat_push_notif', 'false');
             unregisterWebPushSubscription();
         }
     });
@@ -2878,7 +2932,7 @@ const btnDismissPushPrompt = document.getElementById('btn-dismiss-push-prompt');
 
 if (btnEnablePushPrompt) {
     btnEnablePushPrompt.addEventListener('click', () => {
-        registerWebPushSubscription();
+        registerWebPushSubscription(true);
         const promptCard = document.getElementById('push-permission-prompt-card');
         if (promptCard) promptCard.classList.add('hidden');
     });
@@ -2913,17 +2967,44 @@ function openRoomById(roomId) {
     }
 }
 
-function triggerSystemNotification(sender, roomName, text, avatar, roomId) {
-    const isPushEnabled = togglePushNotifications ? togglePushNotifications.checked : true;
-    if (!isPushEnabled) return;
+async function triggerSystemNotification(sender, roomName, text, avatar, roomId) {
+    const savedPushPref = localStorage.getItem('chitchat_push_notif');
+    if (savedPushPref === 'false') return;
+    if (togglePushNotifications && !togglePushNotifications.checked && Notification.permission !== 'granted') return;
+
+    const title = `${sender}${roomName ? ' in ' + roomName : ''}`;
+    const safeRoomId = sanitizeId(roomId || 'lobby') || 'lobby';
+    const safeIcon = (avatar && typeof avatar === 'string' && !avatar.endsWith('.svg') && !avatar.includes('/svg'))
+        ? avatar
+        : '/icon-192.png';
 
     if ('Notification' in window && Notification.permission === 'granted') {
+        // Android Chrome & PWA require ServiceWorkerRegistration.showNotification() (new Notification() throws Illegal constructor)
+        if ('serviceWorker' in navigator) {
+            try {
+                const reg = await navigator.serviceWorker.getRegistration();
+                if (reg && reg.showNotification) {
+                    await reg.showNotification(title, {
+                        body: text || 'Sent a message',
+                        icon: safeIcon,
+                        badge: '/icon-192.png',
+                        tag: 'chitchat-msg-' + safeRoomId,
+                        renotify: true,
+                        vibrate: [100, 50, 100],
+                        data: {
+                            url: '/?room=' + encodeURIComponent(safeRoomId),
+                            roomId: safeRoomId
+                        }
+                    });
+                    return;
+                }
+            } catch (swErr) { }
+        }
         try {
-            const title = `${sender}${roomName ? ' in ' + roomName : ''}`;
             const notif = new Notification(title, {
                 body: text || 'Sent a message',
-                icon: avatar || '/icon.svg',
-                tag: 'chitchat-msg-' + roomId,
+                icon: safeIcon,
+                tag: 'chitchat-msg-' + safeRoomId,
                 renotify: true
             });
             notif.onclick = function () {
@@ -2937,8 +3018,8 @@ function triggerSystemNotification(sender, roomName, text, avatar, roomId) {
     } else if (window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.LocalNotifications) {
         Capacitor.Plugins.LocalNotifications.schedule({
             notifications: [{
-                title: `${sender} in ${roomName || 'Chat'}`,
-                body: text || "Sent a message",
+                title: title,
+                body: text || 'Sent a message',
                 id: Math.floor(Math.random() * 100000),
                 schedule: { at: new Date(Date.now() + 100) }
             }]
@@ -4532,12 +4613,12 @@ socket.on('chat message', (data) => {
     }
     displayMessage(data, false);
 
-    if (data.user !== currentUser.name) {
+    if (!checkIsMe(data)) {
         playUiSound('receive');
 
         if (document.hidden) {
             const roomObj = globalRoomList.find(r => r.id === activeRoomId);
-            const rName = roomObj ? roomObj.name : (currentRoomName ? currentRoomName.textContent : 'Room');
+            const rName = activeRoomIsDM ? '' : (roomObj ? roomObj.name : (currentRoomName ? currentRoomName.textContent : 'Room'));
             let summaryText = data.text || (data.isAudio ? '🎤 Voice Note' : (data.uploadedImage ? '📷 Photo' : 'Attachment'));
             triggerSystemNotification(data.user, rName, summaryText, data.avatar, activeRoomId);
         }
@@ -6733,9 +6814,7 @@ if ('serviceWorker' in navigator) {
                     localStorage.setItem('chitchat_push_endpoint', existingSub.endpoint);
                 }
             } catch (e) { }
-            if (Notification.permission === 'granted') {
-                registerWebPushSubscription();
-            }
+            await syncPushSubscriptionWithServer();
         }).catch(err => {
             console.error('Service Worker registration failed:', err);
         });
