@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=5.2">
+    <link rel="stylesheet" href="style.css?v=5.4">
     <link rel="manifest" href="manifest.json">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -656,11 +656,14 @@
             </button>
         </div>
 
-        <!-- Quick Emoji Drawer -->
-        <div id="emoji-drawer" class="emoji-drawer hidden">
+        <!-- Cat Meme Stickers Drawer -->
+        <div id="emoji-drawer" class="emoji-drawer hidden" role="dialog" aria-label="Cat Meme Stickers">
             <div class="emoji-drawer-header">
-                <span>Quick Emojis</span>
-                <button id="close-emoji-drawer" title="Close emoji panel" aria-label="Close emoji panel" type="button">
+                <span class="sticker-drawer-title">
+                    <span>Cat Meme Stickers</span>
+                    <span class="sticker-count-pill">12</span>
+                </span>
+                <button id="close-emoji-drawer" title="Close sticker panel" aria-label="Close sticker panel" type="button">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                         stroke-linecap="round" stroke-linejoin="round">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -668,15 +671,55 @@
                     </svg>
                 </button>
             </div>
-            <div class="emoji-grid">
-                <span class="emoji-item">😊</span><span class="emoji-item">😂</span><span
-                    class="emoji-item">❤️</span><span class="emoji-item">🔥</span>
-                <span class="emoji-item">😍</span><span class="emoji-item">👍</span><span
-                    class="emoji-item">🎉</span><span class="emoji-item">😎</span>
-                <span class="emoji-item">🙏</span><span class="emoji-item">✨</span><span
-                    class="emoji-item">🤔</span><span class="emoji-item">💯</span>
-                <span class="emoji-item">🥳</span><span class="emoji-item">🤩</span><span
-                    class="emoji-item">🙌</span><span class="emoji-item">💀</span>
+            <div class="sticker-grid">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-huh.png" data-label="Huh Cat" title="Huh Cat" aria-label="Send Huh Cat sticker">
+                    <img src="/stickers/cat-huh.png" alt="Huh Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">Huh Cat</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-sideeye.png" data-label="Side-Eye Cat" title="Side-Eye Cat" aria-label="Send Side-Eye Cat sticker">
+                    <img src="/stickers/cat-sideeye.png" alt="Side-Eye Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">Side-Eye</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-laugh.png" data-label="LMAO Cat" title="LMAO Cat" aria-label="Send LMAO Cat sticker">
+                    <img src="/stickers/cat-laugh.png" alt="LMAO Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">LMAO</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-thumbsup.png" data-label="Crying Thumbs Up" title="Crying Thumbs Up" aria-label="Send Crying Thumbs Up sticker">
+                    <img src="/stickers/cat-thumbsup.png" alt="Crying Thumbs Up" loading="lazy" draggable="false">
+                    <span class="sticker-caption">I'm Fine</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-shock.png" data-label="Shocked Cat" title="Shocked Cat" aria-label="Send Shocked Cat sticker">
+                    <img src="/stickers/cat-shock.png" alt="Shocked Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">No Way!</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-cool.png" data-label="Deal With It Cat" title="Deal With It Cat" aria-label="Send Deal With It Cat sticker">
+                    <img src="/stickers/cat-cool.png" alt="Deal With It Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">Boss</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-scream.png" data-label="Screaming Cat" title="Screaming Cat" aria-label="Send Screaming Cat sticker">
+                    <img src="/stickers/cat-scream.png" alt="Screaming Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">Scream</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-love.png" data-label="Love Cat" title="Love Cat" aria-label="Send Love Cat sticker">
+                    <img src="/stickers/cat-love.png" alt="Love Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">Love Cat</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-bonk.png" data-label="BONK Cat" title="BONK Cat" aria-label="Send BONK Cat sticker">
+                    <img src="/stickers/cat-bonk.png" alt="BONK Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">BONK!</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-sip.png" data-label="Spill Tea Cat" title="Spill Tea Cat" aria-label="Send Spill Tea Cat sticker">
+                    <img src="/stickers/cat-sip.png" alt="Spill Tea Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">Spill Tea</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-vibe.png" data-label="Vibing Cat" title="Vibing Cat" aria-label="Send Vibing Cat sticker">
+                    <img src="/stickers/cat-vibe.png" alt="Vibing Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">Vibe</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-sleep.png" data-label="Sleepy Cat" title="Sleepy Cat" aria-label="Send Sleepy Cat sticker">
+                    <img src="/stickers/cat-sleep.png" alt="Sleepy Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">Sleepy</span>
+                </button>
             </div>
         </div>
 
@@ -729,7 +772,7 @@
             </div>
 
             <div id="input-pill" class="input-pill">
-                <button id="emoji-btn" class="footer-action-btn" title="Emojis" aria-label="Emojis" type="button">
+                <button id="emoji-btn" class="footer-action-btn" title="Cat Stickers" aria-label="Cat Stickers" type="button">
                     <svg class="composer-duotone-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <circle cx="12" cy="12" r="9.5" class="cd-fill-soft cd-stroke"></circle>
                         <ellipse cx="7.4" cy="13.2" rx="1.5" ry="0.9" class="cd-blush"></ellipse>
@@ -2012,7 +2055,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=4.9" defer></script>
+    <script src="script.js?v=5.0" defer></script>
 </body>
 
 </html>

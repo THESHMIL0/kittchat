@@ -2124,8 +2124,10 @@ input {
 .msg-bubble:has(> .chat-video),
 .msg-bubble:has(.chat-image):not(:has(.message-text)):not(:has(.replied-to)),
 .msg-bubble:has(.chat-video):not(:has(.message-text)):not(:has(.replied-to)),
+.msg-bubble:has(.chat-sticker):not(:has(.message-text)):not(:has(.replied-to)),
 li:has(.chat-image:only-child) .msg-bubble,
-li:has(.chat-video:only-child) .msg-bubble {
+li:has(.chat-video:only-child) .msg-bubble,
+li:has(.chat-sticker:only-child) .msg-bubble {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
@@ -2162,6 +2164,47 @@ li:has(.chat-video:only-child) .msg-bubble {
     transform: scale(0.98);
 }
 
+.chat-sticker {
+    width: 148px;
+    height: 148px;
+    object-fit: contain;
+    display: block;
+    margin: 0;
+    background: transparent !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    cursor: pointer;
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.14));
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.chat-sticker:hover {
+    transform: scale(1.04) rotate(-1deg);
+}
+
+.chat-sticker.sticker-pop {
+    animation: stickerPopBounce 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes stickerPopBounce {
+    0% {
+        transform: scale(1) rotate(0deg);
+    }
+    30% {
+        transform: scale(1.16) rotate(-4deg);
+    }
+    65% {
+        transform: scale(0.94) rotate(3deg);
+    }
+    100% {
+        transform: scale(1) rotate(0deg);
+    }
+}
+
 .chat-image.media-load-failed {
     min-width: 160px;
     min-height: 90px;
@@ -2179,7 +2222,8 @@ li:has(.chat-video:only-child) .msg-bubble {
 .media-only-message .meta-row,
 .msg-bubble-media-only .meta-row,
 .msg-bubble:has(.chat-image):not(:has(.message-text)):not(:has(.replied-to)) .meta-row,
-.msg-bubble:has(.chat-video):not(:has(.message-text)):not(:has(.replied-to)) .meta-row {
+.msg-bubble:has(.chat-video):not(:has(.message-text)):not(:has(.replied-to)) .meta-row,
+.msg-bubble:has(.chat-sticker):not(:has(.message-text)):not(:has(.replied-to)) .meta-row {
     position: static;
     top: auto;
     bottom: auto;
@@ -2542,13 +2586,15 @@ li.system-message {
     animation: highlightFlash 1.2s ease-out;
 }
 
-/* Emoji Drawer */
+/* Cat Meme Stickers Drawer */
 .emoji-drawer {
     background: var(--header-card-bg);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
     border-top: 1px solid var(--border-color);
-    padding: 12px 16px;
+    border-radius: 18px 18px 0 0;
+    padding: 12px 14px 10px;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.08);
     animation: slideUp 0.2s ease;
 }
 
@@ -2558,36 +2604,119 @@ li.system-message {
     align-items: center;
     font-size: 13px;
     font-weight: 700;
-    color: var(--text-secondary);
+    color: var(--text-primary);
     margin-bottom: 10px;
+    padding: 0 2px;
+}
+
+.sticker-drawer-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sticker-count-pill {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    color: var(--accent);
+    letter-spacing: 0.02em;
 }
 
 #close-emoji-drawer {
-    background: none;
-    border: none;
-    font-size: 16px;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     color: var(--text-secondary);
     cursor: pointer;
+    transition: transform 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.emoji-grid {
+#close-emoji-drawer:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+    transform: scale(1.06);
+}
+
+.sticker-grid {
     display: grid;
-    grid-template-columns: repeat(8, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 8px;
-    text-align: center;
+    max-height: 310px;
+    overflow-y: auto;
+    padding: 2px 2px 4px;
 }
 
-.emoji-item {
-    font-size: 22px;
-    cursor: pointer;
-    padding: 4px;
-    border-radius: 8px;
-    transition: transform 0.15s ease, background 0.15s ease;
-}
-
-.emoji-item:hover {
+.sticker-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 4px 4px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
     background: var(--input-bg);
-    transform: scale(1.2);
+    cursor: pointer;
+    transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.sticker-item img {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.14));
+}
+
+.sticker-caption {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 0.01em;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.sticker-item:hover {
+    transform: translateY(-2px) scale(1.05);
+    border-color: var(--accent);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
+}
+
+.sticker-item:hover .sticker-caption {
+    color: var(--text-primary);
+}
+
+.sticker-item:active {
+    transform: scale(0.94);
+}
+
+@media (max-width: 360px) {
+    .sticker-grid {
+        gap: 6px;
+    }
+
+    .sticker-item img {
+        width: 50px;
+        height: 50px;
+    }
+
+    .sticker-caption {
+        font-size: 9px;
+    }
 }
 
 /* Input Footer Controls - Clean Floating (No Wall) */

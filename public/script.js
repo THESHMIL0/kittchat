@@ -4312,6 +4312,7 @@ function triggerReplyForMessage(li) {
     let msgText = textNode ? textNode.innerText.replace('(edited)', '').trim() : '';
     if (!msgText) {
         if (li.querySelector('.poll-question')) msgText = '📊 Poll: ' + li.querySelector('.poll-question').innerText;
+        else if (li.querySelector('.chat-sticker')) msgText = '😺 ' + (li.querySelector('.chat-sticker').alt || 'Cat Sticker');
         else if (li.querySelector('.chat-image')) msgText = '📷 Photo';
         else if (li.querySelector('.chat-video')) msgText = '🎥 Video';
         else if (li.querySelector('.custom-audio-player')) msgText = '🎤 Voice Note';
@@ -4645,7 +4646,7 @@ socket.on('chat message', (data) => {
         if (document.hidden) {
             const roomObj = globalRoomList.find(r => r.id === activeRoomId);
             const rName = activeRoomIsDM ? '' : (roomObj ? roomObj.name : (currentRoomName ? currentRoomName.textContent : 'Room'));
-            let summaryText = data.text || (data.isAudio ? '🎤 Voice Note' : (data.uploadedImage ? '📷 Photo' : 'Attachment'));
+            let summaryText = data.text || (data.isAudio ? '🎤 Voice Note' : (data.isVideo ? '🎥 Video' : (data.isSticker ? ('😺 ' + (data.stickerLabel || 'Cat Sticker')) : (data.uploadedImage ? '📷 Photo' : 'Attachment'))));
             triggerSystemNotification(data.user, rName, summaryText, data.avatar, activeRoomId);
         }
 
@@ -5102,6 +5103,10 @@ function getMessageInnerHTML(data, isMe, isStacked) {
                 </div>`;
         }
         else if (data.isVideo) content = `${contentText ? `<span class="message-text" style="display:block; margin-bottom:6px;">${contentText}</span>` : ''}<video src="${escapeHTML(imgSrc)}" class="chat-video" controls playsinline></video>`;
+        else if (data.isSticker || /^\/stickers\/cat-[a-z0-9_-]+\.png$/i.test(imgSrc)) {
+            const safeStickerLabel = data.stickerLabel || 'Cat Sticker';
+            content = `${contentText ? `<span class="message-text" style="display:block; margin-bottom:6px;">${contentText}</span>` : ''}<img src="${escapeHTML(imgSrc)}" class="chat-sticker" alt="${escapeHTML(safeStickerLabel)}" loading="eager" draggable="false">`;
+        }
         else content = `${contentText ? `<span class="message-text" style="display:block; margin-bottom:6px;">${contentText}</span>` : ''}<img src="${escapeHTML(imgSrc)}" class="chat-image" alt="Photo" loading="eager">`;
     }
     else { content = `<span class="message-text">${contentText}</span>`; }
@@ -5753,7 +5758,8 @@ function displayMessage(data, isHistory) {
     }
     const hasMsgMedia = !!(data.uploadedImage || data.image);
     const hasMsgText = !!((data.text && String(data.text).trim().length > 0) || (data.message && String(data.message).trim().length > 0));
-    if (hasMsgMedia && !data.isAudio && !hasMsgText) li.classList.add('media-only-message');
+    const hasMsgReply = !!(data.replyTo && data.replyTo.user);
+    if (hasMsgMedia && !data.isAudio && !hasMsgText && !hasMsgReply) li.classList.add('media-only-message');
     const safeBubbleColor = sanitizeColor(data.color, '');
     if (safeBubbleColor) li.style.setProperty('--bubble-color', safeBubbleColor);
 
@@ -5943,6 +5949,15 @@ document.getElementById('messages').addEventListener('click', (e) => {
         return;
     }
 
+    if (e.target.classList.contains('chat-sticker')) {
+        if (Date.now() < suppressMediaClickUntil) return;
+        hapticFeedback('light');
+        playUiSound('pop');
+        e.target.classList.remove('sticker-pop');
+        void e.target.offsetWidth;
+        e.target.classList.add('sticker-pop');
+        return;
+    }
     if (e.target.classList.contains('chat-image')) {
         if (Date.now() < suppressMediaClickUntil) return;
         openLightboxModal(e.target.src);
@@ -6060,12 +6075,44 @@ if (closeEmojiDrawer && emojiDrawer) {
     });
 }
 
-document.querySelectorAll('.emoji-item').forEach(item => {
+function sendSticker(stickerSrc, stickerLabel = 'Cat Sticker') {
+    if (!stickerSrc || !/^\/stickers\/cat-[a-z0-9_-]+\.png$/i.test(stickerSrc)) return;
+    const targetRoomId = activeRoomId || 'lobby';
+    const safeAvatar = getSafeAvatarUrl(currentUser.avatar, currentUser.name || 'Alex');
+    const senderName = currentUser.name || 'Alex';
+
+    const msgPayload = {
+        userId: currentUser.id || ('usr_' + socket.id),
+        user: senderName,
+        avatar: safeAvatar,
+        color: currentUser.color || '#dcf8c6',
+        text: '',
+        uploadedImage: stickerSrc,
+        isSticker: true,
+        stickerLabel: String(stickerLabel || 'Cat Sticker').substring(0, 32),
+        time: formatTo12HourTime(new Date()),
+        isGhost: isGhostMode,
+        roomId: targetRoomId,
+        replyTo: replyingTo
+    };
+
+    if (socket) {
+        socket.emit('chat message', msgPayload);
+        playUiSound('pop');
+    }
+    clearReply();
+    if (emojiDrawer) emojiDrawer.classList.add('hidden');
+    if (messages) {
+        requestAnimationFrame(() => {
+            messages.scrollTop = messages.scrollHeight;
+        });
+    }
+}
+
+document.querySelectorAll('.sticker-item').forEach(item => {
     item.addEventListener('click', () => {
         hapticFeedback('light');
-        input.value += item.textContent;
-        input.focus();
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+        sendSticker(item.dataset.sticker, item.dataset.label);
     });
 });
 
@@ -7202,9 +7249,9 @@ if (lightboxCloseBtn) {
         }
     };
 
-    // Attach click listener for reaction buttons and emoji drawers
+    // Attach click listener for reaction buttons
     document.addEventListener('click', (e) => {
-        const target = e.target.closest('.react-btn, .emoji-item, .reaction-pill');
+        const target = e.target.closest('.react-btn, .reaction-pill');
         if (target) {
             const rect = target.getBoundingClientRect();
             const emojiText = target.textContent.trim().match(/\p{Extended_Pictographic}|\p{Emoji_Presentation}/u);

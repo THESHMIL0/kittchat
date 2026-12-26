@@ -1783,11 +1783,20 @@ io.on('connection', (socket) => {
         let safeMedia = '';
         let isAudio = false;
         let isVideo = false;
+        let isSticker = false;
+        let stickerLabel = '';
         if (data.uploadedImage !== undefined && data.uploadedImage !== null && data.uploadedImage !== '') {
             if (typeof data.uploadedImage !== 'string' || data.uploadedImage.length > 8 * 1024 * 1024) {
                 return socket.emit('action error', 'Attached media is too large (maximum 8MB).');
             }
-            if (data.isAudio) {
+            if (data.isSticker) {
+                const trimmedSticker = data.uploadedImage.trim();
+                if (/^\/stickers\/cat-[a-z0-9_-]+\.png$/.test(trimmedSticker)) {
+                    safeMedia = trimmedSticker;
+                    isSticker = true;
+                    stickerLabel = normalizeName(data.stickerLabel || 'Cat Sticker').substring(0, 32) || 'Cat Sticker';
+                }
+            } else if (data.isAudio) {
                 safeMedia = sanitizeMediaDataUrl(data.uploadedImage, ['audio']);
                 isAudio = !!safeMedia;
             } else if (data.isVideo) {
@@ -1914,6 +1923,10 @@ io.on('connection', (socket) => {
 
         if (safeMedia) {
             cleanMsg.uploadedImage = safeMedia;
+            if (isSticker) {
+                cleanMsg.isSticker = true;
+                cleanMsg.stickerLabel = stickerLabel;
+            }
             if (isAudio) {
                 cleanMsg.isAudio = true;
                 cleanMsg.duration = audioDuration;
@@ -1943,6 +1956,7 @@ io.on('connection', (socket) => {
             if (!summaryText) {
                 if (cleanMsg.isAudio) summaryText = '🎤 Voice Note';
                 else if (cleanMsg.isVideo) summaryText = '🎥 Video';
+                else if (cleanMsg.isSticker) summaryText = '😺 ' + (cleanMsg.stickerLabel || 'Cat Sticker');
                 else if (cleanMsg.uploadedImage) summaryText = '📷 Photo';
                 else if (cleanMsg.poll) summaryText = '📊 Poll: ' + (cleanMsg.poll.question || '');
                 else if (cleanMsg.xox) summaryText = '🎮 Tic-Tac-Toe (XOX) Game';
