@@ -8573,6 +8573,51 @@ if (lightboxCloseBtn) {
         }
     }
 
+    // --- CURVED CROWN DIAL ENGINE (Infinite Rotary Wheel) ---
+    const DIAL_GAMES = ['xox', 'c4', 'rps', 'mem', '2048', 'sim'];
+    const DIAL_STEP_PX = 66;
+    let dialPos = 0;
+    let dialSuppressClick = false;
+
+    function layoutCrownDial(pos = dialPos) {
+        const dial = $('play-ai-crown-dial');
+        if (!dial) return;
+        const pills = dial.querySelectorAll('.play-ai-game-pill');
+        const N = DIAL_GAMES.length;
+        pills.forEach((btn) => {
+            const idx = DIAL_GAMES.indexOf(btn.dataset.game);
+            if (idx === -1) return;
+            // Shortest signed circular distance in (-N/2, +N/2]
+            const d = ((((idx - pos) % N) + N + N / 2) % N) - N / 2;
+            const ad = Math.abs(d);
+            const x = d * DIAL_STEP_PX;
+            const y = ad * ad * 5.2;
+            const rot = d * 13;
+            const scale = ad < 1
+                ? 1 - ad * 0.31
+                : (ad < 2 ? 0.69 - (ad - 1) * 0.21 : Math.max(0.3, 0.48 - (ad - 2) * 0.18));
+            const opacity = ad <= 0.1
+                ? 1
+                : (ad < 1 ? 1 - ad * 0.28 : (ad < 2 ? 0.72 - (ad - 1) * 0.44 : Math.max(0, 0.28 - (ad - 2) * 0.36)));
+            btn.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+            btn.style.opacity = opacity.toFixed(3);
+            btn.style.zIndex = String(Math.round(20 - ad * 5));
+            btn.style.pointerEvents = ad > 2.25 ? 'none' : 'auto';
+        });
+        const activeIdx = ((Math.round(pos) % N) + N) % N;
+        const dots = document.querySelectorAll('#play-ai-dial-dots i');
+        dots.forEach((dot, i) => dot.classList.toggle('on', i === activeIdx));
+    }
+
+    function spinDialToGame(gameKey) {
+        const N = DIAL_GAMES.length;
+        const targetIdx = DIAL_GAMES.indexOf(gameKey);
+        if (targetIdx === -1) return;
+        const d = ((((targetIdx - dialPos) % N) + N + N / 2) % N) - N / 2;
+        dialPos = dialPos + d;
+        layoutCrownDial(dialPos);
+    }
+
     function switchArcadeGame(gameKey) {
         clearPendingAi();
         state.game = gameKey;
@@ -8581,6 +8626,7 @@ if (lightboxCloseBtn) {
             btn.classList.toggle('active', active);
             btn.setAttribute('aria-selected', active ? 'true' : 'false');
         });
+        spinDialToGame(gameKey);
         const views = {
             xox: $('arcade-xox-view'),
             c4: $('arcade-c4-view'),
@@ -8654,12 +8700,75 @@ if (lightboxCloseBtn) {
         }
         state.initialized = true;
 
+        const dial = $('play-ai-crown-dial');
+        if (dial) {
+            let startX = 0, startPos = 0, lastDx = 0, dragging = false, moved = false, captured = false;
+            dial.addEventListener('pointerdown', (e) => {
+                dragging = true;
+                moved = false;
+                captured = false;
+                startX = e.clientX;
+                startPos = dialPos;
+                lastDx = 0;
+                dial.classList.add('is-dragging');
+            });
+            dial.addEventListener('pointermove', (e) => {
+                if (!dragging) return;
+                const dx = e.clientX - startX;
+                lastDx = dx;
+                if (Math.abs(dx) > 7) {
+                    moved = true;
+                    if (!captured) {
+                        captured = true;
+                        try { dial.setPointerCapture(e.pointerId); } catch (err) { }
+                    }
+                }
+                if (moved) {
+                    dialPos = startPos - dx / DIAL_STEP_PX;
+                    layoutCrownDial(dialPos);
+                }
+            });
+            const finishDrag = () => {
+                if (!dragging) return;
+                dragging = false;
+                dial.classList.remove('is-dragging');
+                const N = DIAL_GAMES.length;
+                if (moved) {
+                    dialSuppressClick = true;
+                    setTimeout(() => { dialSuppressClick = false; }, 140);
+                    let snapped = Math.round(dialPos);
+                    if (snapped === Math.round(startPos) && Math.abs(lastDx) >= 22) {
+                        snapped = Math.round(startPos) + (lastDx < 0 ? 1 : -1);
+                    }
+                    dialPos = snapped;
+                    const idx = ((snapped % N) + N) % N;
+                    hapticFeedback('light');
+                    layoutCrownDial(dialPos);
+                    switchArcadeGame(DIAL_GAMES[idx]);
+                } else {
+                    layoutCrownDial(dialPos);
+                }
+            };
+            dial.addEventListener('pointerup', finishDrag);
+            dial.addEventListener('pointercancel', finishDrag);
+        }
+
         document.querySelectorAll('.play-ai-game-pill').forEach(btn => {
             btn.addEventListener('click', () => {
+                if (dialSuppressClick) return;
                 hapticFeedback('light');
                 switchArcadeGame(btn.dataset.game || 'xox');
             });
         });
+
+        document.querySelectorAll('#play-ai-dial-dots i').forEach(dot => {
+            dot.addEventListener('click', () => {
+                hapticFeedback('light');
+                switchArcadeGame(dot.dataset.game || 'xox');
+            });
+        });
+
+        layoutCrownDial(dialPos);
 
         document.querySelectorAll('.play-ai-diff-btn').forEach(btn => {
             btn.addEventListener('click', () => {
