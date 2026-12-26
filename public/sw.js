@@ -1,5 +1,5 @@
 // Service Worker for KittChat PWA: Offline App Shell + Web Push Notifications
-const CACHE_NAME = 'kittchat-shell-v3';
+const CACHE_NAME = 'kittchat-shell-v4';
 const PRECACHE_URLS = [
     '/',
     '/manifest.json?v=5.1',
@@ -37,7 +37,9 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (e) => {
     e.waitUntil(
         caches.open(CACHE_NAME)
-            .then((cache) => Promise.allSettled(PRECACHE_URLS.map((u) => cache.add(u))))
+            .then((cache) => Promise.allSettled(PRECACHE_URLS.map((u) =>
+                fetch(u, { cache: 'reload' }).then((res) => (res && res.ok ? cache.put(u, res) : undefined))
+            )))
             .then(() => self.skipWaiting())
     );
 });

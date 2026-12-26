@@ -14762,3 +14762,10 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
         height: 58px !important;
     }
 }
+
+/* Keep Editorial Minimal emerald ink & typography crisp on Dark theme */
+[data-theme="dark"] .chat-sticker,
+[data-theme="dark"] #sticker-grid .sticker-item img,
+[data-theme="dark"] .sticker-fav-chip img {
+    filter: drop-shadow(0 0 1.4px rgba(255, 255, 255, 0.92)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+}
