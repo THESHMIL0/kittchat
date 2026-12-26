@@ -10508,15 +10508,32 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     transform: scale(0.92);
 }
 
-/* Pure Logo Navigation Dock */
+/* Pure Logo Bottom Floating Dock */
 .lobby-tabs-bar {
-    display: flex !important;
+    position: absolute !important;
+    bottom: max(16px, env(safe-area-inset-bottom, 16px)) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 40 !important;
+    display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 20px !important;
-    padding: 8px 18px 14px !important;
-    border-bottom: none !important;
-    background: transparent !important;
+    gap: 10px !important;
+    padding: 7px 10px !important;
+    border-radius: 26px !important;
+    border: 1px solid var(--border-color) !important;
+    background: var(--header-card-bg) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    backdrop-filter: blur(20px) !important;
+    box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.16) !important;
+    width: auto !important;
+    max-width: calc(100% - 32px) !important;
+}
+
+[data-theme="dark"] .lobby-tabs-bar {
+    background: rgba(24, 24, 27, 0.82) !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.65) !important;
 }
 
 .lobby-tab-btn {
@@ -10594,7 +10611,7 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 
 /* Frameless Seamless Room & DM Rows (No Card Boxes) */
 .rooms-container {
-    padding: 4px 12px 92px !important;
+    padding: 6px 12px 108px !important;
 }
 
 #rooms-ul,
@@ -10695,12 +10712,14 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     box-shadow: none !important;
 }
 
-/* Clean Circular Floating + Orb */
+/* Clean Circular Floating + Orb (lifted cleanly above bottom dock) */
 .fab-btn {
     width: 54px !important;
     height: 54px !important;
     border-radius: 50% !important;
     border: none !important;
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 18px !important;
     box-shadow: 0 12px 26px -8px var(--accent) !important;
 }
 
