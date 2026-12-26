@@ -6437,6 +6437,7 @@ function sendSticker(stickerSrc, stickerLabel = 'Cat Sticker') {
         emitOrQueueMessage(msgPayload);
         playUiSound('pop');
     }
+    if (typeof window.__recordRecentSticker === 'function') window.__recordRecentSticker(stickerSrc);
     clearReply();
     if (emojiDrawer) emojiDrawer.classList.add('hidden');
     if (messages) {

@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.30">
+    <link rel="stylesheet" href="style.css?v=6.31">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -884,68 +884,130 @@
         <div id="emoji-drawer" class="emoji-drawer hidden" role="dialog" aria-label="Cat Meme Stickers">
             <div class="emoji-drawer-header">
                 <span class="sticker-drawer-title">
-                    <span>Cat Meme Stickers</span>
-                    <span class="sticker-count-pill">12</span>
+                    <span>Stickers</span>
+                    <span id="sticker-count-pill" class="sticker-count-pill">24</span>
                 </span>
+                <div class="sticker-search-wrap">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <label for="sticker-search-input" class="sr-only">Search stickers</label>
+                    <input type="search" id="sticker-search-input" placeholder="Search" autocomplete="off" maxlength="24">
+                </div>
                 <button id="close-emoji-drawer" title="Close sticker panel" aria-label="Close sticker panel" type="button">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                         stroke-linecap="round" stroke-linejoin="round">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
                 </button>
             </div>
+            <div class="sticker-pack-tabs" role="tablist" aria-label="Sticker packs">
+                <button type="button" class="sticker-pack-tab active" data-pack-filter="all" role="tab" aria-selected="true">All</button>
+                <button type="button" class="sticker-pack-tab" data-pack-filter="fav" role="tab" aria-selected="false">Favs</button>
+                <button type="button" class="sticker-pack-tab" data-pack-filter="recent" role="tab" aria-selected="false">Recent</button>
+                <button type="button" class="sticker-pack-tab" data-pack-filter="moods" role="tab" aria-selected="false">Moods</button>
+                <button type="button" class="sticker-pack-tab" data-pack-filter="vibes" role="tab" aria-selected="false">Vibes</button>
+                <button type="button" class="sticker-pack-tab" data-pack-filter="daily" role="tab" aria-selected="false">Daily</button>
+            </div>
             <div id="sticker-fav-strip" class="sticker-fav-strip hidden" aria-label="Favorite Stickers"></div>
-            <div class="sticker-grid">
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-huh.png" data-label="Huh Cat" title="Huh Cat" aria-label="Send Huh Cat sticker">
+            <div class="sticker-grid" id="sticker-grid">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-huh.png" data-label="Huh Cat" data-pack="moods" data-tags="huh confused what question" title="Huh Cat" aria-label="Send Huh Cat sticker">
                     <img src="/stickers/cat-huh.png" alt="Huh Cat" loading="lazy" draggable="false">
                     <span class="sticker-caption">Huh Cat</span>
                 </button>
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-sideeye.png" data-label="Side-Eye Cat" title="Side-Eye Cat" aria-label="Send Side-Eye Cat sticker">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-sideeye.png" data-label="Side-Eye Cat" data-pack="moods" data-tags="sideeye judge sus look" title="Side-Eye Cat" aria-label="Send Side-Eye Cat sticker">
                     <img src="/stickers/cat-sideeye.png" alt="Side-Eye Cat" loading="lazy" draggable="false">
                     <span class="sticker-caption">Side-Eye</span>
                 </button>
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-laugh.png" data-label="LMAO Cat" title="LMAO Cat" aria-label="Send LMAO Cat sticker">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-laugh.png" data-label="LMAO Cat" data-pack="moods" data-tags="lmao lol laugh funny haha" title="LMAO Cat" aria-label="Send LMAO Cat sticker">
                     <img src="/stickers/cat-laugh.png" alt="LMAO Cat" loading="lazy" draggable="false">
                     <span class="sticker-caption">LMAO</span>
                 </button>
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-thumbsup.png" data-label="Crying Thumbs Up" title="Crying Thumbs Up" aria-label="Send Crying Thumbs Up sticker">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-thumbsup.png" data-label="Crying Thumbs Up" data-pack="moods" data-tags="fine thumbsup cry ok sad" title="Crying Thumbs Up" aria-label="Send Crying Thumbs Up sticker">
                     <img src="/stickers/cat-thumbsup.png" alt="Crying Thumbs Up" loading="lazy" draggable="false">
                     <span class="sticker-caption">I'm Fine</span>
                 </button>
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-shock.png" data-label="Shocked Cat" title="Shocked Cat" aria-label="Send Shocked Cat sticker">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-shock.png" data-label="Shocked Cat" data-pack="moods" data-tags="shock omg no way surprised" title="Shocked Cat" aria-label="Send Shocked Cat sticker">
                     <img src="/stickers/cat-shock.png" alt="Shocked Cat" loading="lazy" draggable="false">
                     <span class="sticker-caption">No Way!</span>
                 </button>
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-cool.png" data-label="Deal With It Cat" title="Deal With It Cat" aria-label="Send Deal With It Cat sticker">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-cool.png" data-label="Deal With It Cat" data-pack="vibes" data-tags="cool boss sunglasses deal" title="Deal With It Cat" aria-label="Send Deal With It Cat sticker">
                     <img src="/stickers/cat-cool.png" alt="Deal With It Cat" loading="lazy" draggable="false">
                     <span class="sticker-caption">Boss</span>
                 </button>
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-scream.png" data-label="Screaming Cat" title="Screaming Cat" aria-label="Send Screaming Cat sticker">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-scream.png" data-label="Screaming Cat" data-pack="moods" data-tags="scream panic ahh help" title="Screaming Cat" aria-label="Send Screaming Cat sticker">
                     <img src="/stickers/cat-scream.png" alt="Screaming Cat" loading="lazy" draggable="false">
                     <span class="sticker-caption">Scream</span>
                 </button>
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-love.png" data-label="Love Cat" title="Love Cat" aria-label="Send Love Cat sticker">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-love.png" data-label="Love Cat" data-pack="vibes" data-tags="love heart cute kiss" title="Love Cat" aria-label="Send Love Cat sticker">
                     <img src="/stickers/cat-love.png" alt="Love Cat" loading="lazy" draggable="false">
                     <span class="sticker-caption">Love Cat</span>
                 </button>
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-bonk.png" data-label="BONK Cat" title="BONK Cat" aria-label="Send BONK Cat sticker">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-bonk.png" data-label="BONK Cat" data-pack="vibes" data-tags="bonk hit meme funny" title="BONK Cat" aria-label="Send BONK Cat sticker">
                     <img src="/stickers/cat-bonk.png" alt="BONK Cat" loading="lazy" draggable="false">
                     <span class="sticker-caption">BONK!</span>
                 </button>
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-sip.png" data-label="Spill Tea Cat" title="Spill Tea Cat" aria-label="Send Spill Tea Cat sticker">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-sip.png" data-label="Spill Tea Cat" data-pack="vibes" data-tags="tea sip chai drama gossip" title="Spill Tea Cat" aria-label="Send Spill Tea Cat sticker">
                     <img src="/stickers/cat-sip.png" alt="Spill Tea Cat" loading="lazy" draggable="false">
                     <span class="sticker-caption">Spill Tea</span>
                 </button>
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-vibe.png" data-label="Vibing Cat" title="Vibing Cat" aria-label="Send Vibing Cat sticker">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-vibe.png" data-label="Vibing Cat" data-pack="vibes" data-tags="vibe music headphones chill" title="Vibing Cat" aria-label="Send Vibing Cat sticker">
                     <img src="/stickers/cat-vibe.png" alt="Vibing Cat" loading="lazy" draggable="false">
                     <span class="sticker-caption">Vibe</span>
                 </button>
-                <button type="button" class="sticker-item" data-sticker="/stickers/cat-sleep.png" data-label="Sleepy Cat" title="Sleepy Cat" aria-label="Send Sleepy Cat sticker">
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-sleep.png" data-label="Sleepy Cat" data-pack="daily" data-tags="sleep tired zzz bed nap" title="Sleepy Cat" aria-label="Send Sleepy Cat sticker">
                     <img src="/stickers/cat-sleep.png" alt="Sleepy Cat" loading="lazy" draggable="false">
                     <span class="sticker-caption">Sleepy</span>
                 </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-sus.png" data-label="Sus Cat" data-pack="moods" data-tags="sus suspicious detective look" title="Sus Cat" aria-label="Send Sus Cat sticker">
+                    <img src="/stickers/cat-sus.png" alt="Sus Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">SUS</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-cry.png" data-label="Sobbing Cat" data-pack="moods" data-tags="cry sob tears sad" title="Sobbing Cat" aria-label="Send Sobbing Cat sticker">
+                    <img src="/stickers/cat-cry.png" alt="Sobbing Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">SOB</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-angry.png" data-label="Angry Cat" data-pack="moods" data-tags="angry angy mad rage" title="Angry Cat" aria-label="Send Angry Cat sticker">
+                    <img src="/stickers/cat-angry.png" alt="Angry Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">ANGY</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-blush.png" data-label="Shy Cat" data-pack="vibes" data-tags="shy blush cute uwu" title="Shy Cat" aria-label="Send Shy Cat sticker">
+                    <img src="/stickers/cat-blush.png" alt="Shy Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">SHY</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-gm.png" data-label="Good Morning Cat" data-pack="daily" data-tags="gm morning coffee hi" title="Good Morning Cat" aria-label="Send Good Morning Cat sticker">
+                    <img src="/stickers/cat-gm.png" alt="Good Morning Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">GM</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-gn.png" data-label="Good Night Cat" data-pack="daily" data-tags="gn night moon sleep bye" title="Good Night Cat" aria-label="Send Good Night Cat sticker">
+                    <img src="/stickers/cat-gn.png" alt="Good Night Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">GN</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-ok.png" data-label="OK Cat" data-pack="daily" data-tags="ok yes agree done check" title="OK Cat" aria-label="Send OK Cat sticker">
+                    <img src="/stickers/cat-ok.png" alt="OK Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">OK!</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-no.png" data-label="Nope Cat" data-pack="daily" data-tags="no nope nah reject pass" title="Nope Cat" aria-label="Send Nope Cat sticker">
+                    <img src="/stickers/cat-no.png" alt="Nope Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">NOPE</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-popcorn.png" data-label="Drama Popcorn Cat" data-pack="vibes" data-tags="drama popcorn tea watch gossip" title="Drama Popcorn Cat" aria-label="Send Drama Popcorn Cat sticker">
+                    <img src="/stickers/cat-popcorn.png" alt="Drama Popcorn Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">DRAMA</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-rip.png" data-label="RIP Cat" data-pack="moods" data-tags="rip dead ded done halo" title="RIP Cat" aria-label="Send RIP Cat sticker">
+                    <img src="/stickers/cat-rip.png" alt="RIP Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">RIP</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-clap.png" data-label="GG Cat" data-pack="vibes" data-tags="gg clap win yay bravo" title="GG Cat" aria-label="Send GG Cat sticker">
+                    <img src="/stickers/cat-clap.png" alt="GG Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">GG!</span>
+                </button>
+                <button type="button" class="sticker-item" data-sticker="/stickers/cat-money.png" data-label="Rich Cat" data-pack="daily" data-tags="rich money cash flex coin" title="Rich Cat" aria-label="Send Rich Cat sticker">
+                    <img src="/stickers/cat-money.png" alt="Rich Cat" loading="lazy" draggable="false">
+                    <span class="sticker-caption">RICH</span>
+                </button>
             </div>
+            <div id="sticker-empty-state" class="sticker-empty-state hidden">No matching stickers</div>
         </div>
 
         <div id="mention-popup" class="mention-popup hidden" role="listbox" aria-label="Mention a member"></div>
@@ -2842,8 +2904,8 @@
         </div>
     </div>
 
-    <script src="script.js?v=7.4" defer></script>
-    <script src="js/v8-features.js?v=8.0" defer></script>
+    <script src="script.js?v=7.5" defer></script>
+    <script src="js/v8-features.js?v=8.1" defer></script>
 </body>
 
 </html>

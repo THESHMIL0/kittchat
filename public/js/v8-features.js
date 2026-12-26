@@ -366,3 +366,105 @@
         });
     }
 })();
+
+// ==========================================
+// Stickers v2 — Search, Pack Tabs, Recents (24 Cat Meme Stickers)
+// ==========================================
+(function initStickersV2() {
+    'use strict';
+
+    const RECENT_KEY = 'kittchat_recent_stickers';
+    const FAV_KEY = 'kittchat_fav_stickers';
+    let activePack = 'all';
+    let searchQ = '';
+
+    const searchInput = document.getElementById('sticker-search-input');
+    const emptyEl = document.getElementById('sticker-empty-state');
+    const countPill = document.getElementById('sticker-count-pill');
+    const grid = document.getElementById('sticker-grid');
+
+    function readList(key) {
+        try {
+            const arr = JSON.parse(localStorage.getItem(key) || '[]');
+            return Array.isArray(arr) ? arr.filter(x => typeof x === 'string' && /^\/stickers\/cat-[a-z0-9_-]+\.png$/i.test(x)) : [];
+        } catch (e) { return []; }
+    }
+    function writeList(key, arr) {
+        try { localStorage.setItem(key, JSON.stringify(arr.slice(0, 12))); } catch (e) { }
+    }
+
+    window.__recordRecentSticker = function (src) {
+        if (!/^\/stickers\/cat-[a-z0-9_-]+\.png$/i.test(src || '')) return;
+        const next = [src, ...readList(RECENT_KEY).filter(x => x !== src)].slice(0, 8);
+        writeList(RECENT_KEY, next);
+        if (activePack === 'recent') applyStickerFilter();
+    };
+
+    function applyStickerFilter() {
+        if (!grid) return;
+        const favs = readList(FAV_KEY);
+        const recents = readList(RECENT_KEY);
+        let visible = 0;
+
+        grid.querySelectorAll('.sticker-item').forEach((item) => {
+            const src = item.dataset.sticker || '';
+            const pack = item.dataset.pack || 'moods';
+            const hay = `${item.dataset.label || ''} ${item.dataset.tags || ''} ${src}`.toLowerCase();
+            let matchPack = true;
+            if (activePack === 'fav') matchPack = favs.includes(src);
+            else if (activePack === 'recent') matchPack = recents.includes(src);
+            else if (activePack !== 'all') matchPack = pack === activePack;
+
+            const matchQ = !searchQ || hay.includes(searchQ);
+            const show = matchPack && matchQ;
+            item.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+
+        if (countPill) countPill.textContent = String(visible);
+        if (emptyEl) {
+            emptyEl.classList.toggle('hidden', visible > 0);
+            emptyEl.textContent = activePack === 'fav' && !searchQ
+                ? 'Hold a sticker to pin'
+                : (activePack === 'recent' && !searchQ ? 'No recent stickers' : 'No matching stickers');
+        }
+    }
+
+    document.querySelectorAll('.sticker-pack-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+            activePack = tab.dataset.packFilter || 'all';
+            document.querySelectorAll('.sticker-pack-tab').forEach((t) => {
+                const on = t === tab;
+                t.classList.toggle('active', on);
+                t.setAttribute('aria-selected', String(on));
+            });
+            applyStickerFilter();
+        });
+    });
+
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            searchQ = String(e.target.value || '').trim().toLowerCase();
+            applyStickerFilter();
+        });
+    }
+
+    // Re-filter when favorites change (contextmenu or long-press)
+    if (grid) {
+        grid.addEventListener('contextmenu', () => setTimeout(applyStickerFilter, 60));
+        grid.addEventListener('touchend', () => setTimeout(applyStickerFilter, 80), { passive: true });
+    }
+
+    // Tap an in-chat sticker to quick-favorite it
+    document.addEventListener('click', (e) => {
+        const st = e.target.closest('.chat-sticker');
+        if (!st) return;
+        const src = st.getAttribute('src') || '';
+        if (!/^\/stickers\/cat-[a-z0-9_-]+\.png$/i.test(src)) return;
+        st.classList.remove('sticker-pop');
+        void st.offsetWidth;
+        st.classList.add('sticker-pop');
+    });
+
+    applyStickerFilter();
+})();

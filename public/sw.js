@@ -1,5 +1,5 @@
 // Service Worker for KittChat PWA: Offline App Shell + Web Push Notifications
-const CACHE_NAME = 'kittchat-shell-v2';
+const CACHE_NAME = 'kittchat-shell-v3';
 const PRECACHE_URLS = [
     '/',
     '/manifest.json?v=5.1',
@@ -7,7 +7,7 @@ const PRECACHE_URLS = [
     '/icon-192.png?v=5.0',
     '/icon-512.png?v=5.0',
     '/ai-icon.svg',
-    '/js/v8-features.js?v=8.0',
+    '/js/v8-features.js?v=8.1',
     '/stickers/cat-bonk.png',
     '/stickers/cat-cool.png',
     '/stickers/cat-huh.png',
@@ -19,7 +19,19 @@ const PRECACHE_URLS = [
     '/stickers/cat-sip.png',
     '/stickers/cat-sleep.png',
     '/stickers/cat-thumbsup.png',
-    '/stickers/cat-vibe.png'
+    '/stickers/cat-vibe.png',
+    '/stickers/cat-sus.png',
+    '/stickers/cat-cry.png',
+    '/stickers/cat-angry.png',
+    '/stickers/cat-blush.png',
+    '/stickers/cat-gm.png',
+    '/stickers/cat-gn.png',
+    '/stickers/cat-ok.png',
+    '/stickers/cat-no.png',
+    '/stickers/cat-popcorn.png',
+    '/stickers/cat-rip.png',
+    '/stickers/cat-clap.png',
+    '/stickers/cat-money.png'
 ];
 
 self.addEventListener('install', (e) => {
