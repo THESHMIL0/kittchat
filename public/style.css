@@ -11264,3 +11264,166 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     color: #09090b !important;
 }
 
+/* ====================================
+   CLEAN MINIMAL LOGIN / WELCOME SCREEN
+==================================== */
+#login-screen {
+    background: var(--bg-screen) !important;
+}
+
+#login-screen .login-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    max-width: 340px !important;
+    width: 100% !important;
+    padding: 20px 24px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 22px !important;
+}
+
+#login-screen .login-header-wrap {
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+
+#login-screen .login-logo-glow {
+    box-shadow: none !important;
+    background: transparent !important;
+}
+
+#login-screen .brand-app-logo {
+    width: 68px !important;
+    height: 68px !important;
+    border-radius: 22px !important;
+    box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.25) !important;
+}
+
+#login-screen .welcome-title {
+    font-size: 26px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.03em !important;
+    margin: 0 !important;
+}
+
+#login-screen .avatar-setup-section {
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 14px !important;
+}
+
+#login-screen .avatar-preview-wrap {
+    width: 108px !important;
+    height: 108px !important;
+    border: none !important;
+    box-shadow: none !important;
+    position: relative !important;
+}
+
+#login-screen #avatar-preview {
+    width: 108px !important;
+    height: 108px !important;
+    border-radius: 50% !important;
+    border: 2px solid var(--border-color) !important;
+    box-shadow: none !important;
+    object-fit: cover !important;
+}
+
+/* Remove floating broken camera icon between avatar & action buttons */
+#login-screen #btn-trigger-upload {
+    display: none !important;
+}
+
+#login-screen .avatar-actions-row {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 12px !important;
+    margin: 0 !important;
+}
+
+#login-screen .chip-action-btn {
+    width: 42px !important;
+    height: 42px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    border: none !important;
+    background: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    box-shadow: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, color 0.18s ease !important;
+}
+
+#login-screen .chip-action-btn:hover {
+    background: var(--accent) !important;
+    color: #ffffff !important;
+    transform: scale(1.08) !important;
+}
+
+[data-theme="dark"] #login-screen .chip-action-btn:hover {
+    background: #ffffff !important;
+    color: #09090b !important;
+}
+
+#login-screen .login-fields-section {
+    width: 100% !important;
+    margin: 0 !important;
+}
+
+#login-screen .input-field-wrapper {
+    background: var(--input-bg) !important;
+    border: 1px solid transparent !important;
+    border-radius: 999px !important;
+    padding: 0 18px !important;
+    height: 50px !important;
+    box-shadow: none !important;
+    transition: border-color 0.18s ease !important;
+}
+
+#login-screen .input-field-wrapper:focus-within {
+    border-color: var(--accent) !important;
+}
+
+[data-theme="dark"] #login-screen .input-field-wrapper:focus-within {
+    border-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+#login-screen .field-icon {
+    color: var(--text-secondary) !important;
+    opacity: 0.72 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+}
+
+#login-screen #username-input {
+    background: transparent !important;
+    border: none !important;
+    font-size: 15px !important;
+}
+
+#login-screen #login-btn {
+    width: 100% !important;
+    height: 50px !important;
+    border-radius: 999px !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+}
+
+[data-theme="dark"] #login-screen #login-btn {
+    background: #ffffff !important;
+    color: #09090b !important;
+}
+
