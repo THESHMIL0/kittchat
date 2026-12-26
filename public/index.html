@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.3">
+    <link rel="stylesheet" href="style.css?v=6.4">
     <link rel="manifest" href="manifest.json">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -895,8 +895,7 @@
                     </svg>
                 </button>
                 <div class="profile-nav-title">
-                    <h2>Edit Profile</h2>
-                    <span class="profile-online-badge">● Active Profile</span>
+                    <h2>Profile</h2>
                 </div>
                 <div class="header-nav-spacer"></div>
             </div>
@@ -925,26 +924,24 @@
                     </div>
                     <div class="avatar-quick-actions">
                         <button type="button" id="profile-btn-random-avatar" class="avatar-action-chip"
-                            title="Shuffle Avatar" aria-label="Shuffle Avatar">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2.5">
+                            title="Shuffle avatar" aria-label="Shuffle avatar">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <polyline points="16 3 21 3 21 8"></polyline>
                                 <line x1="4" y1="20" x2="21" y2="3"></line>
                                 <polyline points="21 16 21 21 16 21"></polyline>
                                 <line x1="15" y1="15" x2="21" y2="21"></line>
                                 <line x1="4" y1="4" x2="9" y2="9"></line>
                             </svg>
-                            <span>Shuffle Avatar</span>
                         </button>
                         <button type="button" id="profile-btn-upload-avatar" class="avatar-action-chip secondary"
-                            title="Upload Photo" aria-label="Upload Photo">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2.5">
+                            title="Upload photo" aria-label="Upload photo">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                 <polyline points="17 8 12 3 7 8"></polyline>
                                 <line x1="12" y1="3" x2="12" y2="15"></line>
                             </svg>
-                            <span>Upload Photo</span>
                         </button>
                     </div>
                 </div>
@@ -954,7 +951,7 @@
                     <!-- Display Name Field -->
                     <div class="profile-input-group">
                         <div class="input-header-row">
-                            <label for="settings-username">Display Name</label>
+                            <label for="settings-username">Name</label>
                             <span id="name-char-count" class="char-counter">0/20</span>
                         </div>
                         <div class="input-with-icon">
@@ -974,7 +971,7 @@
                     <!-- About Status Field -->
                     <div class="profile-input-group">
                         <div class="input-header-row">
-                            <label for="settings-about">About Status</label>
+                            <label for="settings-about">Bio</label>
                             <span id="about-char-count" class="char-counter">0/60</span>
                         </div>
                         <div class="input-with-icon">
@@ -996,7 +993,7 @@
                         stroke-width="2.8">
                         <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
-                    <span>Save Changes</span>
+                    <span>Save</span>
                 </button>
             </div>
         </div>
