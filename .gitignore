@@ -11,6 +11,7 @@ package-lock.json
 vapid-keys.json
 push-subscriptions.json
 chat-data.json
+safety-reports.json
 *.db
 *.sqlite
 

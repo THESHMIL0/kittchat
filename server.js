@@ -22,9 +22,13 @@ app.disable('x-powered-by');
 // Trust reverse proxies (such as Render.com proxy)
 app.set('trust proxy', 1);
 
+// Production mode & clickjacking protection (preview iframe embedding opt-in via ALLOW_IFRAME_PREVIEW=true or non-production)
+const IS_PROD = process.env.NODE_ENV === 'production';
+const ALLOW_IFRAME_PREVIEW = process.env.ALLOW_IFRAME_PREVIEW === 'true' || !IS_PROD;
+
 // HTTP Security Headers via Helmet - strict script-src with zero unsafe-inline
 app.use(helmet({
-    frameguard: false,
+    frameguard: ALLOW_IFRAME_PREVIEW ? false : { action: 'sameorigin' },
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: false,
     crossOriginOpenerPolicy: false,
@@ -41,17 +45,19 @@ app.use(helmet({
             baseUri: ["'self'"],
             formAction: ["'self'"],
             objectSrc: ["'none'"],
-            frameAncestors: ["*"],
+            frameAncestors: ALLOW_IFRAME_PREVIEW ? ["*"] : ["'self'"],
             upgradeInsecureRequests: null
         }
     }
 }));
 
-// Explicitly ensure iframe embedding is allowed in preview
-app.use((req, res, next) => {
-    res.removeHeader('X-Frame-Options');
-    next();
-});
+// Only remove X-Frame-Options when iframe preview mode is explicitly enabled
+if (ALLOW_IFRAME_PREVIEW) {
+    app.use((req, res, next) => {
+        res.removeHeader('X-Frame-Options');
+        next();
+    });
+}
 
 // Setup Web Push VAPID keys with persistence
 const VAPID_KEY_FILE = path.join(__dirname, 'vapid-keys.json');
@@ -139,19 +145,66 @@ function sanitizeColor(val, fallback = '#dcf8c6') {
     return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed : fallback;
 }
 
+function validateMediaMagicBytes(dataUrl, kind) {
+    const commaIdx = dataUrl.indexOf(',');
+    if (commaIdx === -1) return false;
+    const header = dataUrl.slice(0, commaIdx).toLowerCase();
+    const b64Head = dataUrl.slice(commaIdx + 1, commaIdx + 65);
+    let bytes;
+    try {
+        bytes = Buffer.from(b64Head, 'base64');
+    } catch (e) {
+        return false;
+    }
+    if (!bytes || bytes.length < 4) return false;
+
+    const startsWith = (...sig) => sig.every((b, i) => bytes[i] === b);
+    const asciiAt = (offset, str) => {
+        if (bytes.length < offset + str.length) return false;
+        return bytes.slice(offset, offset + str.length).toString('ascii') === str;
+    };
+
+    if (kind === 'image') {
+        if (header.includes('image/png')) return startsWith(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A);
+        if (header.includes('image/jpeg') || header.includes('image/jpg')) return startsWith(0xFF, 0xD8, 0xFF);
+        if (header.includes('image/gif')) return asciiAt(0, 'GIF87a') || asciiAt(0, 'GIF89a');
+        if (header.includes('image/webp')) return asciiAt(0, 'RIFF') && asciiAt(8, 'WEBP');
+        return false;
+    }
+    if (kind === 'video') {
+        if (header.includes('video/webm')) return startsWith(0x1A, 0x45, 0xDF, 0xA3);
+        if (header.includes('video/ogg')) return asciiAt(0, 'OggS');
+        if (header.includes('video/mp4') || header.includes('video/quicktime')) return asciiAt(4, 'ftyp');
+        return false;
+    }
+    if (kind === 'audio') {
+        if (header.includes('audio/webm')) return startsWith(0x1A, 0x45, 0xDF, 0xA3);
+        if (header.includes('audio/ogg')) return asciiAt(0, 'OggS');
+        if (header.includes('audio/wav')) return asciiAt(0, 'RIFF') && asciiAt(8, 'WAVE');
+        if (header.includes('audio/mp4') || header.includes('audio/aac')) {
+            return asciiAt(4, 'ftyp') || startsWith(0xFF, 0xF1) || startsWith(0xFF, 0xF9);
+        }
+        if (header.includes('audio/mpeg')) {
+            return asciiAt(0, 'ID3') || startsWith(0xFF, 0xFB) || startsWith(0xFF, 0xF3) || startsWith(0xFF, 0xF2);
+        }
+        return false;
+    }
+    return false;
+}
+
 function sanitizeMediaDataUrl(val, allowedKinds = ['image']) {
     if (typeof val !== 'string') return '';
     const trimmed = val.trim();
     if (!trimmed || trimmed.length > 8 * 1024 * 1024) return '';
 
     if (allowedKinds.includes('image') && /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
-        return trimmed;
+        return validateMediaMagicBytes(trimmed, 'image') ? trimmed : '';
     }
     if (allowedKinds.includes('video') && /^data:video\/(mp4|webm|ogg|quicktime);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
-        return trimmed;
+        return validateMediaMagicBytes(trimmed, 'video') ? trimmed : '';
     }
     if (allowedKinds.includes('audio') && /^data:audio\/(webm|ogg|mp4|mpeg|wav|aac)(?:;\s*codecs=[a-zA-Z0-9._-]+)?;base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
-        return trimmed;
+        return validateMediaMagicBytes(trimmed, 'audio') ? trimmed : '';
     }
     return '';
 }
@@ -246,6 +299,13 @@ function sendPushToAllExceptSender(senderUserId, senderName, roomObj, summaryTex
         if (isPrivateRoom && (!subUserId || !allowedMembers || !allowedMembers.has(subUserId))) {
             return;
         }
+        // Suppress pushes if recipient blocked/muted sender, muted this room, or has a pending DM request
+        if (subUserId) {
+            if (cleanSenderUserId && isUserBlockedBy(subUserId, cleanSenderUserId)) return;
+            if (cleanSenderUserId && isUserMutedBy(subUserId, cleanSenderUserId)) return;
+            if (isRoomMutedBy(subUserId, roomId)) return;
+            if (isDM && Array.isArray(roomObj?.requestPendingFor) && roomObj.requestPendingFor.includes(subUserId)) return;
+        }
 
         webPush.sendNotification(subscription, payload).catch(err => {
             if (err.statusCode === 404 || err.statusCode === 410) {
@@ -258,11 +318,14 @@ function sendPushToAllExceptSender(senderUserId, senderName, roomObj, summaryTex
     });
 }
 
-// Socket.IO Server with strict buffer limits (10MB) to prevent memory-exhaustion DoS
+// Socket.IO Server with strict buffer limits (10MB) and hardened CORS
+const allowedCorsOrigins = process.env.ALLOWED_ORIGIN
+    ? process.env.ALLOWED_ORIGIN.split(',').map(s => s.trim()).filter(Boolean)
+    : (IS_PROD ? false : ['http://localhost:3000', 'http://127.0.0.1:3000']);
 const io = new Server(server, {
     maxHttpBufferSize: 10 * 1024 * 1024,
     cors: {
-        origin: process.env.ALLOWED_ORIGIN || (process.env.NODE_ENV === 'production' ? false : '*'),
+        origin: allowedCorsOrigins,
         methods: ["GET", "POST"]
     }
 });
@@ -413,6 +476,55 @@ app.post('/api/push/send-test', (req, res) => {
                 res.status(500).json({ error: 'Failed to send test push notification' });
             });
     }
+});
+
+app.post('/api/account/delete', (req, res) => {
+    const { userId, authToken } = req.body || {};
+    if (!verifyUserToken(userId, authToken)) {
+        return res.status(401).json({ error: 'Invalid or missing session credentials' });
+    }
+    const safeUid = sanitizeId(userId, 64);
+    if (!safeUid) {
+        return res.status(400).json({ error: 'Invalid user ID' });
+    }
+
+    // Remove push subscriptions belonging to this account
+    let subsChanged = false;
+    for (const [ep, rec] of pushSubscriptions.entries()) {
+        if (rec && rec.userId === safeUid) {
+            pushSubscriptions.delete(ep);
+            subsChanged = true;
+        }
+    }
+    if (subsChanged) savePushSubscriptions();
+
+    // Revoke session token and remove safety preferences
+    userSecrets.set(safeUid, 'LOCKED_DELETED_' + crypto.randomBytes(16).toString('hex'));
+    userSafety.delete(safeUid);
+
+    // Anonymize stored profile so DMs don't leak personal info
+    if (usersStore.has(safeUid)) {
+        usersStore.set(safeUid, {
+            userId: safeUid,
+            name: 'Deleted User',
+            avatar: '/icon.svg',
+            about: '',
+            isOnline: 0,
+            lastSeen: 0,
+            bubbleColor: '#dcf8c6'
+        });
+    }
+
+    // Disconnect active sockets belonging to this deleted account
+    for (const [sId, targetSocket] of io.sockets.sockets.entries()) {
+        if (targetSocket.data?.verifiedUserId === safeUid) {
+            activeUsersById.delete(sId);
+            targetSocket.disconnect(true);
+        }
+    }
+    refreshDmPeersForUser(safeUid);
+    scheduleDataSave();
+    res.json({ success: true });
 });
 
 // ==========================================
@@ -714,15 +826,10 @@ async function hashPassword(password) {
 }
 
 async function verifyPassword(password, storedPassword) {
-    if (!storedPassword) return false;
-    const candidate = String(password || '').slice(0, 128);
-    if (!storedPassword.includes(':')) {
-        try {
-            const a = Buffer.alloc(128); const b = Buffer.alloc(128);
-            Buffer.from(candidate).copy(a); Buffer.from(storedPassword.slice(0, 128)).copy(b);
-            return crypto.timingSafeEqual(a, b);
-        } catch (e) { return false; }
+    if (!storedPassword || typeof storedPassword !== 'string' || !storedPassword.includes(':')) {
+        return false;
     }
+    const candidate = String(password || '').slice(0, 128);
     try {
         const [salt, key] = storedPassword.split(':');
         if (!salt || !key) return false;
@@ -767,10 +874,143 @@ const usersStore = new Map(); // userId -> { userId, name, avatar, about, isOnli
 const userSecrets = new Map(); // userId -> sha256(authToken)
 const roomMembers = new Map(); // roomId -> Set<userId> (authorized members for private rooms)
 
+const userSafety = new Map(); // userId -> { blocked: [], mutedUsers: [], mutedRooms: [], dmPrivacy: 'everyone'|'requests', approvedDmPeers: [] }
+const REPORTS_FILE = path.join(__dirname, 'safety-reports.json');
+const reportsStore = [];
+const lastUserMsgMap = new Map(); // `${userId}:${roomId}` -> { text, count, lastTs, lastSentAt }
+
 const MAX_CUSTOM_ROOMS = 150;
 const MAX_DM_ROOMS = 400;
 const MAX_USERS_STORE = 2000;
 const MAX_USER_SECRETS = 5000;
+const MAX_REPORTS = 500;
+
+const PROFANITY_RE = /\b(f+u+c+k+|s+h+i+t+|b+i+t+c+h+|a+s+s+h+o+l+e+|c+u+n+t+|n+i+g+g+(?:e+r+|a+)|f+a+g+g?o+t+|r+e+t+a+r+d+|w+h+o+r+e+|s+l+u+t+|k+y+s+)\b/gi;
+
+function filterProfanity(text) {
+    if (typeof text !== 'string' || !text) return text;
+    return text.replace(PROFANITY_RE, (match) => '*'.repeat(Math.min(match.length, 6)));
+}
+
+function getSafetyRecord(userId) {
+    const cleanId = sanitizeId(userId, 64);
+    if (!cleanId) return { blocked: [], mutedUsers: [], mutedRooms: [], dmPrivacy: 'everyone', approvedDmPeers: [] };
+    if (!userSafety.has(cleanId)) {
+        userSafety.set(cleanId, { blocked: [], mutedUsers: [], mutedRooms: [], dmPrivacy: 'everyone', approvedDmPeers: [] });
+    }
+    const rec = userSafety.get(cleanId);
+    if (!Array.isArray(rec.blocked)) rec.blocked = [];
+    if (!Array.isArray(rec.mutedUsers)) rec.mutedUsers = [];
+    if (!Array.isArray(rec.mutedRooms)) rec.mutedRooms = [];
+    if (!Array.isArray(rec.approvedDmPeers)) rec.approvedDmPeers = [];
+    if (rec.dmPrivacy !== 'requests') rec.dmPrivacy = 'everyone';
+    return rec;
+}
+
+function isUserBlockedBy(ownerUid, targetUid) {
+    if (!ownerUid || !targetUid || !userSafety.has(ownerUid)) return false;
+    return userSafety.get(ownerUid).blocked.includes(targetUid);
+}
+
+function isEitherBlocked(uidA, uidB) {
+    return isUserBlockedBy(uidA, uidB) || isUserBlockedBy(uidB, uidA);
+}
+
+function isUserMutedBy(ownerUid, targetUid) {
+    if (!ownerUid || !targetUid || !userSafety.has(ownerUid)) return false;
+    return userSafety.get(ownerUid).mutedUsers.includes(targetUid);
+}
+
+function isRoomMutedBy(ownerUid, roomId) {
+    if (!ownerUid || !roomId || !userSafety.has(ownerUid)) return false;
+    return userSafety.get(ownerUid).mutedRooms.includes(roomId);
+}
+
+function serializeSafetyStateForClient(userId) {
+    const rec = getSafetyRecord(userId);
+    return {
+        blocked: rec.blocked.map(id => {
+            const p = getUserPublicProfile(id);
+            return { userId: id, name: p?.name || 'User', avatar: p?.avatar || '/icon.svg' };
+        }),
+        mutedUsers: rec.mutedUsers.slice(),
+        mutedRooms: rec.mutedRooms.slice(),
+        dmPrivacy: rec.dmPrivacy
+    };
+}
+
+function emitSafetyStateToUser(userId) {
+    if (!userId) return;
+    emitToUserSockets(userId, 'safety state', serializeSafetyStateForClient(userId));
+}
+
+function ensureRoomModFields(room) {
+    if (!room || typeof room !== 'object') return room;
+    if (!Array.isArray(room.bannedUsers)) room.bannedUsers = [];
+    if (!room.mutedUsers || typeof room.mutedUsers !== 'object' || Array.isArray(room.mutedUsers)) room.mutedUsers = {};
+    room.isLocked = !!room.isLocked;
+    room.slowModeSec = [0, 3, 10, 30].includes(Number(room.slowModeSec)) ? Number(room.slowModeSec) : 0;
+    room.profanityFilter = !!room.profanityFilter;
+    room.disappearSeconds = [0, 3600, 86400].includes(Number(room.disappearSeconds)) ? Number(room.disappearSeconds) : 0;
+    return room;
+}
+
+function isUserBannedFromRoom(room, userId) {
+    if (!room || !userId || !Array.isArray(room.bannedUsers)) return false;
+    return room.bannedUsers.includes(userId);
+}
+
+function getRoomMuteExpiry(room, userId) {
+    if (!room || !userId || !room.mutedUsers || typeof room.mutedUsers !== 'object') return 0;
+    const exp = Number(room.mutedUsers[userId] || 0);
+    if (exp && exp <= Date.now()) {
+        delete room.mutedUsers[userId];
+        return 0;
+    }
+    return exp;
+}
+
+function getRoomPublicMeta(room, viewerUserId) {
+    ensureRoomModFields(room);
+    const isCreator = !!(room && room.createdBy === viewerUserId && room.id !== 'lobby' && !room.isDM);
+    return {
+        isLocked: room.isLocked,
+        slowModeSec: room.slowModeSec,
+        profanityFilter: room.profanityFilter,
+        disappearSeconds: room.disappearSeconds,
+        isCreator,
+        bannedUsers: isCreator
+            ? room.bannedUsers.map(uid => {
+                const p = getUserPublicProfile(uid);
+                return { userId: uid, name: p?.name || 'User', avatar: p?.avatar || '/icon.svg' };
+            })
+            : [],
+        mutedUserIds: Object.entries(room.mutedUsers || {})
+            .filter(([, exp]) => Number(exp) > Date.now())
+            .map(([uid]) => uid)
+    };
+}
+
+function saveReportsNow() {
+    try {
+        while (reportsStore.length > MAX_REPORTS) reportsStore.shift();
+        atomicWriteJson(REPORTS_FILE, reportsStore);
+    } catch (e) {
+        console.error('Error saving safety-reports.json:', e);
+    }
+}
+
+function loadReports() {
+    if (fs.existsSync(REPORTS_FILE)) {
+        try {
+            const raw = JSON.parse(fs.readFileSync(REPORTS_FILE, 'utf8'));
+            if (Array.isArray(raw)) reportsStore.push(...raw.slice(-MAX_REPORTS));
+        } catch (e) {
+            console.error('Error loading safety-reports.json:', e);
+        }
+    }
+}
+loadReports();
 
 function getDmRoomId(uidA, uidB) {
     const sorted = [String(uidA || ''), String(uidB || '')].sort();
@@ -789,6 +1029,8 @@ function stripInternalMessageFields(msg) {
     delete copy.senderEndpoint;
     delete copy.senderSocketId;
     delete copy.aiEnabled;
+    delete copy.reactionUsers;
+    delete copy.viewedBy;
     return copy;
 }
 
@@ -854,6 +1096,19 @@ function loadChatData() {
                     }
                 });
             }
+            if (Array.isArray(raw.userSafety)) {
+                raw.userSafety.forEach(([uid, rec]) => {
+                    if (typeof uid === 'string' && rec && typeof rec === 'object') {
+                        userSafety.set(uid, {
+                            blocked: Array.isArray(rec.blocked) ? rec.blocked.filter(x => typeof x === 'string').slice(0, 500) : [],
+                            mutedUsers: Array.isArray(rec.mutedUsers) ? rec.mutedUsers.filter(x => typeof x === 'string').slice(0, 500) : [],
+                            mutedRooms: Array.isArray(rec.mutedRooms) ? rec.mutedRooms.filter(x => typeof x === 'string').slice(0, 200) : [],
+                            dmPrivacy: rec.dmPrivacy === 'requests' ? 'requests' : 'everyone',
+                            approvedDmPeers: Array.isArray(rec.approvedDmPeers) ? rec.approvedDmPeers.filter(x => typeof x === 'string').slice(0, 500) : []
+                        });
+                    }
+                });
+            }
             console.log(`Restored persistent data: ${rooms.size} rooms, ${historyStore.length} messages.`);
         } catch (e) {
             console.error('Error reading chat-data.json:', e);
@@ -886,7 +1141,8 @@ function saveChatDataNow() {
             historyStore: historyStore.slice(-600),
             usersStore: Array.from(usersStore.entries()),
             userSecrets: Array.from(userSecrets.entries()),
-            roomMembers: serializedMembers
+            roomMembers: serializedMembers,
+            userSafety: Array.from(userSafety.entries()).slice(-MAX_USERS_STORE)
         };
         atomicWriteJson(DATA_FILE, payload);
     } catch (e) {
@@ -1064,6 +1320,7 @@ function getDmSummariesAndDirectory(myUid) {
             lastSeen: 0
         };
         const unread = Number(room.unreadByUser?.[myUid] || 0);
+        const isRequestPending = !!(Array.isArray(room.requestPendingFor) && room.requestPendingFor.includes(myUid));
         threads.push({
             roomId: room.id,
             peerUserId: peerId,
@@ -1076,16 +1333,19 @@ function getDmSummariesAndDirectory(myUid) {
             lastSenderId: room.lastSenderId || '',
             lastSenderName: String(room.lastSenderName || ''),
             lastTimestamp: Number(room.lastTimestamp || 0),
-            unreadCount: unread > 0 ? unread : 0
+            unreadCount: unread > 0 ? unread : 0,
+            isRequestPending,
+            isMuted: isRoomMutedBy(myUid, room.id) || isUserMutedBy(myUid, peerId),
+            isBlocked: isUserBlockedBy(myUid, peerId)
         });
     }
     threads.sort((a, b) => (b.lastTimestamp || 0) - (a.lastTimestamp || 0));
 
-    // Directory of active/recent people to start a DM with (deduplicated; never show offline self copies)
+    // Directory of active/recent people to start a DM with (deduplicated; never show offline self copies or blocked users)
     const peopleMap = new Map();
     const onlineNamesLower = new Set();
     for (const u of activeUsersById.values()) {
-        if (!u || !u.userId || u.userId === myUid || isReservedBotName(u.name)) continue;
+        if (!u || !u.userId || u.userId === myUid || isReservedBotName(u.name) || isUserBlockedBy(myUid, u.userId)) continue;
         const cleanName = normalizeName(u.name).substring(0, 30);
         if (!cleanName) continue;
         onlineNamesLower.add(cleanName.toLowerCase());
@@ -1100,7 +1360,7 @@ function getDmSummariesAndDirectory(myUid) {
     }
     const offlineBestByName = new Map();
     for (const [uid, u] of usersStore.entries()) {
-        if (!uid || uid === myUid || peopleMap.has(uid) || !u || isReservedBotName(u.name)) continue;
+        if (!uid || uid === myUid || peopleMap.has(uid) || !u || isReservedBotName(u.name) || isUserBlockedBy(myUid, uid)) continue;
         const cleanName = normalizeName(u.name).substring(0, 30);
         if (!cleanName || cleanName === 'Guest') continue;
         const online = isUserOnline(uid);
@@ -1205,7 +1465,21 @@ function getSafeRoomLogo(logo) {
 
 function sanitizeMessageForClient(rawMsg, viewerUserId = null) {
     if (!rawMsg || typeof rawMsg !== 'object') return null;
+    const rawViewedBy = Array.isArray(rawMsg.viewedBy) ? rawMsg.viewedBy : [];
     const msg = stripInternalMessageFields(rawMsg);
+
+    // Protect View-Once Photos: never leak image data after viewer opened it, or broadcast raw image in sender echo
+    if (msg.isViewOnce) {
+        const isSender = !!(viewerUserId && msg.userId === viewerUserId);
+        const alreadyViewed = !!(viewerUserId && rawViewedBy.includes(viewerUserId));
+        if (alreadyViewed || isSender || !viewerUserId) {
+            msg.uploadedImage = '';
+            msg.viewOnceConsumed = alreadyViewed;
+            msg.viewOnceCount = rawViewedBy.length;
+        } else {
+            msg.viewOnceReady = true;
+        }
+    }
 
     if (msg.poll && typeof msg.poll === 'object') {
         const pollCopy = { ...msg.poll };
@@ -1279,12 +1553,17 @@ function broadcastRooms(targetSocket = io) {
             // Strictly exclude DM conversations, room passwords, and creator secrets from public room broadcasts
             const safeRooms = rows
                 .filter(r => r && !r.isDM)
-                .map(r => ({
-                    id: r.id,
-                    name: r.name,
-                    logo: getSafeRoomLogo(r.logo),
-                    isPrivate: r.isPrivate === 1
-                }));
+                .map(r => {
+                    const liveRoom = rooms.get(r.id);
+                    return {
+                        id: r.id,
+                        name: r.name,
+                        logo: getSafeRoomLogo(r.logo),
+                        isPrivate: r.isPrivate === 1,
+                        isLocked: !!(liveRoom && liveRoom.isLocked),
+                        slowModeSec: liveRoom ? Number(liveRoom.slowModeSec || 0) : 0
+                    };
+                });
             targetSocket.emit('room list', safeRooms);
         }
     });
@@ -1298,7 +1577,16 @@ const socketsPerIp = new Map(); // ip -> count
 const ipRateLimits = new Map(); // `${ip}:${bucket}` -> { count, lastReset }
 
 function getSocketIp(socket) {
-    return socket?.handshake?.address || 'unknown';
+    const remoteAddr = socket?.handshake?.address || 'unknown';
+    const isProxyHop = remoteAddr === '127.0.0.1' || remoteAddr === '::1' || isPrivateOrReservedIp(remoteAddr.replace(/^::ffff:/, ''));
+    const xff = socket?.handshake?.headers?.['x-forwarded-for'];
+    if (isProxyHop && typeof xff === 'string' && xff.trim()) {
+        const parts = xff.split(',').map(p => p.trim()).filter(p => net.isIP(p));
+        if (parts.length > 0) {
+            return parts[parts.length - 1];
+        }
+    }
+    return remoteAddr;
 }
 
 function checkSocketRateLimit(socketId, maxPerInterval = 10, intervalMs = 2000, bucket = 'default') {
@@ -1372,7 +1660,334 @@ io.on('connection', (socket) => {
 
     broadcastRooms(socket);
     emitDmListToUser(verifiedUserId);
+    emitSafetyStateToUser(verifiedUserId);
     refreshDmPeersForUser(verifiedUserId);
+
+    socket.on('get safety state', () => {
+        if (!checkSocketRateLimit(socket.id, 15, 5000, 'safety_state')) return;
+        emitSafetyStateToUser(verifiedUserId);
+    });
+
+    socket.on('block user', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 15, 10000, 'block_user')) return;
+        const targetUserId = isPlainObject(payload) ? sanitizeId(payload.targetUserId, 64) : '';
+        if (!targetUserId || targetUserId === verifiedUserId || targetUserId === 'BOT') {
+            return socket.emit('action error', 'Cannot block this user.');
+        }
+        const rec = getSafetyRecord(verifiedUserId);
+        if (!rec.blocked.includes(targetUserId) && rec.blocked.length < 500) {
+            rec.blocked.push(targetUserId);
+        }
+        rec.approvedDmPeers = rec.approvedDmPeers.filter(id => id !== targetUserId);
+        scheduleDataSave();
+        emitSafetyStateToUser(verifiedUserId);
+        emitDmListToUser(verifiedUserId);
+        emitDmListToUser(targetUserId);
+        socket.emit('safety notice', 'User blocked. You will no longer receive DMs or alerts from them.');
+    });
+
+    socket.on('unblock user', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 15, 10000, 'unblock_user')) return;
+        const targetUserId = isPlainObject(payload) ? sanitizeId(payload.targetUserId, 64) : '';
+        if (!targetUserId) return;
+        const rec = getSafetyRecord(verifiedUserId);
+        rec.blocked = rec.blocked.filter(id => id !== targetUserId);
+        scheduleDataSave();
+        emitSafetyStateToUser(verifiedUserId);
+        emitDmListToUser(verifiedUserId);
+        socket.emit('safety notice', 'User unblocked.');
+    });
+
+    socket.on('mute user', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 15, 10000, 'mute_user')) return;
+        const targetUserId = isPlainObject(payload) ? sanitizeId(payload.targetUserId, 64) : '';
+        if (!targetUserId || targetUserId === verifiedUserId) return;
+        const rec = getSafetyRecord(verifiedUserId);
+        if (!rec.mutedUsers.includes(targetUserId) && rec.mutedUsers.length < 500) {
+            rec.mutedUsers.push(targetUserId);
+        }
+        scheduleDataSave();
+        emitSafetyStateToUser(verifiedUserId);
+        emitDmListToUser(verifiedUserId);
+        socket.emit('safety notice', 'User muted. Notifications from them are silenced.');
+    });
+
+    socket.on('unmute user', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 15, 10000, 'unmute_user')) return;
+        const targetUserId = isPlainObject(payload) ? sanitizeId(payload.targetUserId, 64) : '';
+        if (!targetUserId) return;
+        const rec = getSafetyRecord(verifiedUserId);
+        rec.mutedUsers = rec.mutedUsers.filter(id => id !== targetUserId);
+        scheduleDataSave();
+        emitSafetyStateToUser(verifiedUserId);
+        emitDmListToUser(verifiedUserId);
+        socket.emit('safety notice', 'User unmuted.');
+    });
+
+    socket.on('mute room', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 15, 10000, 'mute_room')) return;
+        const targetRoomId = isPlainObject(payload) ? sanitizeId(payload.roomId, 64) : '';
+        if (!targetRoomId || !rooms.has(targetRoomId)) return;
+        const rec = getSafetyRecord(verifiedUserId);
+        if (!rec.mutedRooms.includes(targetRoomId) && rec.mutedRooms.length < 200) {
+            rec.mutedRooms.push(targetRoomId);
+        }
+        scheduleDataSave();
+        emitSafetyStateToUser(verifiedUserId);
+        emitDmListToUser(verifiedUserId);
+        socket.emit('safety notice', 'Conversation muted.');
+    });
+
+    socket.on('unmute room', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 15, 10000, 'unmute_room')) return;
+        const targetRoomId = isPlainObject(payload) ? sanitizeId(payload.roomId, 64) : '';
+        if (!targetRoomId) return;
+        const rec = getSafetyRecord(verifiedUserId);
+        rec.mutedRooms = rec.mutedRooms.filter(id => id !== targetRoomId);
+        scheduleDataSave();
+        emitSafetyStateToUser(verifiedUserId);
+        emitDmListToUser(verifiedUserId);
+        socket.emit('safety notice', 'Conversation unmuted.');
+    });
+
+    socket.on('set dm privacy', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 10, 10000, 'dm_privacy')) return;
+        const mode = (isPlainObject(payload) && payload.mode === 'requests') ? 'requests' : 'everyone';
+        const rec = getSafetyRecord(verifiedUserId);
+        rec.dmPrivacy = mode;
+        scheduleDataSave();
+        emitSafetyStateToUser(verifiedUserId);
+        socket.emit('safety notice', mode === 'requests' ? 'DM Message Requests enabled.' : 'Anyone can send you direct messages.');
+    });
+
+    socket.on('accept dm request', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 15, 10000, 'accept_dm')) return;
+        const targetRoomId = isPlainObject(payload) ? sanitizeId(payload.roomId, 64) : '';
+        const dmRoom = targetRoomId ? rooms.get(targetRoomId) : null;
+        if (!dmRoom || !dmRoom.isDM || !Array.isArray(dmRoom.dmUsers) || !dmRoom.dmUsers.includes(verifiedUserId)) return;
+        const peerId = getDmPeerId(dmRoom, verifiedUserId);
+        if (Array.isArray(dmRoom.requestPendingFor)) {
+            dmRoom.requestPendingFor = dmRoom.requestPendingFor.filter(id => id !== verifiedUserId);
+        }
+        const rec = getSafetyRecord(verifiedUserId);
+        if (peerId && !rec.approvedDmPeers.includes(peerId)) {
+            rec.approvedDmPeers.push(peerId);
+        }
+        scheduleDataSave();
+        emitDmListToUser(verifiedUserId);
+        socket.emit('safety notice', 'Message request accepted.');
+    });
+
+    socket.on('decline dm request', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 15, 10000, 'decline_dm')) return;
+        const targetRoomId = isPlainObject(payload) ? sanitizeId(payload.roomId, 64) : '';
+        const alsoBlock = !!(isPlainObject(payload) && payload.block);
+        const dmRoom = targetRoomId ? rooms.get(targetRoomId) : null;
+        if (!dmRoom || !dmRoom.isDM || !Array.isArray(dmRoom.dmUsers) || !dmRoom.dmUsers.includes(verifiedUserId)) return;
+        const peerId = getDmPeerId(dmRoom, verifiedUserId);
+        if (alsoBlock && peerId) {
+            const rec = getSafetyRecord(verifiedUserId);
+            if (!rec.blocked.includes(peerId) && rec.blocked.length < 500) rec.blocked.push(peerId);
+            rec.approvedDmPeers = rec.approvedDmPeers.filter(id => id !== peerId);
+        }
+        rooms.delete(targetRoomId);
+        roomMembers.delete(targetRoomId);
+        scheduleDataSave();
+        emitSafetyStateToUser(verifiedUserId);
+        emitDmListToUser(verifiedUserId);
+        if (peerId) emitDmListToUser(peerId);
+        socket.emit('safety notice', alsoBlock ? 'Request declined and user blocked.' : 'Message request declined.');
+    });
+
+    socket.on('submit report', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 6, 300000, 'submit_report')) {
+            return socket.emit('rate limit', 'Report limit reached. Please wait a few minutes.');
+        }
+        if (!isPlainObject(payload)) return;
+        const ALLOWED_REASONS = new Set(['Spam', 'Harassment', 'Inappropriate Content', 'Scam / Phishing', 'Impersonation', 'Other']);
+        const reason = ALLOWED_REASONS.has(payload.reason) ? payload.reason : 'Other';
+        const note = normalizeName(payload.note || '').substring(0, 300);
+        const targetRoomId = sanitizeId(payload.roomId || '', 64);
+        const msgId = sanitizeId(payload.msgId || '', 64);
+        let targetUserId = sanitizeId(payload.targetUserId || '', 64);
+        let snippet = '';
+        let targetName = normalizeName(payload.targetName || '').substring(0, 30);
+
+        if (msgId && historyById.has(msgId)) {
+            try {
+                const rawItem = historyById.get(msgId);
+                const m = typeof rawItem.data === 'string' ? JSON.parse(rawItem.data) : rawItem.data;
+                if (m && socket.data.authorizedRooms.has(m.roomId)) {
+                    targetUserId = targetUserId || sanitizeId(m.userId || '', 64);
+                    targetName = targetName || normalizeName(m.user || '').substring(0, 30);
+                    snippet = String(m.text || (m.isSticker ? '[Sticker]' : (m.uploadedImage ? '[Media]' : ''))).substring(0, 200);
+                }
+            } catch (e) { }
+        }
+        if (!targetUserId && !msgId) {
+            return socket.emit('action error', 'Nothing valid to report.');
+        }
+        const reporterProfile = activeUsersById.get(socket.id);
+        const reportId = 'rpt_' + crypto.randomBytes(5).toString('hex');
+        reportsStore.push({
+            id: reportId,
+            reporterId: verifiedUserId,
+            reporterName: normalizeName(reporterProfile?.name || 'User').substring(0, 30),
+            targetUserId,
+            targetName,
+            roomId: targetRoomId,
+            msgId,
+            reason,
+            note,
+            snippet,
+            createdAt: Date.now()
+        });
+        saveReportsNow();
+        console.warn(`[SAFETY REPORT] ${reportId} reason="${reason}" target=${targetUserId || targetName} room=${targetRoomId} msg=${msgId}`);
+        socket.emit('report submitted', { reportId });
+    });
+
+    socket.on('room mod action', async (payload) => {
+        if (!checkSocketRateLimit(socket.id, 15, 10000, 'room_mod')) {
+            return socket.emit('rate limit', 'Too many moderation actions. Please slow down.');
+        }
+        if (!isPlainObject(payload)) return;
+        const roomId = sanitizeId(payload.roomId || '', 64);
+        const action = typeof payload.action === 'string' ? payload.action : '';
+        const room = roomId ? rooms.get(roomId) : null;
+        if (!room || roomId === 'lobby' || room.isDM) {
+            return socket.emit('action error', 'Moderation is only available in custom group rooms.');
+        }
+        if (room.createdBy !== verifiedUserId) {
+            return socket.emit('action error', 'Only the room creator can perform moderation actions.');
+        }
+        ensureRoomModFields(room);
+
+        if (action === 'lock' || action === 'unlock') {
+            room.isLocked = (action === 'lock');
+            scheduleDataSave();
+            io.to(roomId).emit('room mod updated', getRoomPublicMeta(room, null));
+            socket.emit('room mod updated', getRoomPublicMeta(room, verifiedUserId));
+            broadcastRooms();
+            return socket.emit('safety notice', room.isLocked ? 'Room locked. New members cannot join.' : 'Room unlocked.');
+        }
+        if (action === 'set_slow_mode') {
+            const sec = [0, 3, 10, 30].includes(Number(payload.value)) ? Number(payload.value) : 0;
+            room.slowModeSec = sec;
+            scheduleDataSave();
+            io.to(roomId).emit('room mod updated', getRoomPublicMeta(room, null));
+            socket.emit('room mod updated', getRoomPublicMeta(room, verifiedUserId));
+            broadcastRooms();
+            return socket.emit('safety notice', sec > 0 ? `Slow mode set to ${sec}s.` : 'Slow mode disabled.');
+        }
+        if (action === 'set_profanity') {
+            room.profanityFilter = !!payload.value;
+            scheduleDataSave();
+            io.to(roomId).emit('room mod updated', getRoomPublicMeta(room, null));
+            socket.emit('room mod updated', getRoomPublicMeta(room, verifiedUserId));
+            return socket.emit('safety notice', room.profanityFilter ? 'Profanity filter enabled.' : 'Profanity filter disabled.');
+        }
+        if (action === 'set_disappear') {
+            const sec = [0, 3600, 86400].includes(Number(payload.value)) ? Number(payload.value) : 0;
+            room.disappearSeconds = sec;
+            scheduleDataSave();
+            io.to(roomId).emit('room mod updated', getRoomPublicMeta(room, null));
+            socket.emit('room mod updated', getRoomPublicMeta(room, verifiedUserId));
+            return socket.emit('safety notice', sec > 0 ? `Disappearing messages set to ${sec === 3600 ? '1 hour' : '24 hours'}.` : 'Disappearing messages turned off.');
+        }
+        if (action === 'rotate_password') {
+            if (!room.isPrivate) {
+                return socket.emit('action error', 'Only private rooms have passwords.');
+            }
+            const newPass = String(payload.password || '');
+            if (!newPass.trim() || newPass.length > 128) {
+                return socket.emit('action error', 'Enter a valid new password.');
+            }
+            room.password = await hashPassword(newPass);
+            roomMembers.set(roomId, new Set([verifiedUserId]));
+            for (const [, targetSocket] of io.sockets.sockets.entries()) {
+                if (targetSocket.data?.verifiedUserId !== verifiedUserId) {
+                    targetSocket.data?.authorizedRooms?.delete(roomId);
+                }
+            }
+            scheduleDataSave();
+            return socket.emit('safety notice', 'Room password rotated. Other users will need the new password to re-join.');
+        }
+
+        const targetUserId = sanitizeId(payload.targetUserId || '', 64);
+        if (!targetUserId || targetUserId === verifiedUserId || targetUserId === 'BOT') {
+            return socket.emit('action error', 'Invalid target member.');
+        }
+
+        if (action === 'mute') {
+            const mins = Math.min(Math.max(Number(payload.minutes) || 10, 1), 1440);
+            room.mutedUsers[targetUserId] = Date.now() + mins * 60 * 1000;
+            scheduleDataSave();
+            io.to(roomId).emit('room mod updated', getRoomPublicMeta(room, null));
+            socket.emit('room mod updated', getRoomPublicMeta(room, verifiedUserId));
+            emitToUserSockets(targetUserId, 'action error', `You have been muted in ${room.name} for ${mins} minutes.`);
+            return socket.emit('safety notice', `Member muted for ${mins}m.`);
+        }
+        if (action === 'unmute') {
+            delete room.mutedUsers[targetUserId];
+            scheduleDataSave();
+            io.to(roomId).emit('room mod updated', getRoomPublicMeta(room, null));
+            socket.emit('room mod updated', getRoomPublicMeta(room, verifiedUserId));
+            return socket.emit('safety notice', 'Member unmuted.');
+        }
+        if (action === 'kick' || action === 'ban') {
+            if (action === 'ban') {
+                if (!room.bannedUsers.includes(targetUserId)) room.bannedUsers.push(targetUserId);
+                if (roomMembers.has(roomId)) roomMembers.get(roomId).delete(targetUserId);
+            }
+            for (const [sId, targetSocket] of io.sockets.sockets.entries()) {
+                if (targetSocket.data?.verifiedUserId === targetUserId) {
+                    if (action === 'ban') targetSocket.data?.authorizedRooms?.delete(roomId);
+                    if (targetSocket.rooms.has(roomId)) {
+                        targetSocket.leave(roomId);
+                        const uRec = activeUsersById.get(sId);
+                        if (uRec && uRec.roomId === roomId) delete uRec.roomId;
+                        targetSocket.emit('kicked from room', {
+                            roomId,
+                            roomName: room.name,
+                            banned: action === 'ban'
+                        });
+                    }
+                }
+            }
+            scheduleDataSave();
+            io.to(roomId).emit('room users', getUsersInRoom(roomId));
+            socket.emit('room mod updated', getRoomPublicMeta(room, verifiedUserId));
+            return socket.emit('safety notice', action === 'ban' ? 'Member banned from room.' : 'Member removed from room.');
+        }
+        if (action === 'unban') {
+            room.bannedUsers = room.bannedUsers.filter(uid => uid !== targetUserId);
+            scheduleDataSave();
+            socket.emit('room mod updated', getRoomPublicMeta(room, verifiedUserId));
+            return socket.emit('safety notice', 'User unbanned.');
+        }
+    });
+
+    socket.on('consume view once', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 20, 5000, 'view_once')) return;
+        const msgId = isPlainObject(payload) ? sanitizeId(payload.msgId || '', 64) : '';
+        if (!msgId || !historyById.has(msgId)) return;
+        const item = historyById.get(msgId);
+        let data;
+        try { data = typeof item.data === 'string' ? JSON.parse(item.data) : item.data; } catch (e) { return; }
+        if (!data || !data.isViewOnce) return;
+        if (!socket.rooms.has(data.roomId) || !socket.data.authorizedRooms.has(data.roomId)) return;
+        if (!Array.isArray(data.viewedBy)) data.viewedBy = [];
+        if (!data.viewedBy.includes(verifiedUserId)) {
+            data.viewedBy.push(verifiedUserId);
+            item.data = JSON.stringify(data);
+            scheduleDataSave();
+        }
+        socket.emit('view once consumed', { id: msgId, viewOnceCount: data.viewedBy.length });
+        if (data.userId && data.userId !== verifiedUserId) {
+            emitToUserSockets(data.userId, 'view once consumed', { id: msgId, viewOnceCount: data.viewedBy.length });
+        }
+    });
 
     socket.on('get dm list', () => {
         if (!checkSocketRateLimit(socket.id, 20, 10000, 'dm_list')) return;
@@ -1389,6 +2004,12 @@ io.on('connection', (socket) => {
             return socket.emit('action error', 'Cannot start a direct chat with this user.');
         }
 
+        if (isEitherBlocked(verifiedUserId, targetUserId)) {
+            return socket.emit('action error', isUserBlockedBy(verifiedUserId, targetUserId)
+                ? 'Unblock this user in Settings → Safety to message them.'
+                : 'You cannot message this user.');
+        }
+
         const peerProfile = getUserPublicProfile(targetUserId);
         if (!peerProfile) {
             return socket.emit('action error', 'User is no longer available.');
@@ -1398,6 +2019,8 @@ io.on('connection', (socket) => {
         let dmRoom = rooms.get(dmRoomId);
 
         if (!dmRoom) {
+            const targetSafety = getSafetyRecord(targetUserId);
+            const needsRequestApproval = targetSafety.dmPrivacy === 'requests' && !targetSafety.approvedDmPeers.includes(verifiedUserId);
             // Bound total DM rooms in memory
             let dmCount = 0;
             let oldestDmId = null;
@@ -1431,7 +2054,8 @@ io.on('connection', (socket) => {
                 lastSenderId: '',
                 lastSenderName: '',
                 lastTimestamp: Date.now(),
-                unreadByUser: {}
+                unreadByUser: {},
+                requestPendingFor: needsRequestApproval ? [targetUserId] : []
             };
             rooms.set(dmRoomId, dmRoom);
         }
@@ -1533,27 +2157,37 @@ io.on('connection', (socket) => {
                 room.unreadByUser[verifiedUserId] = 0;
                 if (!roomMembers.has(room.id)) roomMembers.set(room.id, new Set(room.dmUsers));
                 scheduleDataSave();
-            } else if (room.isPrivate) {
-                const alreadyAuthorized = socket.data.authorizedRooms.has(room.id);
-                const inputPassword = String(data.password || '');
+            } else {
+                ensureRoomModFields(room);
+                if (isUserBannedFromRoom(room, verifiedUserId)) {
+                    return socket.emit('join error', 'You are banned from this room.');
+                }
+                const alreadyMember = room.createdBy === verifiedUserId || socket.data.authorizedRooms.has(room.id) || (roomMembers.has(room.id) && roomMembers.get(room.id).has(verifiedUserId));
+                if (room.isLocked && !alreadyMember) {
+                    return socket.emit('join error', 'This room is currently locked by the creator.');
+                }
+                if (room.isPrivate) {
+                    const alreadyAuthorized = socket.data.authorizedRooms.has(room.id);
+                    const inputPassword = String(data.password || '');
 
-                if (inputPassword) {
-                    if (!checkIpRateLimit(clientIp, 8, 60000, `pwd_${room.id}`)) {
-                        return socket.emit('join error', 'Too many password attempts. Please wait a minute.');
-                    }
-                    const valid = await verifyPassword(inputPassword, room.password);
-                    if (!valid) {
+                    if (inputPassword) {
+                        if (!checkIpRateLimit(clientIp, 8, 60000, `pwd_${room.id}`)) {
+                            return socket.emit('join error', 'Too many password attempts. Please wait a minute.');
+                        }
+                        const valid = await verifyPassword(inputPassword, room.password);
+                        if (!valid) {
+                            return socket.emit('join error', 'Wrong password');
+                        }
+                        socket.data.authorizedRooms.add(room.id);
+                        if (!roomMembers.has(room.id)) roomMembers.set(room.id, new Set());
+                        roomMembers.get(room.id).add(verifiedUserId);
+                        scheduleDataSave();
+                    } else if (!alreadyAuthorized) {
                         return socket.emit('join error', 'Wrong password');
                     }
+                } else {
                     socket.data.authorizedRooms.add(room.id);
-                    if (!roomMembers.has(room.id)) roomMembers.set(room.id, new Set());
-                    roomMembers.get(room.id).add(verifiedUserId);
-                    scheduleDataSave();
-                } else if (!alreadyAuthorized) {
-                    return socket.emit('join error', 'Wrong password');
                 }
-            } else {
-                socket.data.authorizedRooms.add(room.id);
             }
 
             const prevRoomId = activeUsersById.get(socket.id)?.roomId;
@@ -1618,8 +2252,12 @@ io.on('connection', (socket) => {
                     }
                 }).filter(Boolean);
 
-                // Filter out any legacy private AI messages not belonging to this user BEFORE slicing last 60
-                history = history.filter(m => !m.isPrivateAI || m.userId === verifiedUserId || m.targetUserId === verifiedUserId);
+                // Filter out expired disappearing messages and legacy private AI messages not belonging to this user
+                const nowFilterMs = Date.now();
+                history = history.filter(m => {
+                    if (m.expiresAt && m.expiresAt <= nowFilterMs) return false;
+                    return !m.isPrivateAI || m.userId === verifiedUserId || m.targetUserId === verifiedUserId;
+                });
 
                 history = history
                     .slice(-60)
@@ -1635,9 +2273,19 @@ io.on('connection', (socket) => {
                             logo: peerProfile?.avatar || getSafeServerAvatar('', 'Friend'),
                             isPrivate: true,
                             isDM: true,
-                            peer: peerProfile
+                            peer: peerProfile,
+                            requestPending: !!(Array.isArray(room.requestPendingFor) && room.requestPendingFor.includes(verifiedUserId)),
+                            isMuted: isRoomMutedBy(verifiedUserId, room.id) || (peerProfile ? isUserMutedBy(verifiedUserId, peerProfile.userId) : false)
                         }
-                        : { id: room.id, name: room.name, logo: getSafeRoomLogo(room.logo), isPrivate: room.isPrivate === 1, isDM: false },
+                        : {
+                            id: room.id,
+                            name: room.name,
+                            logo: getSafeRoomLogo(room.logo),
+                            isPrivate: room.isPrivate === 1,
+                            isDM: false,
+                            isMuted: isRoomMutedBy(verifiedUserId, room.id),
+                            mod: getRoomPublicMeta(room, verifiedUserId)
+                        },
                     history
                 });
                 if (room.isDM) {
@@ -1735,6 +2383,7 @@ io.on('connection', (socket) => {
         }
         refreshDmPeersForUser(verifiedUserId);
         socket.emit('dm list', getDmSummariesAndDirectory(verifiedUserId));
+        emitSafetyStateToUser(verifiedUserId);
         socket.emit('profile updated', {
             userId: verifiedUserId,
             name: cleanName,
@@ -1765,6 +2414,33 @@ io.on('connection', (socket) => {
             return socket.emit('action error', 'You must join this room before sending messages.');
         }
 
+        const activeRoomObj = rooms.get(roomId);
+        if (activeRoomObj && activeRoomObj.isDM) {
+            const dmPeerId = getDmPeerId(activeRoomObj, verifiedUserId);
+            if (dmPeerId && isEitherBlocked(verifiedUserId, dmPeerId)) {
+                return socket.emit('action error', isUserBlockedBy(verifiedUserId, dmPeerId)
+                    ? 'You blocked this user. Unblock them to send messages.'
+                    : 'You cannot send messages to this user.');
+            }
+            if (Array.isArray(activeRoomObj.requestPendingFor) && activeRoomObj.requestPendingFor.includes(verifiedUserId)) {
+                activeRoomObj.requestPendingFor = activeRoomObj.requestPendingFor.filter(id => id !== verifiedUserId);
+                if (dmPeerId) {
+                    const mySafety = getSafetyRecord(verifiedUserId);
+                    if (!mySafety.approvedDmPeers.includes(dmPeerId)) mySafety.approvedDmPeers.push(dmPeerId);
+                }
+            }
+        } else if (activeRoomObj) {
+            ensureRoomModFields(activeRoomObj);
+            if (isUserBannedFromRoom(activeRoomObj, verifiedUserId)) {
+                return socket.emit('action error', 'You are banned from this room.');
+            }
+            const muteExpiry = getRoomMuteExpiry(activeRoomObj, verifiedUserId);
+            if (muteExpiry > Date.now()) {
+                const secsLeft = Math.ceil((muteExpiry - Date.now()) / 1000);
+                return socket.emit('action error', `You are muted in this room for ${secsLeft > 60 ? Math.ceil(secsLeft / 60) + 'm' : secsLeft + 's'}.`);
+            }
+        }
+
         // Enforce verified identity and prevent impersonating system bot
         let userName = (sessionUser && sessionUser.name) ? sessionUser.name : normalizeName(data.user || 'Guest').substring(0, 30);
         if (!userName || isReservedBotName(userName)) userName = 'Guest';
@@ -1777,7 +2453,34 @@ io.on('connection', (socket) => {
             usersStore.get(verifiedUserId).avatar = userAvatar;
         }
 
-        const safeText = data.text ? String(data.text).substring(0, 4000) : '';
+        const rawTextForMsg = data.text ? String(data.text).substring(0, 4000) : '';
+        const safeText = (activeRoomObj && activeRoomObj.profanityFilter) ? filterProfanity(rawTextForMsg) : rawTextForMsg;
+
+        // Per-room Slow Mode & Duplicate Spam Guard
+        const spamKey = `${verifiedUserId}:${roomId}`;
+        const prevSpam = lastUserMsgMap.get(spamKey);
+        const spamNow = Date.now();
+        if (activeRoomObj && !activeRoomObj.isDM && activeRoomObj.createdBy !== verifiedUserId && activeRoomObj.slowModeSec > 0) {
+            if (prevSpam && (spamNow - prevSpam.lastSentAt) < activeRoomObj.slowModeSec * 1000) {
+                const waitSec = Math.ceil((activeRoomObj.slowModeSec * 1000 - (spamNow - prevSpam.lastSentAt)) / 1000);
+                return socket.emit('rate limit', `Slow mode is active. Wait ${waitSec}s before sending again.`);
+            }
+        }
+        const trimmedLower = safeText.trim().toLowerCase();
+        if (trimmedLower && trimmedLower.length > 0 && prevSpam && prevSpam.text === trimmedLower && (spamNow - prevSpam.lastTs) < 10000) {
+            if (prevSpam.count >= 2) {
+                return socket.emit('rate limit', 'Please avoid sending the exact same message repeatedly.');
+            }
+            prevSpam.count++;
+            prevSpam.lastTs = spamNow;
+            prevSpam.lastSentAt = spamNow;
+        } else {
+            lastUserMsgMap.set(spamKey, { text: trimmedLower, count: 1, lastTs: spamNow, lastSentAt: spamNow });
+            if (lastUserMsgMap.size > 4000) {
+                const oldestKey = lastUserMsgMap.keys().next().value;
+                lastUserMsgMap.delete(oldestKey);
+            }
+        }
 
         // Validate attached media payload strictly (safe data URI only, <= 8MB)
         let safeMedia = '';
@@ -1933,6 +2636,13 @@ io.on('connection', (socket) => {
                 if (audioWaveform) cleanMsg.waveform = audioWaveform;
             }
             if (isVideo) cleanMsg.isVideo = true;
+            if (data.isViewOnce === true && !isSticker && !isAudio && !isVideo) {
+                cleanMsg.isViewOnce = true;
+                cleanMsg.viewedBy = [];
+            }
+        }
+        if (activeRoomObj && !activeRoomObj.isDM && activeRoomObj.disappearSeconds > 0) {
+            cleanMsg.expiresAt = nowMs + activeRoomObj.disappearSeconds * 1000;
         }
         if (cleanReplyTo) cleanMsg.replyTo = cleanReplyTo;
         if (cleanPoll) cleanMsg.poll = cleanPoll;
@@ -1944,7 +2654,20 @@ io.on('connection', (socket) => {
             });
         }
 
-        io.to(roomId).emit('chat message', sanitizeMessageForClient(cleanMsg, null));
+        if (cleanMsg.isViewOnce) {
+            const roomSocketIds = io.sockets.adapter.rooms.get(roomId);
+            if (roomSocketIds) {
+                for (const sId of roomSocketIds) {
+                    const targetSocket = io.sockets.sockets.get(sId);
+                    if (targetSocket) {
+                        const viewerId = targetSocket.data?.verifiedUserId || null;
+                        targetSocket.emit('chat message', sanitizeMessageForClient(cleanMsg, viewerId));
+                    }
+                }
+            }
+        } else {
+            io.to(roomId).emit('chat message', sanitizeMessageForClient(cleanMsg, null));
+        }
 
         // Global room alerts and push notifications: NEVER leak private/DM room content to unauthorized users
         {
@@ -1957,6 +2680,7 @@ io.on('connection', (socket) => {
                 if (cleanMsg.isAudio) summaryText = '🎤 Voice Note';
                 else if (cleanMsg.isVideo) summaryText = '🎥 Video';
                 else if (cleanMsg.isSticker) summaryText = '😺 ' + (cleanMsg.stickerLabel || 'Cat Sticker');
+                else if (cleanMsg.isViewOnce) summaryText = '1️⃣ View-once photo';
                 else if (cleanMsg.uploadedImage) summaryText = '📷 Photo';
                 else if (cleanMsg.poll) summaryText = '📊 Poll: ' + (cleanMsg.poll.question || '');
                 else if (cleanMsg.xox) summaryText = '🎮 Tic-Tac-Toe (XOX) Game';
@@ -1988,19 +2712,22 @@ io.on('connection', (socket) => {
                 scheduleDataSave();
 
                 if (peerId) {
-                    const dmAlertData = {
-                        roomId,
-                        roomName: cleanMsg.user,
-                        sender: cleanMsg.user,
-                        avatar: cleanMsg.avatar,
-                        text: summaryText.substring(0, 180),
-                        id: cleanMsg.id,
-                        isDM: true,
-                        peerUserId: verifiedUserId
-                    };
-                    for (const [, targetSocket] of io.sockets.sockets) {
-                        if (targetSocket.id !== socket.id && targetSocket.data?.verifiedUserId === peerId) {
-                            targetSocket.emit('global room alert', dmAlertData);
+                    const pendingForPeer = !!(Array.isArray(roomObj.requestPendingFor) && roomObj.requestPendingFor.includes(peerId));
+                    if (!pendingForPeer && !isUserBlockedBy(peerId, verifiedUserId) && !isUserMutedBy(peerId, verifiedUserId) && !isRoomMutedBy(peerId, roomId)) {
+                        const dmAlertData = {
+                            roomId,
+                            roomName: cleanMsg.user,
+                            sender: cleanMsg.user,
+                            avatar: cleanMsg.avatar,
+                            text: cleanMsg.isViewOnce ? '1️⃣ View-once photo' : summaryText.substring(0, 180),
+                            id: cleanMsg.id,
+                            isDM: true,
+                            peerUserId: verifiedUserId
+                        };
+                        for (const [, targetSocket] of io.sockets.sockets) {
+                            if (targetSocket.id !== socket.id && targetSocket.data?.verifiedUserId === peerId) {
+                                targetSocket.emit('global room alert', dmAlertData);
+                            }
                         }
                     }
                     emitDmListToUser(peerId);
@@ -2012,19 +2739,17 @@ io.on('connection', (socket) => {
                     roomName,
                     sender: cleanMsg.user,
                     avatar: cleanMsg.avatar,
-                    text: isPrivateRoom ? 'New message in private room' : summaryText.substring(0, 180),
-                    id: cleanMsg.id
+                    text: isPrivateRoom ? 'New message in private room' : (cleanMsg.isViewOnce ? '1️⃣ View-once photo' : summaryText.substring(0, 180)),
+                    id: cleanMsg.id,
+                    peerUserId: verifiedUserId
                 };
 
-                if (isPrivateRoom) {
-                    // Only alert sockets authorized for this private room
-                    for (const [, targetSocket] of io.sockets.sockets) {
-                        if (targetSocket.id !== socket.id && targetSocket.data?.authorizedRooms?.has(roomId)) {
-                            targetSocket.emit('global room alert', alertData);
-                        }
-                    }
-                } else {
-                    socket.broadcast.emit('global room alert', alertData);
+                for (const [, targetSocket] of io.sockets.sockets) {
+                    if (targetSocket.id === socket.id) continue;
+                    const tUid = targetSocket.data?.verifiedUserId;
+                    if (isPrivateRoom && !targetSocket.data?.authorizedRooms?.has(roomId)) continue;
+                    if (tUid && (isUserBlockedBy(tUid, verifiedUserId) || isUserMutedBy(tUid, verifiedUserId) || isRoomMutedBy(tUid, roomId))) continue;
+                    targetSocket.emit('global room alert', alertData);
                 }
             }
 
@@ -2462,13 +3187,28 @@ io.on('connection', (socket) => {
         if (!data || !socket.rooms.has(data.roomId) || !socket.data.authorizedRooms.has(data.roomId)) return;
         if (data.isPrivateAI && data.targetUserId !== verifiedUserId && data.userId !== verifiedUserId) return;
 
+        if (!data.reactionUsers || typeof data.reactionUsers !== 'object' || Array.isArray(data.reactionUsers)) {
+            data.reactionUsers = {};
+        }
         if (!data.reactions || typeof data.reactions !== 'object') {
             data.reactions = {};
         }
-        const keys = Object.keys(data.reactions);
-        if (keys.length < 20 || Object.hasOwn(data.reactions, cleanEmoji)) {
-            const currentCount = Object.hasOwn(data.reactions, cleanEmoji) ? (Number(data.reactions[cleanEmoji]) || 0) : 0;
-            data.reactions[cleanEmoji] = currentCount + 1;
+        const keys = Object.keys(data.reactionUsers);
+        if (keys.length < 20 || Object.hasOwn(data.reactionUsers, cleanEmoji)) {
+            const list = Array.isArray(data.reactionUsers[cleanEmoji]) ? data.reactionUsers[cleanEmoji] : [];
+            const idx = list.indexOf(verifiedUserId);
+            if (idx >= 0) {
+                list.splice(idx, 1);
+            } else {
+                list.push(verifiedUserId);
+            }
+            if (list.length > 0) {
+                data.reactionUsers[cleanEmoji] = list;
+                data.reactions[cleanEmoji] = list.length;
+            } else {
+                delete data.reactionUsers[cleanEmoji];
+                delete data.reactions[cleanEmoji];
+            }
             item.data = JSON.stringify(data);
             scheduleDataSave();
             if (data.isPrivateAI) {
@@ -2759,6 +3499,8 @@ io.on('connection', (socket) => {
             isOnline: isUserOnlineFlag,
             isBot,
             isSelf: !!(matchedUid && matchedUid === verifiedUserId),
+            isBlocked: !!(matchedUid && isUserBlockedBy(verifiedUserId, matchedUid)),
+            isMuted: !!(matchedUid && isUserMutedBy(verifiedUserId, matchedUid)),
             lastSeen: matched?.lastSeen || 0
         });
     });
@@ -2812,6 +3554,29 @@ function handleGracefulShutdown() {
     saveChatDataNow();
     process.exit(0);
 }
+// Periodic cleanup of expired disappearing messages (every 60s)
+setInterval(() => {
+    const now = Date.now();
+    let changed = false;
+    for (let i = historyStore.length - 1; i >= 0; i--) {
+        const h = historyStore[i];
+        try {
+            const m = typeof h.data === 'string' ? JSON.parse(h.data) : h.data;
+            if (m && m.expiresAt && m.expiresAt <= now) {
+                historyStore.splice(i, 1);
+                historyById.delete(h.id);
+                if (m.roomId) io.to(m.roomId).emit('message expired', { id: m.id });
+                changed = true;
+            }
+        } catch (e) { }
+    }
+    if (changed) scheduleDataSave();
+}, 60000).unref();
+
+process.on('unhandledRejection', (reason) => {
+    console.error('[UNHANDLED REJECTION]', reason);
+});
+
 process.on('SIGINT', handleGracefulShutdown);
 process.on('SIGTERM', handleGracefulShutdown);
 

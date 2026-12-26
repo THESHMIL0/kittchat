@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=5.4">
+    <link rel="stylesheet" href="style.css?v=5.5">
     <link rel="manifest" href="manifest.json">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -380,6 +380,14 @@
                     <label for="dm-search-input" class="sr-only">Search people or direct messages</label>
                     <input type="search" id="dm-search-input" placeholder="Search people or DMs..."
                         autocomplete="off" maxlength="40">
+                </div>
+
+                <div id="dm-requests-section" class="dm-requests-section hidden">
+                    <div class="dm-section-label dm-requests-label">
+                        <span>Message Requests</span>
+                        <span id="dm-requests-count" class="safety-count-pill">0</span>
+                    </div>
+                    <ul id="dm-requests-ul" class="dm-requests-list"></ul>
                 </div>
 
                 <div id="dm-people-section" class="dm-people-section">
@@ -1091,6 +1099,19 @@
                         <path
                             d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a1 1 0 0 0 0-2H8a1 1 0 0 0 0 2h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
                     </svg><span>Pin Message</span></button>
+                <button id="opt-mute-user" class="menu-btn hidden" title="Mute user" aria-label="Mute user"
+                    type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg><span>Mute User</span></button>
+                <button id="opt-report" class="menu-btn hidden" title="Report message" aria-label="Report message"
+                    type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+                        <line x1="4" y1="22" x2="4" y2="15"></line>
+                    </svg><span>Report Message</span></button>
                 <button id="opt-delete" class="menu-btn danger" title="Delete message" aria-label="Delete message"
                     type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1114,6 +1135,11 @@
             <h3 id="view-profile-name">User Profile</h3>
             <div id="view-profile-status" class="view-profile-status-pill hidden"></div>
             <p id="view-profile-about" class="modal-subtitle">Hey there! I am using KittChat.</p>
+            <div id="view-profile-safety-actions" class="view-profile-safety-row hidden">
+                <button id="view-profile-mute-btn" class="safety-chip-btn" type="button" title="Mute notifications">Mute</button>
+                <button id="view-profile-block-btn" class="safety-chip-btn danger" type="button" title="Block user">Block</button>
+                <button id="view-profile-report-btn" class="safety-chip-btn warning" type="button" title="Report user">Report</button>
+            </div>
             <div class="view-profile-actions">
                 <button id="view-profile-message-btn" class="primary-btn view-profile-msg-btn hidden" type="button"
                     title="Send Direct Message" aria-label="Send Direct Message">
@@ -1268,6 +1294,135 @@
                                 </svg>
                             </div>
                             <span class="clean-label">Reset to Default Wallpaper</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Room Safety & Moderation Group -->
+            <div class="clean-group">
+                <div class="clean-group-label">SAFETY &amp; MODERATION</div>
+                <div class="clean-card">
+                    <div class="clean-row">
+                        <div class="clean-row-lead">
+                            <div class="clean-icon-box icon-mute">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                                    <line x1="2" y1="2" x2="22" y2="22"></line>
+                                </svg>
+                            </div>
+                            <div class="clean-row-text">
+                                <label for="toggle-mute-room" class="clean-label">Mute Room</label>
+                                <span class="clean-sublabel">Silence alerts from this room</span>
+                            </div>
+                        </div>
+                        <label class="switch" for="toggle-mute-room">
+                            <span class="sr-only">Mute Room</span>
+                            <input type="checkbox" id="toggle-mute-room" title="Mute Room" aria-label="Mute Room">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div id="room-mod-controls" class="hidden">
+                        <div class="clean-row">
+                            <div class="clean-row-lead">
+                                <div class="clean-icon-box icon-lock">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                    </svg>
+                                </div>
+                                <div class="clean-row-text">
+                                    <label for="toggle-room-lock" class="clean-label">Lock Room</label>
+                                    <span class="clean-sublabel">Stop new users from joining</span>
+                                </div>
+                            </div>
+                            <label class="switch" for="toggle-room-lock">
+                                <span class="sr-only">Lock Room</span>
+                                <input type="checkbox" id="toggle-room-lock" title="Lock Room" aria-label="Lock Room">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="clean-row">
+                            <div class="clean-row-lead">
+                                <div class="clean-icon-box icon-shield">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                    </svg>
+                                </div>
+                                <div class="clean-row-text">
+                                    <label for="toggle-profanity-filter" class="clean-label">Profanity Filter</label>
+                                    <span class="clean-sublabel">Auto-mask offensive words</span>
+                                </div>
+                            </div>
+                            <label class="switch" for="toggle-profanity-filter">
+                                <span class="sr-only">Profanity Filter</span>
+                                <input type="checkbox" id="toggle-profanity-filter" title="Profanity Filter" aria-label="Profanity Filter">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="clean-row">
+                            <div class="clean-row-lead">
+                                <div class="clean-icon-box icon-clock">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <polyline points="12 6 12 12 16 14"></polyline>
+                                    </svg>
+                                </div>
+                                <div class="clean-row-text">
+                                    <label for="select-slow-mode" class="clean-label">Slow Mode</label>
+                                    <span class="clean-sublabel">Cooldown between messages</span>
+                                </div>
+                            </div>
+                            <select id="select-slow-mode" class="safety-select" aria-label="Slow Mode">
+                                <option value="0">Off</option>
+                                <option value="3">3s</option>
+                                <option value="10">10s</option>
+                                <option value="30">30s</option>
+                            </select>
+                        </div>
+
+                        <div class="clean-row">
+                            <div class="clean-row-lead">
+                                <div class="clean-icon-box icon-timer">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M10 2h4"></path>
+                                        <path d="M12 14l3-3"></path>
+                                        <circle cx="12" cy="14" r="8"></circle>
+                                    </svg>
+                                </div>
+                                <div class="clean-row-text">
+                                    <label for="select-disappear-timer" class="clean-label">Disappearing Messages</label>
+                                    <span class="clean-sublabel">Auto-expire new messages</span>
+                                </div>
+                            </div>
+                            <select id="select-disappear-timer" class="safety-select" aria-label="Disappearing Messages">
+                                <option value="0">Off</option>
+                                <option value="3600">1 hour</option>
+                                <option value="86400">24 hours</option>
+                            </select>
+                        </div>
+
+                        <div id="rotate-password-row" class="clean-row hidden">
+                            <div class="clean-row-lead">
+                                <div class="clean-icon-box icon-key">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+                                    </svg>
+                                </div>
+                                <div class="clean-row-text">
+                                    <span class="clean-label">Rotate Password</span>
+                                    <input type="password" id="rotate-room-password-input" class="safety-inline-input" placeholder="New password..." maxlength="128" aria-label="New room password">
+                                </div>
+                            </div>
+                            <button id="btn-rotate-room-password" class="clean-subtle-btn" type="button">Reset</button>
+                        </div>
+
+                        <div id="room-banned-wrap" class="room-banned-wrap hidden">
+                            <div class="room-banned-label">BANNED USERS</div>
+                            <div id="room-banned-list"></div>
                         </div>
                     </div>
                 </div>
@@ -1709,6 +1864,78 @@
                 </div>
             </div>
 
+            <!-- Safety & Privacy -->
+            <div class="clean-group">
+                <div class="clean-group-label">SAFETY &amp; PRIVACY</div>
+                <div class="clean-card">
+                    <div class="clean-row">
+                        <div class="clean-row-lead">
+                            <div class="clean-icon-box icon-shield">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <label for="toggle-dm-requests" class="clean-label">Approve DM Requests</label>
+                                <span class="clean-sublabel">Filter new DMs from strangers first</span>
+                            </div>
+                        </div>
+                        <label class="switch" for="toggle-dm-requests">
+                            <span class="sr-only">Approve DM Requests</span>
+                            <input type="checkbox" id="toggle-dm-requests" title="Approve DM Requests" aria-label="Approve DM Requests">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div id="btn-open-blocked-users" class="clean-row clean-row-clickable" role="button" tabindex="0">
+                        <div class="clean-row-lead">
+                            <div class="clean-icon-box icon-block">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="clean-label">Blocked Users</span>
+                                <span class="clean-sublabel">Manage accounts you have blocked</span>
+                            </div>
+                        </div>
+                        <span id="blocked-users-count-pill" class="safety-count-pill">0</span>
+                    </div>
+
+                    <div id="btn-export-my-data" class="clean-row clean-row-clickable" role="button" tabindex="0">
+                        <div class="clean-row-lead">
+                            <div class="clean-icon-box icon-export">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="clean-label">Export My Data</span>
+                                <span class="clean-sublabel">Download profile, safety lists &amp; stars</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="btn-delete-account" class="clean-row clean-row-clickable" role="button" tabindex="0">
+                        <div class="clean-row-lead">
+                            <div class="clean-icon-box icon-danger">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="clean-label safety-danger-text">Delete Account &amp; Data</span>
+                                <span class="clean-sublabel">Revoke session, push tokens &amp; profile</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Storage & System -->
             <div class="clean-group">
                 <div class="clean-group-label">STORAGE & SYSTEM</div>
@@ -2055,7 +2282,99 @@
         </div>
     </div>
 
-    <script src="script.js?v=5.0" defer></script>
+    <!-- Report Modal -->
+    <div id="report-modal" class="modal hidden" role="dialog" aria-labelledby="report-modal-title">
+        <div class="modal-content form-modal safety-modal-card">
+            <div class="modal-drag-pill"></div>
+            <div class="modal-header-between">
+                <h3 id="report-modal-title">Report Content</h3>
+                <button id="close-report-modal-btn" class="icon-btn" title="Close" aria-label="Close" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <p id="report-modal-sub" class="modal-subtitle">Select a reason to report for safety review.</p>
+            <div id="report-reason-pills" class="report-reason-pills">
+                <button type="button" class="report-reason-pill active" data-reason="Spam">Spam</button>
+                <button type="button" class="report-reason-pill" data-reason="Harassment">Harassment</button>
+                <button type="button" class="report-reason-pill" data-reason="Inappropriate Content">Inappropriate</button>
+                <button type="button" class="report-reason-pill" data-reason="Scam / Phishing">Scam / Phishing</button>
+                <button type="button" class="report-reason-pill" data-reason="Impersonation">Impersonation</button>
+                <button type="button" class="report-reason-pill" data-reason="Other">Other</button>
+            </div>
+            <textarea id="report-note-input" class="safety-textarea" rows="3" maxlength="300" placeholder="Optional details..."></textarea>
+            <div class="safety-modal-actions">
+                <button id="cancel-report-btn" class="secondary-btn" type="button">Cancel</button>
+                <button id="submit-report-btn" class="primary-btn safety-danger-btn" type="button">Submit Report</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Blocked Users Modal -->
+    <div id="blocked-users-modal" class="modal hidden" role="dialog" aria-labelledby="blocked-modal-title">
+        <div class="modal-content form-modal safety-modal-card">
+            <div class="modal-drag-pill"></div>
+            <div class="modal-header-between">
+                <h3 id="blocked-modal-title">Blocked Users</h3>
+                <button id="close-blocked-modal-btn" class="icon-btn" title="Close" aria-label="Close" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div id="blocked-users-list" class="blocked-users-list"></div>
+        </div>
+    </div>
+
+    <!-- External Link Safety Warning Modal -->
+    <div id="link-warning-modal" class="modal hidden" role="dialog" aria-labelledby="link-warn-title">
+        <div class="modal-content form-modal safety-modal-card">
+            <div class="modal-drag-pill"></div>
+            <h3 id="link-warn-title">Leaving KittChat</h3>
+            <p id="link-warn-badge" class="link-warn-badge"></p>
+            <div id="link-warn-domain" class="link-warn-domain"></div>
+            <p id="link-warn-url" class="link-warn-url"></p>
+            <div class="safety-modal-actions">
+                <button id="cancel-link-warn-btn" class="secondary-btn" type="button">Stay Here</button>
+                <button id="confirm-link-warn-btn" class="primary-btn" type="button">Open Link</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Photo Preview & View-Once Modal -->
+    <div id="media-preview-modal" class="modal hidden" role="dialog" aria-labelledby="media-preview-title">
+        <div class="modal-content form-modal safety-modal-card">
+            <div class="modal-drag-pill"></div>
+            <div class="modal-header-between">
+                <h3 id="media-preview-title">Send Photo</h3>
+                <button id="close-media-preview-btn" class="icon-btn" title="Cancel" aria-label="Cancel" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="media-preview-img-wrap">
+                <img id="media-preview-img" class="media-preview-img" alt="Photo preview">
+            </div>
+            <div class="media-privacy-row">
+                <span class="exif-safe-pill">Metadata stripped</span>
+                <button type="button" id="toggle-view-once-btn" class="view-once-toggle-btn" aria-pressed="false">
+                    <span class="vo-circle">1</span>
+                    <span>View Once</span>
+                </button>
+            </div>
+            <div class="safety-modal-actions">
+                <button id="cancel-media-preview-btn" class="secondary-btn" type="button">Cancel</button>
+                <button id="confirm-send-media-btn" class="primary-btn" type="button">Send Photo</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=5.1" defer></script>
 </body>
 
 </html>

@@ -2310,10 +2310,43 @@ function renderDmInbox() {
         }
     }
 
-    // 2. Render Direct Message conversations list
+    // 2. Render incoming Message Requests separately from active DM conversations
     const myThreadUid = (currentUser && currentUser.id) ? currentUser.id : savedUserId;
+    const requestsSection = document.getElementById('dm-requests-section');
+    const requestsUl = document.getElementById('dm-requests-ul');
+    const requestsCountEl = document.getElementById('dm-requests-count');
+    const pendingRequests = dmThreadsCache.filter(t => t && t.peerUserId && t.peerUserId !== myThreadUid && t.isRequestPending && !t.isBlocked);
+    if (requestsSection && requestsUl) {
+        if (pendingRequests.length === 0) {
+            requestsSection.classList.add('hidden');
+            requestsUl.innerHTML = '';
+        } else {
+            requestsSection.classList.remove('hidden');
+            if (requestsCountEl) requestsCountEl.textContent = String(pendingRequests.length);
+            requestsUl.innerHTML = '';
+            pendingRequests.forEach(t => {
+                const li = document.createElement('li');
+                li.className = 'dm-request-card';
+                const safeAvatar = getSafeAvatarUrl(t.peerAvatar, t.peerName || 'Friend');
+                li.innerHTML = `
+                    <img src="${escapeHTML(safeAvatar)}" data-fallback-name="${escapeHTML(t.peerName || 'Friend')}" alt="${escapeHTML(t.peerName || 'Friend')}" class="dm-request-avatar">
+                    <div class="dm-request-body">
+                        <div class="dm-request-name">${escapeHTML(t.peerName || 'Friend')}</div>
+                        <div class="dm-request-preview">${escapeHTML(t.lastMessage || 'Wants to message you')}</div>
+                    </div>
+                    <div class="dm-request-actions">
+                        <button type="button" class="safety-chip-btn accept" data-req-accept="${escapeHTML(t.roomId)}">Accept</button>
+                        <button type="button" class="safety-chip-btn danger" data-req-block="${escapeHTML(t.roomId)}">Block</button>
+                    </div>
+                `;
+                requestsUl.appendChild(li);
+            });
+        }
+    }
+
+    // 3. Render Direct Message conversations list
     const filteredThreads = dmThreadsCache.filter(t => {
-        if (!t || !t.peerUserId || t.peerUserId === myThreadUid) return false;
+        if (!t || !t.peerUserId || t.peerUserId === myThreadUid || t.isRequestPending || t.isBlocked) return false;
         if (!q) return true;
         return (t.peerName || '').toLowerCase().includes(q) || (t.lastMessage || '').toLowerCase().includes(q);
     });
@@ -2350,7 +2383,7 @@ function renderDmInbox() {
                 </div>
                 <div class="room-card-info">
                     <div class="room-card-top-row dm-thread-top">
-                        <span class="room-card-name">${escapeHTML(t.peerName || 'Friend')}</span>
+                        <span class="room-card-name">${escapeHTML(t.peerName || 'Friend')}${t.isMuted ? ' <span class="safety-inline-tag" title="Muted">Muted</span>' : ''}</span>
                         ${timeLabel ? `<span class="dm-thread-time">${escapeHTML(timeLabel)}</span>` : ''}
                     </div>
                     <div class="room-card-sub-row dm-thread-sub">
@@ -2408,9 +2441,12 @@ function renderRoomList() {
             const unreadCount = Object.prototype.hasOwnProperty.call(unreadCounts, room.id) ? (unreadCounts[room.id] || 0) : 0;
             const badgeHTML = unreadCount > 0 ? `<span class="unread-badge-pill">${unreadCount}</span>` : '';
 
-            const subtitleText = room.isPrivate
-                ? `Passcode protected room`
-                : `Public group • Tap to join chat`;
+            const isMutedRoom = Array.isArray(window.__kittSafety?.mutedRooms) && window.__kittSafety.mutedRooms.includes(room.id);
+            const subtitleParts = [];
+            subtitleParts.push(room.isPrivate ? 'Passcode protected room' : 'Public group • Tap to join chat');
+            if (room.isLocked) subtitleParts.push('Locked');
+            if (room.slowModeSec > 0) subtitleParts.push(`${room.slowModeSec}s slow`);
+            const subtitleText = subtitleParts.join(' • ');
 
             li.innerHTML = `
                 <div class="room-avatar-box">
@@ -2419,7 +2455,7 @@ function renderRoomList() {
                 </div>
                 <div class="room-card-info">
                     <div class="room-card-top-row">
-                        <span class="room-card-name">${escapeHTML(room.name || 'Chat Room')}</span>
+                        <span class="room-card-name">${escapeHTML(room.name || 'Chat Room')}${isMutedRoom ? ' <span class="safety-inline-tag" title="Muted">Muted</span>' : ''}${room.isLocked ? ' <span class="safety-inline-tag locked" title="Locked">Locked</span>' : ''}</span>
                     </div>
                     <div class="room-card-sub-row">
                         <span class="room-card-subtitle">${escapeHTML(subtitleText)}</span>
@@ -2509,7 +2545,13 @@ if (socket) {
                 const isFromMe = alertData.peerUserId
                     ? (alertData.peerUserId === (currentUser && currentUser.id))
                     : (alertData.sender === (currentUser && currentUser.name));
-                if (!isFromMe) {
+                const s = window.__kittSafety;
+                const isMutedOrBlocked = !!(s && (
+                    (Array.isArray(s.mutedRooms) && s.mutedRooms.includes(roomId)) ||
+                    (alertData.peerUserId && Array.isArray(s.mutedUsers) && s.mutedUsers.includes(alertData.peerUserId)) ||
+                    (alertData.peerUserId && Array.isArray(s.blocked) && s.blocked.some(b => b.userId === alertData.peerUserId))
+                ));
+                if (!isFromMe && !isMutedOrBlocked) {
                     playUiSound('receive');
                     hapticFeedback('medium');
                     showInAppNotificationBanner(alertData);
@@ -2607,6 +2649,8 @@ socket.on('chat history', (data) => {
     activeRoomId = data.room.id;
     activeRoomIsDM = !!(data.room && data.room.isDM);
     activeDmPeer = (data.room && data.room.peer) ? data.room.peer : null;
+    window.__activeRoomMod = (data.room && data.room.mod) ? data.room.mod : null;
+    if (typeof window.__syncRoomSafetyUI === 'function') window.__syncRoomSafetyUI();
     unreadCounts[activeRoomId] = 0;
     if (activeRoomIsDM) {
         lobbyTab = 'dm';
@@ -3328,6 +3372,9 @@ function renderRoomSettingsMembers(usersList) {
             : getSafeAvatarUrl(rawAvatar, userName);
 
         const userIdAttr = (typeof userItem === 'object' && userItem !== null && userItem.userId) ? sanitizeId(userItem.userId) : '';
+        const mod = window.__activeRoomMod;
+        const canModMember = !!(mod && mod.isCreator && !isMe && !isBot && userIdAttr);
+        const isMutedMember = !!(canModMember && Array.isArray(mod.mutedUserIds) && mod.mutedUserIds.includes(userIdAttr));
         return `
             <div class="room-member-row" data-userid="${escapeHTML(userIdAttr)}" data-name="${escapeHTML(userName)}" style="cursor: pointer;" title="Tap to view ${escapeHTML(userName)}'s profile">
                 <div class="room-member-lead">
@@ -3335,10 +3382,16 @@ function renderRoomSettingsMembers(usersList) {
                         data-fallback-name="${escapeHTML(userName)}">
                     <div class="room-member-info">
                         <span class="room-member-name">${escapeHTML(userName)}${isMe ? ' (You)' : ''}</span>
-                        <span class="room-member-tag">${isBot ? 'Official AI Assistant' : (isMe ? 'Active now' : 'Online')}</span>
+                        <span class="room-member-tag">${isBot ? 'Official AI Assistant' : (isMutedMember ? 'Muted in room' : (isMe ? 'Active now' : 'Online'))}</span>
                     </div>
                 </div>
-                ${isBot ? '<span class="room-member-badge badge-bot">BOT</span>' : '<span class="room-member-badge">ONLINE</span>'}
+                <div class="room-member-right-actions">
+                    ${canModMember ? `
+                        <button type="button" class="mod-mini-btn" data-mod-action="${isMutedMember ? 'unmute' : 'mute'}" data-target-uid="${escapeHTML(userIdAttr)}" title="${isMutedMember ? 'Unmute member' : 'Mute 10m'}">${isMutedMember ? 'Unmute' : 'Mute'}</button>
+                        <button type="button" class="mod-mini-btn" data-mod-action="kick" data-target-uid="${escapeHTML(userIdAttr)}" title="Kick member">Kick</button>
+                        <button type="button" class="mod-mini-btn danger" data-mod-action="ban" data-target-uid="${escapeHTML(userIdAttr)}" title="Ban member">Ban</button>
+                    ` : (isBot ? '<span class="room-member-badge badge-bot">BOT</span>' : '<span class="room-member-badge">ONLINE</span>')}
+                </div>
             </div>
         `;
     }).join('');
@@ -3346,6 +3399,17 @@ function renderRoomSettingsMembers(usersList) {
 
 if (roomSettingsMembersList) {
     roomSettingsMembersList.addEventListener('click', (e) => {
+        const modBtn = e.target.closest('.mod-mini-btn');
+        if (modBtn) {
+            e.stopPropagation();
+            const action = modBtn.dataset.modAction;
+            const targetUserId = modBtn.dataset.targetUid;
+            if (action && targetUserId && activeRoomId && socket) {
+                hapticFeedback('medium');
+                socket.emit('room mod action', { roomId: activeRoomId, action, targetUserId, minutes: 10 });
+            }
+            return;
+        }
         const row = e.target.closest('.room-member-row');
         if (row && (row.dataset.userid || row.dataset.name)) {
             const memberName = row.dataset.name || '';
@@ -3373,6 +3437,7 @@ function openRoomSettingsScreen() {
         if (roomSettingsStatusDisplay) {
             roomSettingsStatusDisplay.textContent = (activeRoomId === 'lobby' ? 'Public Lobby • Open Discussion' : `Custom Room #${activeRoomId}`);
         }
+        if (typeof window.__syncRoomSafetyUI === 'function') window.__syncRoomSafetyUI();
         renderRoomSettingsMembers(currentRoomMembersCache);
         const scrollArea = roomSettingsScreen.querySelector('.settings-clean-scroll');
         if (scrollArea) scrollArea.scrollTop = 0;
@@ -4078,7 +4143,7 @@ function sendMessage() {
 // ==========================
 // ✅ SAFE FILE UPLOAD CHECK
 // ==========================
-function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '') {
+function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '', isViewOnce = false) {
     if (!dataUrl) return;
     const targetRoomId = activeRoomId || 'lobby';
     const safeAvatar = getSafeAvatarUrl(currentUser.avatar, currentUser.name || 'Alex');
@@ -4092,6 +4157,7 @@ function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '') {
         text: '',
         uploadedImage: dataUrl,
         isVideo: !!isVideo,
+        isViewOnce: !!(!isVideo && isViewOnce),
         time: formatTo12HourTime(new Date()),
         isGhost: isGhostMode,
         roomId: targetRoomId,
@@ -4103,7 +4169,7 @@ function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '') {
         playUiSound('send');
     }
     clearReply();
-    showToast(isVideo ? 'Video sent! 🎥' : 'Photo sent! 📷');
+    showToast(isVideo ? 'Video sent! 🎥' : (isViewOnce ? 'View-once photo sent!' : 'Photo sent! 📷'));
     if (messages) {
         requestAnimationFrame(() => {
             messages.scrollTop = messages.scrollHeight;
@@ -4185,15 +4251,17 @@ function handleChatMediaFile(file) {
                 ctx.imageSmoothingQuality = 'high';
                 ctx.drawImage(img, 0, 0, w, h);
                 const compressedData = canvas.toDataURL('image/jpeg', 0.82);
-                sendMediaMessage(compressedData, false, file.name);
+                if (typeof window.__openMediaPreview === 'function') {
+                    window.__openMediaPreview(compressedData, file.name);
+                } else {
+                    sendMediaMessage(compressedData, false, file.name);
+                }
             } catch (canvasErr) {
-                // If canvas export fails, safely fall back to original file data
-                sendMediaMessage(fileData, false, file.name);
+                showToast('Could not strip metadata safely from this image.');
             }
         };
         img.onerror = () => {
-            // If browser cannot decode in Image element, fall back to fileData
-            sendMediaMessage(fileData, false, file.name);
+            showToast('Could not process this image format safely.');
         };
         // Attach onload and onerror before setting src
         img.src = fileData;
@@ -4270,6 +4338,12 @@ messages.addEventListener('touchstart', (e) => {
         if (li.classList.contains('my-message')) document.getElementById('opt-delete').classList.remove('hidden');
         else document.getElementById('opt-delete').classList.add('hidden');
 
+        const isOtherMsg = !li.classList.contains('my-message');
+        const muteOpt = document.getElementById('opt-mute-user');
+        const reportOpt = document.getElementById('opt-report');
+        if (muteOpt) muteOpt.classList.toggle('hidden', !isOtherMsg);
+        if (reportOpt) reportOpt.classList.toggle('hidden', !isOtherMsg);
+
         openMsgOptionsModal();
     }, 500);
 }, { passive: true });
@@ -4295,6 +4369,11 @@ messages.addEventListener('contextmenu', (e) => {
     } else {
         document.getElementById('opt-delete').classList.add('hidden');
     }
+    const isOtherMsg = !li.classList.contains('my-message');
+    const muteOpt = document.getElementById('opt-mute-user');
+    const reportOpt = document.getElementById('opt-report');
+    if (muteOpt) muteOpt.classList.toggle('hidden', !isOtherMsg);
+    if (reportOpt) reportOpt.classList.toggle('hidden', !isOtherMsg);
     openMsgOptionsModal();
 });
 
@@ -4704,7 +4783,12 @@ socket.on('update reactions', (data) => {
     const li = document.getElementById(`msg-${safeId}`);
     if (li && data && data.reactions && typeof data.reactions === 'object') {
         let badge = li.querySelector('.reaction-badge');
-        const reactString = Object.entries(data.reactions).map(([emoji, count]) => `${emoji} ${count}`).join(' ');
+        const entries = Object.entries(data.reactions).filter(([, c]) => Number(c) > 0);
+        if (entries.length === 0) {
+            if (badge) badge.remove();
+            return;
+        }
+        const reactString = entries.map(([emoji, count]) => `${emoji} ${count}`).join(' ');
         const bubble = li.querySelector('.msg-bubble') || li;
         if (!badge) {
             badge = document.createElement('div');
@@ -5071,6 +5155,18 @@ function getMessageInnerHTML(data, isMe, isStacked) {
             </div>
         `;
     }
+    else if (data.isViewOnce) {
+        const isSender = checkIsMe(data);
+        const consumed = !!data.viewOnceConsumed;
+        const safeSrc = (!isSender && !consumed && data.uploadedImage) ? sanitizeUrl(data.uploadedImage, { allowBlob: true }) : '';
+        if (isSender) {
+            content = `<div class="view-once-card sent"><span class="vo-circle">1</span><span>${Number(data.viewOnceCount || 0) > 0 ? 'Photo opened' : 'View-once photo'}</span></div>`;
+        } else if (consumed || !safeSrc) {
+            content = `<div class="view-once-card opened"><span class="vo-circle">✓</span><span>Opened</span></div>`;
+        } else {
+            content = `<button type="button" class="view-once-card ready" data-vo-msgid="${safeMsgId}" data-vo-src="${escapeHTML(safeSrc)}"><span class="vo-circle">1</span><span>Tap to view photo once</span></button>`;
+        }
+    }
     else if (data.uploadedImage || data.image) {
         const rawMediaSrc = data.uploadedImage || data.image;
         const imgSrc = data.isAudio
@@ -5152,7 +5248,7 @@ function getMessageInnerHTML(data, isMe, isStacked) {
 
     const hasMedia = !!(data.uploadedImage || data.image);
     const hasTextContent = !!((data.text && String(data.text).trim().length > 0) || (data.message && String(data.message).trim().length > 0));
-    const isMediaOnly = !!(hasMedia && !data.isAudio && !hasTextContent && !replyHTML);
+    const isMediaOnly = !!(hasMedia && !data.isAudio && !data.isViewOnce && !hasTextContent && !replyHTML);
 
     if (isMe) {
         return `
@@ -5734,12 +5830,19 @@ function displayMessage(data, isHistory) {
         }
     }
 
-    const li = document.createElement('li'); li.id = `msg-${safeId}`; li.dataset.sender = data.user || '';
+    const li = document.createElement('li');
+    li.id = `msg-${safeId}`;
+    li.dataset.sender = data.user || '';
+    li.dataset.userid = sanitizeId(data.userId || '');
     if (data.type === 'system') {
         li.className = 'system-message';
         li.textContent = data.text;
         messages.appendChild(li);
         if (isHistory || wasNearBottom) messages.scrollTop = messages.scrollHeight;
+        return;
+    }
+    // Hide messages from blocked users in group chats
+    if (!checkIsMe(data) && data.userId && Array.isArray(window.__kittSafety?.blocked) && window.__kittSafety.blocked.some(b => b.userId === data.userId)) {
         return;
     }
 
@@ -5759,7 +5862,7 @@ function displayMessage(data, isHistory) {
     const hasMsgMedia = !!(data.uploadedImage || data.image);
     const hasMsgText = !!((data.text && String(data.text).trim().length > 0) || (data.message && String(data.message).trim().length > 0));
     const hasMsgReply = !!(data.replyTo && data.replyTo.user);
-    if (hasMsgMedia && !data.isAudio && !hasMsgText && !hasMsgReply) li.classList.add('media-only-message');
+    if (hasMsgMedia && !data.isAudio && !data.isViewOnce && !hasMsgText && !hasMsgReply) li.classList.add('media-only-message');
     const safeBubbleColor = sanitizeColor(data.color, '');
     if (safeBubbleColor) li.style.setProperty('--bubble-color', safeBubbleColor);
 
@@ -6000,8 +6103,21 @@ socket.on('user info result', (info) => {
     }
     const canMessage = !!(viewedProfileUserId && !info.isSelf && !info.isBot && viewedProfileUserId !== (currentUser && currentUser.id));
     if (msgBtn) {
-        msgBtn.classList.toggle('hidden', !canMessage);
+        msgBtn.classList.toggle('hidden', !canMessage || !!info.isBlocked);
     }
+    const safetyRow = document.getElementById('view-profile-safety-actions');
+    const muteBtn = document.getElementById('view-profile-mute-btn');
+    const blockBtn = document.getElementById('view-profile-block-btn');
+    if (safetyRow) safetyRow.classList.toggle('hidden', !canMessage);
+    if (muteBtn) {
+        muteBtn.dataset.muted = info.isMuted ? '1' : '0';
+        muteBtn.textContent = info.isMuted ? 'Unmute' : 'Mute';
+    }
+    if (blockBtn) {
+        blockBtn.dataset.blocked = info.isBlocked ? '1' : '0';
+        blockBtn.textContent = info.isBlocked ? 'Unblock' : 'Block';
+    }
+    window.__viewedProfileName = safeName;
     openModalAnimated(modal);
 });
 
@@ -7966,6 +8082,458 @@ if (lightboxCloseBtn) {
         renderC4Arcade();
         renderRpsArcade();
     };
+})();
+
+// ==========================================
+// 🛡️ SAFETY, PRIVACY, MODERATION & LINK GUARD
+// ==========================================
+(() => {
+    window.__kittSafety = { blocked: [], mutedUsers: [], mutedRooms: [], dmPrivacy: 'everyone' };
+    window.__activeRoomMod = null;
+    const $ = (id) => document.getElementById(id);
+
+    let reportContext = null;
+    let selectedReason = 'Spam';
+    let pendingExternalUrl = '';
+    let pendingMediaData = '';
+    let pendingMediaName = '';
+    let pendingViewOnce = false;
+
+    function syncBlockedUI() {
+        const list = window.__kittSafety.blocked || [];
+        const pill = $('blocked-users-count-pill');
+        if (pill) pill.textContent = String(list.length);
+        const container = $('blocked-users-list');
+        if (!container) return;
+        if (list.length === 0) {
+            container.innerHTML = `<p class="starred-empty-msg">No blocked users.</p>`;
+            return;
+        }
+        container.innerHTML = list.map(u => `
+            <div class="blocked-user-row">
+                <div class="room-member-lead">
+                    <img src="${escapeHTML(getSafeAvatarUrl(u.avatar, u.name || 'User'))}" class="room-member-avatar" alt="${escapeHTML(u.name || 'User')}" data-fallback-name="${escapeHTML(u.name || 'User')}">
+                    <span class="room-member-name">${escapeHTML(u.name || 'User')}</span>
+                </div>
+                <button type="button" class="safety-chip-btn" data-unblock-uid="${escapeHTML(sanitizeId(u.userId || ''))}">Unblock</button>
+            </div>
+        `).join('');
+    }
+
+    function syncRoomSafetyUI() {
+        const toggleMuteRoom = $('toggle-mute-room');
+        if (toggleMuteRoom && activeRoomId) {
+            toggleMuteRoom.checked = (window.__kittSafety.mutedRooms || []).includes(activeRoomId);
+        }
+        const modWrap = $('room-mod-controls');
+        const mod = window.__activeRoomMod;
+        if (!modWrap) return;
+        const showMod = !!(mod && mod.isCreator && activeRoomId && activeRoomId !== 'lobby' && !activeRoomIsDM);
+        modWrap.classList.toggle('hidden', !showMod);
+        if (!showMod) return;
+
+        if ($('toggle-room-lock')) $('toggle-room-lock').checked = !!mod.isLocked;
+        if ($('toggle-profanity-filter')) $('toggle-profanity-filter').checked = !!mod.profanityFilter;
+        if ($('select-slow-mode')) $('select-slow-mode').value = String(mod.slowModeSec || 0);
+        if ($('select-disappear-timer')) $('select-disappear-timer').value = String(mod.disappearSeconds || 0);
+
+        const activeRoomObj = (globalRoomList || []).find(r => r.id === activeRoomId);
+        const rotateRow = $('rotate-password-row');
+        if (rotateRow) rotateRow.classList.toggle('hidden', !(activeRoomObj && activeRoomObj.isPrivate));
+
+        const bannedWrap = $('room-banned-wrap');
+        const bannedList = $('room-banned-list');
+        if (bannedWrap && bannedList) {
+            const banned = Array.isArray(mod.bannedUsers) ? mod.bannedUsers : [];
+            bannedWrap.classList.toggle('hidden', banned.length === 0);
+            bannedList.innerHTML = banned.map(b => `
+                <div class="blocked-user-row">
+                    <span class="room-member-name">${escapeHTML(b.name || 'User')}</span>
+                    <button type="button" class="mod-mini-btn" data-unban-uid="${escapeHTML(sanitizeId(b.userId || ''))}">Unban</button>
+                </div>
+            `).join('');
+        }
+    }
+    window.__syncRoomSafetyUI = syncRoomSafetyUI;
+
+    // Report Modal controller
+    function openReportModal(ctx) {
+        reportContext = ctx;
+        selectedReason = 'Spam';
+        const sub = $('report-modal-sub');
+        if (sub) sub.textContent = ctx.msgId ? `Report message from ${ctx.targetName || 'user'}` : `Report ${ctx.targetName || 'user'}`;
+        if ($('report-note-input')) $('report-note-input').value = '';
+        document.querySelectorAll('.report-reason-pill').forEach(p => {
+            p.classList.toggle('active', p.dataset.reason === selectedReason);
+        });
+        openModalAnimated($('report-modal'));
+    }
+
+    document.querySelectorAll('.report-reason-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+            selectedReason = pill.dataset.reason || 'Other';
+            document.querySelectorAll('.report-reason-pill').forEach(p => p.classList.toggle('active', p === pill));
+        });
+    });
+    if ($('close-report-modal-btn')) $('close-report-modal-btn').onclick = () => closeModalAnimated($('report-modal'));
+    if ($('cancel-report-btn')) $('cancel-report-btn').onclick = () => closeModalAnimated($('report-modal'));
+    if ($('submit-report-btn')) {
+        $('submit-report-btn').onclick = () => {
+            if (!reportContext || !socket) return;
+            hapticFeedback('medium');
+            socket.emit('submit report', {
+                roomId: reportContext.roomId || activeRoomId || '',
+                msgId: reportContext.msgId || '',
+                targetUserId: reportContext.targetUserId || '',
+                targetName: reportContext.targetName || '',
+                reason: selectedReason,
+                note: $('report-note-input')?.value || ''
+            });
+            closeModalAnimated($('report-modal'));
+            reportContext = null;
+        };
+    }
+
+    // Message options: Mute User & Report Message
+    if ($('opt-mute-user')) {
+        $('opt-mute-user').onclick = () => {
+            const li = document.getElementById(`msg-${selectedMsgId}`);
+            const uid = li ? sanitizeId(li.dataset.userid || '') : '';
+            if (uid && socket) socket.emit('mute user', { targetUserId: uid });
+            if (msgOptionsModal) closeModalAnimated(msgOptionsModal);
+        };
+    }
+    if ($('opt-report')) {
+        $('opt-report').onclick = () => {
+            const li = document.getElementById(`msg-${selectedMsgId}`);
+            if (msgOptionsModal) closeModalAnimated(msgOptionsModal);
+            if (!li) return;
+            openReportModal({
+                roomId: activeRoomId,
+                msgId: selectedMsgId,
+                targetUserId: sanitizeId(li.dataset.userid || ''),
+                targetName: li.dataset.sender || 'User'
+            });
+        };
+    }
+
+    // Profile modal: Mute / Block / Report
+    if ($('view-profile-mute-btn')) {
+        $('view-profile-mute-btn').onclick = () => {
+            if (!viewedProfileUserId || !socket) return;
+            const muted = $('view-profile-mute-btn').dataset.muted === '1';
+            socket.emit(muted ? 'unmute user' : 'mute user', { targetUserId: viewedProfileUserId });
+            closeModalAnimated($('view-profile-modal'));
+        };
+    }
+    if ($('view-profile-block-btn')) {
+        $('view-profile-block-btn').onclick = () => {
+            if (!viewedProfileUserId || !socket) return;
+            const blocked = $('view-profile-block-btn').dataset.blocked === '1';
+            socket.emit(blocked ? 'unblock user' : 'block user', { targetUserId: viewedProfileUserId });
+            closeModalAnimated($('view-profile-modal'));
+        };
+    }
+    if ($('view-profile-report-btn')) {
+        $('view-profile-report-btn').onclick = () => {
+            const uid = viewedProfileUserId;
+            const name = window.__viewedProfileName || 'User';
+            closeModalAnimated($('view-profile-modal'));
+            if (uid) openReportModal({ roomId: activeRoomId || '', targetUserId: uid, targetName: name });
+        };
+    }
+
+    // DM Message Requests delegate
+    const dmReqList = $('dm-requests-ul');
+    if (dmReqList) {
+        dmReqList.addEventListener('click', (e) => {
+            const acc = e.target.closest('[data-req-accept]');
+            if (acc && socket) {
+                hapticFeedback('light');
+                socket.emit('accept dm request', { roomId: acc.dataset.reqAccept });
+                return;
+            }
+            const blk = e.target.closest('[data-req-block]');
+            if (blk && socket) {
+                hapticFeedback('medium');
+                socket.emit('decline dm request', { roomId: blk.dataset.reqBlock, block: true });
+            }
+        });
+    }
+
+    // Settings Safety & Privacy controls
+    if ($('toggle-dm-requests')) {
+        $('toggle-dm-requests').addEventListener('change', (e) => {
+            if (socket) socket.emit('set dm privacy', { mode: e.target.checked ? 'requests' : 'everyone' });
+        });
+    }
+    if ($('btn-open-blocked-users')) {
+        $('btn-open-blocked-users').onclick = () => {
+            if (socket) socket.emit('get safety state');
+            syncBlockedUI();
+            openModalAnimated($('blocked-users-modal'));
+        };
+    }
+    if ($('close-blocked-modal-btn')) $('close-blocked-modal-btn').onclick = () => closeModalAnimated($('blocked-users-modal'));
+    if ($('blocked-users-list')) {
+        $('blocked-users-list').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-unblock-uid]');
+            if (btn && btn.dataset.unblockUid && socket) {
+                socket.emit('unblock user', { targetUserId: btn.dataset.unblockUid });
+            }
+        });
+    }
+    if ($('btn-export-my-data')) {
+        $('btn-export-my-data').onclick = () => {
+            const stars = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && k.startsWith('starred_messages_')) {
+                    try { stars[k] = JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { }
+                }
+            }
+            const dump = {
+                exportedAt: new Date().toISOString(),
+                profile: currentUser || {},
+                safety: window.__kittSafety,
+                starredMessages: stars
+            };
+            const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'kittchat-my-data.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast('Exported your data JSON!');
+        };
+    }
+    if ($('btn-delete-account')) {
+        $('btn-delete-account').onclick = async () => {
+            const ok = window.confirm('Delete your KittChat profile, revoke push tokens & session keys, and clear local data? This cannot be undone.');
+            if (!ok) return;
+            try {
+                await fetch('/api/account/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: currentUser?.id || localStorage.getItem('chitchat_user_id'),
+                        authToken: localStorage.getItem('chitchat_auth_token')
+                    })
+                });
+            } catch (e) { }
+            localStorage.clear();
+            window.location.reload();
+        };
+    }
+
+    // Room Settings Safety & Creator Moderation controls
+    if ($('toggle-mute-room')) {
+        $('toggle-mute-room').addEventListener('change', (e) => {
+            if (!activeRoomId || !socket) return;
+            socket.emit(e.target.checked ? 'mute room' : 'unmute room', { roomId: activeRoomId });
+        });
+    }
+    if ($('toggle-room-lock')) {
+        $('toggle-room-lock').addEventListener('change', (e) => {
+            if (!activeRoomId || !socket) return;
+            socket.emit('room mod action', { roomId: activeRoomId, action: e.target.checked ? 'lock' : 'unlock' });
+        });
+    }
+    if ($('toggle-profanity-filter')) {
+        $('toggle-profanity-filter').addEventListener('change', (e) => {
+            if (!activeRoomId || !socket) return;
+            socket.emit('room mod action', { roomId: activeRoomId, action: 'set_profanity', value: e.target.checked });
+        });
+    }
+    if ($('select-slow-mode')) {
+        $('select-slow-mode').addEventListener('change', (e) => {
+            if (!activeRoomId || !socket) return;
+            socket.emit('room mod action', { roomId: activeRoomId, action: 'set_slow_mode', value: Number(e.target.value) });
+        });
+    }
+    if ($('select-disappear-timer')) {
+        $('select-disappear-timer').addEventListener('change', (e) => {
+            if (!activeRoomId || !socket) return;
+            socket.emit('room mod action', { roomId: activeRoomId, action: 'set_disappear', value: Number(e.target.value) });
+        });
+    }
+    if ($('btn-rotate-room-password')) {
+        $('btn-rotate-room-password').onclick = () => {
+            const inp = $('rotate-room-password-input');
+            const password = inp ? inp.value.trim() : '';
+            if (!password) return showToast('Enter a new room password first.');
+            if (activeRoomId && socket) {
+                socket.emit('room mod action', { roomId: activeRoomId, action: 'rotate_password', password });
+                if (inp) inp.value = '';
+            }
+        };
+    }
+    if ($('room-banned-list')) {
+        $('room-banned-list').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-unban-uid]');
+            if (btn && btn.dataset.unbanUid && activeRoomId && socket) {
+                socket.emit('room mod action', { roomId: activeRoomId, action: 'unban', targetUserId: btn.dataset.unbanUid });
+            }
+        });
+    }
+
+    // Photo Preview & View-Once Modal
+    window.__openMediaPreview = (dataUrl, fileName) => {
+        pendingMediaData = dataUrl;
+        pendingMediaName = fileName || 'photo.jpg';
+        pendingViewOnce = false;
+        const img = $('media-preview-img');
+        if (img) img.src = dataUrl;
+        const voBtn = $('toggle-view-once-btn');
+        if (voBtn) {
+            voBtn.classList.remove('active');
+            voBtn.setAttribute('aria-pressed', 'false');
+        }
+        openModalAnimated($('media-preview-modal'));
+    };
+    const closePreview = () => {
+        pendingMediaData = '';
+        pendingMediaName = '';
+        pendingViewOnce = false;
+        closeModalAnimated($('media-preview-modal'));
+    };
+    if ($('close-media-preview-btn')) $('close-media-preview-btn').onclick = closePreview;
+    if ($('cancel-media-preview-btn')) $('cancel-media-preview-btn').onclick = closePreview;
+    if ($('toggle-view-once-btn')) {
+        $('toggle-view-once-btn').onclick = () => {
+            pendingViewOnce = !pendingViewOnce;
+            $('toggle-view-once-btn').classList.toggle('active', pendingViewOnce);
+            $('toggle-view-once-btn').setAttribute('aria-pressed', String(pendingViewOnce));
+        };
+    }
+    if ($('confirm-send-media-btn')) {
+        $('confirm-send-media-btn').onclick = () => {
+            const dataToSend = pendingMediaData;
+            const nameToSend = pendingMediaName;
+            const vo = pendingViewOnce;
+            closePreview();
+            if (dataToSend) sendMediaMessage(dataToSend, false, nameToSend, vo);
+        };
+    }
+
+    // Tap View-Once card in chat
+    document.addEventListener('click', (e) => {
+        const voCard = e.target.closest('.view-once-card.ready');
+        if (!voCard) return;
+        const src = voCard.dataset.voSrc;
+        const msgId = sanitizeId(voCard.dataset.voMsgid || '');
+        if (!src || !msgId) return;
+        openLightboxModal(src, false);
+        if (socket) socket.emit('consume view once', { msgId });
+        voCard.className = 'view-once-card opened';
+        voCard.innerHTML = `<span class="vo-circle">✓</span><span>Opened</span>`;
+        voCard.removeAttribute('data-vo-src');
+    });
+
+    // External Link Safety Warning & Punycode Detector
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest('a[href]');
+        if (!link) return;
+        const href = link.getAttribute('href') || '';
+        if (!/^https?:\/\//i.test(href)) return;
+        let parsed;
+        try { parsed = new URL(href); } catch (err) { return; }
+        if (parsed.origin === window.location.origin) return;
+        e.preventDefault();
+        pendingExternalUrl = parsed.href;
+        const host = parsed.hostname;
+        const isHttp = parsed.protocol === 'http:';
+        const isPunycode = host.includes('xn--') || /[^\x00-\x7F]/.test(host);
+        const badge = $('link-warn-badge');
+        if (badge) {
+            badge.className = 'link-warn-badge';
+            if (isPunycode) {
+                badge.textContent = 'Warning: International / lookalike domain';
+                badge.classList.add('warn-danger');
+            } else if (isHttp) {
+                badge.textContent = 'Warning: Unencrypted HTTP connection';
+                badge.classList.add('warn-caution');
+            } else {
+                badge.textContent = 'External HTTPS link';
+                badge.classList.add('warn-safe');
+            }
+        }
+        if ($('link-warn-domain')) $('link-warn-domain').textContent = host;
+        if ($('link-warn-url')) $('link-warn-url').textContent = parsed.href;
+        openModalAnimated($('link-warning-modal'));
+    }, true);
+
+    if ($('cancel-link-warn-btn')) $('cancel-link-warn-btn').onclick = () => { pendingExternalUrl = ''; closeModalAnimated($('link-warning-modal')); };
+    if ($('confirm-link-warn-btn')) {
+        $('confirm-link-warn-btn').onclick = () => {
+            const url = pendingExternalUrl;
+            pendingExternalUrl = '';
+            closeModalAnimated($('link-warning-modal'));
+            if (url) window.open(url, '_blank', 'noopener,noreferrer');
+        };
+    }
+
+    // Server safety socket events
+    if (socket) {
+        socket.on('safety state', (state) => {
+            if (!state || typeof state !== 'object') return;
+            window.__kittSafety = {
+                blocked: Array.isArray(state.blocked) ? state.blocked : [],
+                mutedUsers: Array.isArray(state.mutedUsers) ? state.mutedUsers : [],
+                mutedRooms: Array.isArray(state.mutedRooms) ? state.mutedRooms : [],
+                dmPrivacy: state.dmPrivacy === 'requests' ? 'requests' : 'everyone'
+            };
+            if ($('toggle-dm-requests')) $('toggle-dm-requests').checked = (window.__kittSafety.dmPrivacy === 'requests');
+            syncBlockedUI();
+            syncRoomSafetyUI();
+            renderRoomList();
+        });
+        socket.on('safety notice', (msg) => { if (msg) showToast(String(msg)); });
+        socket.on('report submitted', (p) => {
+            showToast(`Report received (${p?.reportId || 'saved'}). Thank you for keeping KittChat safe!`);
+        });
+        socket.on('room mod updated', (mod) => {
+            if (!mod || typeof mod !== 'object') return;
+            // Preserve own creator state & bannedUsers list if broadcast stripped it
+            const prev = window.__activeRoomMod || {};
+            window.__activeRoomMod = {
+                ...mod,
+                isCreator: prev.isCreator || mod.isCreator,
+                bannedUsers: Array.isArray(mod.bannedUsers) && mod.isCreator ? mod.bannedUsers : (prev.bannedUsers || [])
+            };
+            syncRoomSafetyUI();
+            renderRoomSettingsMembers(currentRoomMembersCache);
+        });
+        socket.on('kicked from room', (info) => {
+            showToast(info?.banned ? `Banned from ${info.roomName || 'room'}.` : `Removed from ${info?.roomName || 'room'}.`, 4000);
+            if (roomSettingsScreen) roomSettingsScreen.classList.add('hidden');
+            if (chatScreen) chatScreen.classList.add('hidden');
+            activeRoomId = null;
+            if (roomListScreen) roomListScreen.classList.remove('hidden');
+        });
+        socket.on('view once consumed', (p) => {
+            const safeId = sanitizeId(p && p.id);
+            if (!safeId) return;
+            const li = document.getElementById(`msg-${safeId}`);
+            if (!li) return;
+            const card = li.querySelector('.view-once-card');
+            if (card) {
+                card.className = card.classList.contains('sent') ? 'view-once-card sent' : 'view-once-card opened';
+                card.innerHTML = card.classList.contains('sent')
+                    ? `<span class="vo-circle">1</span><span>Photo opened</span>`
+                    : `<span class="vo-circle">✓</span><span>Opened</span>`;
+            }
+        });
+        socket.on('message expired', (p) => {
+            const safeId = sanitizeId(p && p.id);
+            if (!safeId) return;
+            const li = document.getElementById(`msg-${safeId}`);
+            if (li) li.remove();
+        });
+    }
 })();
 
 
