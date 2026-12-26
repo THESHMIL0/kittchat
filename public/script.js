@@ -7565,14 +7565,20 @@ if (lightboxCloseBtn) {
         const grid = $('arcade-xox-grid');
         if (!grid) return;
         const g = state.xox;
+        const xLocked = state.aiThinking || g.turn !== 'X' || g.status !== 'in_progress';
+        grid.classList.toggle('is-locked', xLocked);
         grid.innerHTML = g.board.map((val, idx) => {
             const isWin = g.winLine.includes(idx);
             const valClass = val === 'X' ? 'val-x' : (val === 'O' ? 'val-o' : '');
             const markHtml = val
                 ? (typeof renderPencilMark === 'function' ? renderPencilMark(val, idx === g.lastIdx) : escapeHTML(val))
                 : '';
-            return `<button class="arcade-xox-cell ${val ? 'filled' : 'empty'} ${isWin ? 'winning-cell' : ''}" data-idx="${idx}" type="button" aria-label="Tic-Tac-Toe cell ${idx + 1}: ${val || 'Empty'}">${val ? `<span class="xox-symbol ${valClass}">${markHtml}</span>` : ''}</button>`;
+            const isDis = xLocked || !!val;
+            return `<button class="arcade-xox-cell ${val ? 'filled' : 'empty'} ${isWin ? 'winning-cell' : ''}" data-idx="${idx}" type="button" ${isDis ? 'disabled' : ''} aria-label="Tic-Tac-Toe cell ${idx + 1}: ${val || 'Empty'}">${val ? `<span class="xox-symbol ${valClass}">${markHtml}</span>` : ''}</button>`;
         }).join('');
+
+        const replay = $('play-ai-new-round-btn');
+        if (replay && state.game === 'xox') replay.classList.toggle('is-pulse', g.status !== 'in_progress');
 
         if (g.status === 'won') {
             setStatus(g.winner === 'X' ? 'Win' : 'AI Win', g.winner === 'X' ? 'win' : 'lose');
@@ -7585,13 +7591,13 @@ if (lightboxCloseBtn) {
         }
     }
 
-    function resetXoxArcade() {
-        clearPendingAi();
+    function resetXoxArcade(autoStart = true) {
+        if (autoStart) clearPendingAi();
         const starter = state.humanFirst ? 'X' : 'O';
         state.xox = { board: Array(9).fill(''), turn: starter, status: 'in_progress', winner: null, winLine: [], lastIdx: -1 };
-        renderXoxArcade();
-        if (starter === 'O') {
-            scheduleArcadeAiTurn();
+        if (autoStart) {
+            renderXoxArcade();
+            if (starter === 'O') scheduleArcadeAiTurn();
         }
     }
 
@@ -7779,6 +7785,8 @@ if (lightboxCloseBtn) {
         const grid = $('arcade-c4-grid');
         if (!grid) return;
         const g = state.c4;
+        const c4Locked = state.aiThinking || g.turn !== 1 || g.status !== 'in_progress';
+        grid.classList.toggle('is-locked', c4Locked);
         let html = '';
         for (let r = 0; r < C4_ROWS; r++) {
             for (let c = 0; c < C4_COLS; c++) {
@@ -7787,10 +7795,13 @@ if (lightboxCloseBtn) {
                 const isWin = g.winCells.includes(idx);
                 const discClass = val === 1 ? 'disc-you' : (val === 2 ? 'disc-ai' : '');
                 const dropClass = idx === g.lastIdx ? 'just-dropped' : '';
-                html += `<button class="arcade-c4-cell ${isWin ? 'winning-cell' : ''}" data-col="${c}" type="button" aria-label="Column ${c + 1}"><span class="c4-disc ${discClass} ${dropClass}"></span></button>`;
+                html += `<button class="arcade-c4-cell ${isWin ? 'winning-cell' : ''}" data-col="${c}" type="button" ${c4Locked ? 'disabled' : ''} aria-label="Column ${c + 1}"><span class="c4-disc ${discClass} ${dropClass}"></span></button>`;
             }
         }
         grid.innerHTML = html;
+
+        const replay = $('play-ai-new-round-btn');
+        if (replay && state.game === 'c4') replay.classList.toggle('is-pulse', g.status !== 'in_progress');
 
         if (g.status === 'won') {
             setStatus(g.winner === 1 ? 'Win' : 'AI Win', g.winner === 1 ? 'win' : 'lose');
@@ -7803,13 +7814,13 @@ if (lightboxCloseBtn) {
         }
     }
 
-    function resetC4Arcade() {
-        clearPendingAi();
+    function resetC4Arcade(autoStart = true) {
+        if (autoStart) clearPendingAi();
         const starter = state.humanFirst ? 1 : 2;
         state.c4 = { board: Array(C4_ROWS * C4_COLS).fill(0), turn: starter, status: 'in_progress', winner: 0, winCells: [], lastIdx: -1 };
-        renderC4Arcade();
-        if (starter === 2) {
-            scheduleArcadeAiTurn();
+        if (autoStart) {
+            renderC4Arcade();
+            if (starter === 2) scheduleArcadeAiTurn();
         }
     }
 
@@ -7819,7 +7830,7 @@ if (lightboxCloseBtn) {
         if (g.status !== 'in_progress' || g.turn !== 1) return;
         const r = findC4DropRow(g.board, col);
         if (r === -1) {
-            showToast('Column is full! Pick another column.', { type: 'game' });
+            showToast('Column full', { type: 'game' });
             return;
         }
         const idx = r * C4_COLS + col;
@@ -7918,10 +7929,15 @@ if (lightboxCloseBtn) {
             resEl.textContent = g.resultText;
             resEl.className = 'rps-round-result' + (tone ? ` tone-${tone}` : '');
         }
+        if (g.pulse) {
+            g.pulse = 0;
+        }
         document.querySelectorAll('.rps-choice-btn').forEach(btn => {
             btn.disabled = g.matchOver;
             btn.classList.toggle('is-picked', !!(g.youPick && btn.dataset.move === g.youPick));
         });
+        const replay = $('play-ai-new-round-btn');
+        if (replay && state.game === 'rps') replay.classList.toggle('is-pulse', g.matchOver);
         if (g.matchOver) {
             setStatus(g.you > g.ai ? 'Win' : 'AI Win', g.you > g.ai ? 'win' : 'lose');
         } else {
@@ -7929,14 +7945,15 @@ if (lightboxCloseBtn) {
         }
     }
 
-    function resetRpsArcade(keepHistory = true) {
+    function resetRpsArcade(keepHistory = true, autoRender = true) {
+        if (autoRender) clearPendingAi();
         const oldHist = keepHistory ? state.rps.history.slice(-20) : [];
         state.rps = {
             you: 0, ai: 0, ties: 0, round: 1, matchOver: false,
             history: oldHist, youPick: '', aiPick: '',
             resultText: '', resultTone: '', pulse: 0
         };
-        renderRpsArcade();
+        if (autoRender) renderRpsArcade();
     }
 
     function handleRpsChoice(move) {
@@ -8064,8 +8081,8 @@ if (lightboxCloseBtn) {
         if (!state.mem.known[val].includes(idx)) state.mem.known[val].push(idx);
     }
 
-    function resetMemArcade() {
-        clearPendingAi();
+    function resetMemArcade(autoStart = true) {
+        if (autoStart) clearPendingAi();
         const chosen = shuffleArr(MEM_STICKERS).slice(0, 8);
         state.mem = {
             deck: shuffleArr([...chosen, ...chosen]),
@@ -8075,26 +8092,34 @@ if (lightboxCloseBtn) {
             turn: state.humanFirst ? 'you' : 'ai',
             you: 0,
             ai: 0,
-            locked: false,
+            locked: !state.humanFirst,
             status: 'in_progress',
             timers: []
         };
-        const replay = $('play-ai-new-round-btn');
-        if (replay) replay.classList.remove('is-pulse');
-        renderMemArcade();
-        if (state.mem.turn === 'ai') scheduleMemAi();
+        if (autoStart) {
+            const replay = $('play-ai-new-round-btn');
+            if (replay) replay.classList.remove('is-pulse');
+            renderMemArcade();
+            if (state.mem.turn === 'ai') scheduleMemAi();
+        }
     }
 
     function renderMemArcade() {
         const grid = $('arcade-mem-grid');
         if (!grid) return;
-        if (!state.mem.deck.length) { resetMemArcade(); return; }
+        if (!state.mem.deck.length) { resetMemArcade(true); return; }
         const py = $('mem-pairs-you');
         const pa = $('mem-pairs-ai');
         if (py) py.textContent = String(state.mem.you);
         if (pa) pa.textContent = String(state.mem.ai);
 
         const m = state.mem;
+        const boardLocked = m.status !== 'in_progress' || m.locked || m.turn !== 'you' || m.flipped.length >= 2;
+        grid.classList.toggle('is-locked', boardLocked);
+
+        const replay = $('play-ai-new-round-btn');
+        if (replay && state.game === 'mem') replay.classList.toggle('is-pulse', m.status === 'over');
+
         if (m.status === 'over') {
             if (m.you > m.ai) setStatus('Win', 'win');
             else if (m.ai > m.you) setStatus('Bot', 'loss');
@@ -8112,7 +8137,7 @@ if (lightboxCloseBtn) {
                 return `<button class="mem-card" data-idx="${idx}" type="button" aria-label="Card ${idx + 1}"><span class="mem-card-face mem-card-back">${catBackSvg}</span><span class="mem-card-face mem-card-front"><img src="${src}" alt="${label}" loading="eager" draggable="false"></span></button>`;
             }).join('');
         }
-        // In-place class updates so 3D rotateY flips animate smoothly without flicker or DOM thrashing
+        // In-place class + disabled updates so 3D rotateY flips animate smoothly & bot turn blocks all taps
         Array.from(grid.children).forEach((btn, idx) => {
             const owner = m.matched[idx] || '';
             const isFlipped = m.flipped.includes(idx);
@@ -8121,6 +8146,7 @@ if (lightboxCloseBtn) {
             btn.classList.toggle('is-matched', !!owner);
             btn.classList.toggle('matched-you', owner === 'you');
             btn.classList.toggle('matched-ai', owner === 'ai');
+            btn.disabled = boardLocked || !!owner || isFlipped;
             btn.setAttribute('aria-label', owner || isFlipped ? label : `Card ${idx + 1}`);
         });
     }
@@ -8171,8 +8197,8 @@ if (lightboxCloseBtn) {
 
     function handleMemTap(idx) {
         const m = state.mem;
-        if (m.status !== 'in_progress' || m.locked || m.turn !== 'you') return;
-        if (m.matched[idx] || m.flipped.includes(idx)) return;
+        if (state.game !== 'mem' || m.status !== 'in_progress' || m.locked || m.turn !== 'you') return;
+        if (m.flipped.length >= 2 || m.matched[idx] || m.flipped.includes(idx)) return;
         try { playUiSound('tap'); hapticFeedback('light'); } catch (e) { }
         m.flipped.push(idx);
         rememberMemCard(idx);
@@ -8194,16 +8220,18 @@ if (lightboxCloseBtn) {
         const m = state.mem;
         if (m.status !== 'in_progress' || m.turn !== 'ai') return;
         m.locked = true;
+        m.flipped = [];
+        renderMemArcade();
         const gen = state.generation;
         const avail = [];
         for (let i = 0; i < m.deck.length; i++) if (!m.matched[i]) avail.push(i);
-        if (avail.length < 2) { m.locked = false; return; }
+        if (avail.length < 2) { m.locked = false; renderMemArcade(); return; }
 
         let pick1 = -1, pick2 = -1;
         // 1. Check known unmatched pair
         for (const val of Object.keys(m.known)) {
             const idxs = (m.known[val] || []).filter(i => !m.matched[i]);
-            if (idxs.length >= 2) { pick1 = idxs[0]; pick2 = idxs[1]; break; }
+            if (idxs.length >= 2 && idxs[0] !== idxs[1]) { pick1 = idxs[0]; pick2 = idxs[1]; break; }
         }
         // 2. Otherwise pick unknown card first
         if (pick1 === -1) {
@@ -8212,11 +8240,11 @@ if (lightboxCloseBtn) {
             pick1 = pool[Math.floor(Math.random() * pool.length)];
         }
         const t1 = setTimeout(() => {
-            if (gen !== state.generation) return;
+            if (gen !== state.generation || state.game !== 'mem') return;
             m.flipped = [pick1];
             rememberMemCard(pick1);
             renderMemArcade();
-            if (pick2 === -1) {
+            if (pick2 === -1 || pick2 === pick1) {
                 const twins = (m.known[m.deck[pick1]] || []).filter(i => i !== pick1 && !m.matched[i]);
                 if (twins.length) pick2 = twins[0];
                 else {
@@ -8225,12 +8253,12 @@ if (lightboxCloseBtn) {
                 }
             }
             const t2 = setTimeout(() => {
-                if (gen !== state.generation) return;
-                m.flipped.push(pick2);
+                if (gen !== state.generation || state.game !== 'mem') return;
+                m.flipped = [pick1, pick2];
                 rememberMemCard(pick2);
                 renderMemArcade();
                 const t3 = setTimeout(() => {
-                    if (gen !== state.generation) return;
+                    if (gen !== state.generation || state.game !== 'mem') return;
                     resolveMemPair();
                 }, 420);
                 m.timers.push(t3);
@@ -8377,6 +8405,8 @@ if (lightboxCloseBtn) {
         if (g.board.every(v => v === 0)) { reset2048Arcade(); return; }
         const undoBtn = $('play-ai-undo-btn');
         if (undoBtn) undoBtn.disabled = !g.prevBoard;
+        const replay = $('play-ai-new-round-btn');
+        if (replay && state.game === '2048') replay.classList.toggle('is-pulse', g.over);
         setStatus(g.over ? 'Over' : '2048', g.over ? 'loss' : '');
         updateScoresUI();
 
@@ -8433,12 +8463,16 @@ if (lightboxCloseBtn) {
         const s = state.sim;
         const playIcon = $('sim-play-icon');
         const badge = $('sim-level-badge');
+        const simGrid = $('arcade-sim-grid');
         const showPlay = s.phase === 'idle' || s.phase === 'over';
         if (playIcon) playIcon.classList.toggle('hidden', !showPlay);
         if (badge) {
             badge.classList.toggle('hidden', showPlay);
             badge.textContent = String(Math.max(1, s.level));
         }
+        if (simGrid) simGrid.classList.toggle('is-locked', s.phase === 'playing' || s.phase === 'over');
+        const replay = $('play-ai-new-round-btn');
+        if (replay && state.game === 'sim') replay.classList.toggle('is-pulse', s.phase === 'over');
         if (s.phase === 'idle') setStatus('Play', '');
         else if (s.phase === 'playing') setStatus('Watch', 'ai');
         else if (s.phase === 'input') setStatus('Go', 'win');
@@ -8494,7 +8528,8 @@ if (lightboxCloseBtn) {
 
     function handleSimPadTap(padIdx) {
         const s = state.sim;
-        if (s.phase === 'idle' || s.phase === 'over') {
+        if (state.game !== 'sim') return;
+        if (s.phase === 'idle') {
             startSimGame();
             return;
         }
@@ -8571,12 +8606,45 @@ if (lightboxCloseBtn) {
         if (undoBtn) undoBtn.classList.toggle('hidden', gameKey !== '2048');
 
         updateScoresUI();
-        if (gameKey === 'xox') renderXoxArcade();
-        else if (gameKey === 'c4') renderC4Arcade();
-        else if (gameKey === 'rps') renderRpsArcade();
-        else if (gameKey === 'mem') renderMemArcade();
-        else if (gameKey === '2048') render2048Arcade();
-        else if (gameKey === 'sim') renderSimUI();
+        if (gameKey === 'xox') {
+            renderXoxArcade();
+            if (state.xox.status === 'in_progress' && state.xox.turn === 'O') scheduleArcadeAiTurn();
+        } else if (gameKey === 'c4') {
+            renderC4Arcade();
+            if (state.c4.status === 'in_progress' && state.c4.turn === 2) scheduleArcadeAiTurn();
+        } else if (gameKey === 'rps') {
+            renderRpsArcade();
+        } else if (gameKey === 'mem') {
+            const m = state.mem;
+            if (!m.deck.length) {
+                resetMemArcade(true);
+            } else {
+                // Recover cleanly if user switched away mid-flip or mid-AI-turn
+                if (m.status === 'in_progress' && m.flipped.length === 2) {
+                    const [a, b] = m.flipped;
+                    if (m.deck[a] === m.deck[b]) {
+                        m.matched[a] = m.turn;
+                        m.matched[b] = m.turn;
+                        if (m.turn === 'you') m.you++;
+                        else m.ai++;
+                        if (Object.keys(m.matched).length === m.deck.length) m.status = 'over';
+                    } else {
+                        m.turn = m.turn === 'you' ? 'ai' : 'you';
+                    }
+                    m.flipped = [];
+                } else if (m.status === 'in_progress' && m.turn === 'ai') {
+                    m.flipped = [];
+                }
+                m.locked = m.status === 'in_progress' && m.turn === 'ai';
+                renderMemArcade();
+                if (m.status === 'in_progress' && m.turn === 'ai') scheduleMemAi();
+            }
+        } else if (gameKey === '2048') {
+            render2048Arcade();
+        } else if (gameKey === 'sim') {
+            renderSimUI();
+            if (state.sim.phase === 'playing' && state.sim.seq.length) playSimSequence();
+        }
     }
 
     window.initPlayWithAiArcade = function initPlayWithAiArcade() {
@@ -8609,9 +8677,13 @@ if (lightboxCloseBtn) {
                 starterBtn.title = state.humanFirst ? 'You first' : 'AI first';
                 starterBtn.setAttribute('aria-label', state.humanFirst ? 'You go first' : 'AI goes first');
                 starterBtn.classList.toggle('ai-first', !state.humanFirst);
-                if (state.game === 'xox') resetXoxArcade();
-                else if (state.game === 'c4') resetC4Arcade();
-                else if (state.game === 'mem') resetMemArcade();
+                // Keep untouched games in sync with the new starter choice
+                if (state.game === 'xox') resetXoxArcade(true);
+                else if (state.xox.board.every(v => !v)) resetXoxArcade(false);
+                if (state.game === 'c4') resetC4Arcade(true);
+                else if (state.c4.board.every(v => v === 0)) resetC4Arcade(false);
+                if (state.game === 'mem') resetMemArcade(true);
+                else if (state.mem.you === 0 && state.mem.ai === 0 && state.mem.flipped.length === 0) resetMemArcade(false);
             });
         }
 
@@ -8622,10 +8694,10 @@ if (lightboxCloseBtn) {
         if (newRoundBtn) {
             newRoundBtn.addEventListener('click', () => {
                 hapticFeedback('light');
-                if (state.game === 'xox') resetXoxArcade();
-                else if (state.game === 'c4') resetC4Arcade();
-                else if (state.game === 'rps') resetRpsArcade(true);
-                else if (state.game === 'mem') resetMemArcade();
+                if (state.game === 'xox') resetXoxArcade(true);
+                else if (state.game === 'c4') resetC4Arcade(true);
+                else if (state.game === 'rps') resetRpsArcade(true, true);
+                else if (state.game === 'mem') resetMemArcade(true);
                 else if (state.game === '2048') reset2048Arcade();
                 else if (state.game === 'sim') startSimGame();
             });
@@ -8644,11 +8716,12 @@ if (lightboxCloseBtn) {
                     saveBest(BEST_SIM_KEY, 0);
                     resetSimArcade();
                 } else {
+                    clearPendingAi();
                     state.scores = { you: 0, draws: 0, ai: 0 };
-                    resetXoxArcade();
-                    resetC4Arcade();
-                    resetRpsArcade(false);
-                    resetMemArcade();
+                    resetXoxArcade(false);
+                    resetC4Arcade(false);
+                    resetRpsArcade(false, false);
+                    resetMemArcade(false);
                 }
                 updateScoresUI();
                 switchArcadeGame(state.game);
@@ -8697,6 +8770,7 @@ if (lightboxCloseBtn) {
             let sx = 0, sy = 0, tracking = false;
             g2048Grid.addEventListener('pointerdown', (e) => {
                 sx = e.clientX; sy = e.clientY; tracking = true;
+                try { g2048Grid.setPointerCapture(e.pointerId); } catch (err) { }
             });
             const endSwipe = (e) => {
                 if (!tracking) return;
@@ -8711,6 +8785,8 @@ if (lightboxCloseBtn) {
         }
         document.addEventListener('keydown', (e) => {
             if (state.game !== '2048') return;
+            const rls = $('room-list-screen');
+            if (!rls || rls.classList.contains('hidden')) return;
             const panel = $('play-ai-panel');
             if (!panel || panel.classList.contains('hidden')) return;
             const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();

@@ -12141,6 +12141,17 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     animation: replayPulse 1.4s ease-in-out infinite;
 }
 
+.arcade-xox-grid.is-locked,
+.arcade-c4-grid.is-locked,
+.arcade-mem-grid.is-locked,
+.arcade-sim-grid.is-locked {
+    pointer-events: none;
+}
+
+.arcade-mem-grid.is-locked .mem-card:not(.is-flipped):not(.is-matched) .mem-card-back {
+    opacity: 0.82;
+}
+
 @keyframes replayPulse {
     0%, 100% { transform: scale(1); }
     50% { transform: scale(1.09); }
