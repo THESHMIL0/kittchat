@@ -10437,3 +10437,276 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     color: #f87171;
 }
 
+/* ====================================
+   MINIMAL CARDLESS LOBBY & LOGO TABS
+==================================== */
+.lobby-header {
+    background: transparent !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+    padding: 14px 18px 6px !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+.lobby-user-profile-trigger {
+    width: 40px !important;
+    height: 40px !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.lobby-user-avatar-img {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+    border: 1.5px solid var(--accent) !important;
+}
+
+.lobby-user-online-pulse {
+    width: 10px !important;
+    height: 10px !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    border: 2px solid var(--bg-primary) !important;
+    box-shadow: none !important;
+}
+
+.lobby-title {
+    font-size: 20px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.025em !important;
+}
+
+.lobby-status-pill {
+    display: none !important;
+}
+
+#btn-theme-cycle,
+#settings-btn {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: background-color 0.18s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+#btn-theme-cycle:hover,
+#settings-btn:hover {
+    background: var(--input-bg) !important;
+    transform: scale(1.06);
+}
+
+#btn-theme-cycle:active,
+#settings-btn:active {
+    transform: scale(0.92);
+}
+
+/* Pure Logo Navigation Dock */
+.lobby-tabs-bar {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 20px !important;
+    padding: 8px 18px 14px !important;
+    border-bottom: none !important;
+    background: transparent !important;
+}
+
+.lobby-tab-btn {
+    position: relative !important;
+    flex: 0 0 auto !important;
+    width: 56px !important;
+    height: 44px !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 16px !important;
+    background: transparent !important;
+    color: var(--text-secondary) !important;
+    opacity: 0.62 !important;
+    box-shadow: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease !important;
+}
+
+.lobby-tab-btn:hover {
+    opacity: 0.92 !important;
+    background: var(--input-bg) !important;
+}
+
+.lobby-tab-btn:active {
+    transform: scale(0.92) !important;
+}
+
+.lobby-tab-btn.active {
+    opacity: 1 !important;
+    background: var(--accent) !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 20px -8px var(--accent) !important;
+    transform: translateY(-1px) !important;
+}
+
+.lobby-tab-btn.active .cat-pad-halo {
+    opacity: 0 !important;
+}
+
+.lobby-tab-btn.active .cat-pad-body {
+    fill: #ffffff !important;
+}
+
+.lobby-tab-btn.active .cat-pad-ear-inner,
+.lobby-tab-btn.active .cat-pad-cutout {
+    fill: var(--accent) !important;
+}
+
+[data-theme="dark"] .lobby-tab-btn.active {
+    background: #ffffff !important;
+    color: #09090b !important;
+    box-shadow: 0 8px 20px -10px rgba(255, 255, 255, 0.35) !important;
+}
+
+[data-theme="dark"] .lobby-tab-btn.active .cat-pad-body {
+    fill: #09090b !important;
+}
+
+[data-theme="dark"] .lobby-tab-btn.active .cat-pad-ear-inner,
+[data-theme="dark"] .lobby-tab-btn.active .cat-pad-cutout {
+    fill: #ffffff !important;
+}
+
+.lobby-tab-badge {
+    position: absolute !important;
+    top: 4px !important;
+    right: 6px !important;
+    min-width: 16px !important;
+    height: 16px !important;
+    padding: 0 4px !important;
+    font-size: 9.5px !important;
+}
+
+/* Frameless Seamless Room & DM Rows (No Card Boxes) */
+.rooms-container {
+    padding: 4px 12px 92px !important;
+}
+
+#rooms-ul,
+#dm-threads-ul {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.room-card-item,
+.dm-thread-item {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 16px !important;
+    padding: 11px 10px !important;
+    gap: 13px !important;
+    transform: none !important;
+    transition: background-color 0.16s ease !important;
+}
+
+.room-card-item:hover,
+.dm-thread-item:hover {
+    background: var(--input-bg) !important;
+    border: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+.room-card-item:active,
+.dm-thread-item:active {
+    background: var(--shadow-color) !important;
+    transform: scale(0.99) !important;
+}
+
+.room-avatar-box {
+    width: 48px !important;
+    height: 48px !important;
+    border-radius: 16px !important;
+    box-shadow: none !important;
+    border: none !important;
+}
+
+.room-avatar-img {
+    border-radius: 16px !important;
+}
+
+.room-status-dot {
+    width: 10px !important;
+    height: 10px !important;
+    right: -1px !important;
+    bottom: -1px !important;
+    border: 2px solid var(--bg-primary) !important;
+    box-shadow: none !important;
+}
+
+.room-card-name {
+    font-size: 15.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em !important;
+}
+
+.room-card-subtitle {
+    font-size: 12.5px !important;
+    opacity: 0.72 !important;
+}
+
+.room-chevron {
+    opacity: 0.28 !important;
+    background: transparent !important;
+}
+
+.room-card-item:hover .room-chevron {
+    opacity: 0.65 !important;
+}
+
+/* DM Tab Minimal Harmony */
+.dm-search-wrap {
+    border: none !important;
+    background: var(--input-bg) !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+}
+
+.dm-request-card {
+    border: none !important;
+    background: var(--input-bg) !important;
+}
+
+.dm-person-avatar-ring {
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.empty-rooms-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Clean Circular Floating + Orb */
+.fab-btn {
+    width: 54px !important;
+    height: 54px !important;
+    border-radius: 50% !important;
+    border: none !important;
+    box-shadow: 0 12px 26px -8px var(--accent) !important;
+}
+
+[data-theme="dark"] .fab-btn {
+    background: #ffffff !important;
+    color: #09090b !important;
+    box-shadow: 0 12px 26px -10px rgba(255, 255, 255, 0.35) !important;
+}
+

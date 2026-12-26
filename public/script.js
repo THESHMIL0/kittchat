@@ -2443,10 +2443,10 @@ function renderRoomList() {
 
             const isMutedRoom = Array.isArray(window.__kittSafety?.mutedRooms) && window.__kittSafety.mutedRooms.includes(room.id);
             const subtitleParts = [];
-            subtitleParts.push(room.isPrivate ? 'Passcode protected room' : 'Public group • Tap to join chat');
+            subtitleParts.push(room.isPrivate ? 'Private' : 'Public');
             if (room.isLocked) subtitleParts.push('Locked');
-            if (room.slowModeSec > 0) subtitleParts.push(`${room.slowModeSec}s slow`);
-            const subtitleText = subtitleParts.join(' • ');
+            if (room.slowModeSec > 0) subtitleParts.push(`${room.slowModeSec}s`);
+            const subtitleText = subtitleParts.join(' · ');
 
             li.innerHTML = `
                 <div class="room-avatar-box">
