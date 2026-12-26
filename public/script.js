@@ -4072,8 +4072,7 @@ function sendMessage() {
         input.dispatchEvent(new Event('input', { bubbles: true }));
     } catch (e) { }
     setSendBtnState('mic');
-    replyingTo = null;
-    if (replyPreviewContainer) replyPreviewContainer.classList.add('hidden');
+    clearReply();
 }
 
 // ==========================
@@ -4258,6 +4257,8 @@ function openMsgOptionsModal() {
 }
 
 let pressTimer;
+let suppressMediaClickUntil = 0;
+
 messages.addEventListener('touchstart', (e) => {
     if (e.target.closest('.poll-card') || e.target.closest('.custom-audio-player') || e.target.classList.contains('chat-image') || e.target.classList.contains('chat-video') || e.target.classList.contains('avatar-small')) return;
     const li = e.target.closest('li.my-message, li.other-message'); if (!li) return;
@@ -4273,7 +4274,8 @@ messages.addEventListener('touchstart', (e) => {
     }, 500);
 }, { passive: true });
 messages.addEventListener('touchend', () => clearTimeout(pressTimer));
-messages.addEventListener('touchmove', () => clearTimeout(pressTimer));
+messages.addEventListener('touchcancel', () => clearTimeout(pressTimer));
+messages.addEventListener('touchmove', () => clearTimeout(pressTimer), { passive: true });
 
 // Desktop right-click message context menu
 messages.addEventListener('contextmenu', (e) => {
@@ -4295,6 +4297,11 @@ messages.addEventListener('contextmenu', (e) => {
     }
     openMsgOptionsModal();
 });
+
+function clearReply() {
+    replyingTo = null;
+    if (replyPreviewContainer) replyPreviewContainer.classList.add('hidden');
+}
 
 function triggerReplyForMessage(li) {
     if (!li) return;
@@ -4323,28 +4330,143 @@ function triggerReplyForMessage(li) {
     input.focus();
 }
 
-let touchStartX = 0; let touchCurrentX = 0; let swipedElement = null;
+let swipeState = null;
+
+function cleanupSwipeVisuals(state, triggerReply) {
+    if (!state) return;
+    const { li, moveTarget, badge, axis, lastX, startX } = state;
+    const dx = lastX - startX;
+    const absDx = Math.abs(dx);
+
+    if (axis === 'x' && absDx > 8) {
+        suppressMediaClickUntil = Date.now() + 340;
+    }
+
+    if (moveTarget) {
+        moveTarget.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
+        moveTarget.style.transform = 'translateX(0px)';
+        setTimeout(() => {
+            if (moveTarget) {
+                moveTarget.style.transition = '';
+                moveTarget.style.willChange = '';
+                if (moveTarget.style.transform === 'translateX(0px)') {
+                    moveTarget.style.transform = '';
+                }
+            }
+        }, 250);
+    }
+
+    if (badge) {
+        badge.classList.add('fade-out');
+        setTimeout(() => {
+            if (badge && badge.parentNode) badge.remove();
+        }, 200);
+    }
+
+    if (triggerReply && axis === 'x' && absDx >= 42 && li) {
+        triggerReplyForMessage(li);
+    }
+}
+
 messages.addEventListener('touchstart', (e) => {
-    if (e.target.closest('.poll-card') || e.target.closest('.custom-audio-player') || e.target.classList.contains('chat-image') || e.target.classList.contains('chat-video')) return;
-    const li = e.target.closest('li.my-message, li.other-message'); if (!li) return;
-    touchStartX = e.touches[0].clientX; swipedElement = li; swipedElement.style.transition = 'none';
+    if (!e.touches || e.touches.length !== 1) return;
+    if (e.target.closest('button, input, textarea, select')) return;
+    const li = e.target.closest('li.my-message, li.other-message');
+    if (!li) return;
+
+    // Clear entrance animation so inline transform can animate freely immediately
+    li.classList.remove('msg-enter');
+
+    const moveTarget = li.querySelector('.msg-content-wrapper') || li;
+    moveTarget.style.transition = 'none';
+    moveTarget.style.willChange = 'transform';
+
+    swipeState = {
+        li,
+        moveTarget,
+        badge: null,
+        side: null,
+        startX: e.touches[0].clientX,
+        startY: e.touches[0].clientY,
+        lastX: e.touches[0].clientX,
+        lastY: e.touches[0].clientY,
+        axis: null,
+        didHaptic: false
+    };
 }, { passive: true });
 
 messages.addEventListener('touchmove', (e) => {
-    if (!swipedElement) return;
-    touchCurrentX = e.touches[0].clientX; const diffX = touchCurrentX - touchStartX;
-    if (diffX > 10 && diffX < 80) swipedElement.style.transform = `translateX(${diffX}px)`;
-}, { passive: true });
+    if (!swipeState || !e.touches || e.touches.length !== 1) return;
+    const x = e.touches[0].clientX;
+    const y = e.touches[0].clientY;
+    swipeState.lastX = x;
+    swipeState.lastY = y;
+
+    const dx = x - swipeState.startX;
+    const dy = y - swipeState.startY;
+    const absDx = Math.abs(dx);
+    const absDy = Math.abs(dy);
+
+    if (!swipeState.axis) {
+        if (absDx < 8 && absDy < 8) return;
+        if (absDx > absDy * 1.15) {
+            swipeState.axis = 'x';
+            clearTimeout(pressTimer);
+        } else {
+            swipeState.axis = 'y';
+            return;
+        }
+    }
+
+    if (swipeState.axis !== 'x') return;
+
+    // Lock horizontal drag so mobile browser vertical pan/touchcancel doesn't kill the swipe mid-gesture
+    if (e.cancelable) e.preventDefault();
+    clearTimeout(pressTimer);
+
+    const side = dx >= 0 ? 'left' : 'right';
+    const clampedAbs = absDx <= 54 ? absDx : 54 + (absDx - 54) * 0.25;
+    const offset = Math.min(74, clampedAbs) * (dx >= 0 ? 1 : -1);
+
+    swipeState.moveTarget.style.transform = `translateX(${offset.toFixed(1)}px)`;
+
+    if (!swipeState.badge || swipeState.side !== side) {
+        if (swipeState.badge && swipeState.badge.parentNode) swipeState.badge.remove();
+        const badge = document.createElement('span');
+        badge.className = `swipe-reply-badge swipe-side-${side}`;
+        badge.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>`;
+        swipeState.li.appendChild(badge);
+        swipeState.badge = badge;
+        swipeState.side = side;
+    }
+
+    const progress = Math.min(1, absDx / 42);
+    swipeState.badge.style.opacity = String(Math.max(0.18, progress));
+    swipeState.badge.style.setProperty('--swipe-scale', (0.55 + progress * 0.45).toFixed(2));
+
+    if (absDx >= 42) {
+        swipeState.badge.classList.add('is-ready');
+        if (!swipeState.didHaptic) {
+            swipeState.didHaptic = true;
+            hapticFeedback('light');
+        }
+    } else {
+        swipeState.badge.classList.remove('is-ready');
+    }
+}, { passive: false });
 
 messages.addEventListener('touchend', () => {
-    if (!swipedElement) return;
-    const diffX = touchCurrentX - touchStartX;
-    swipedElement.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)';
-    swipedElement.style.transform = `translateX(0px)`;
-    if (diffX > 45) {
-        triggerReplyForMessage(swipedElement);
-    }
-    swipedElement = null; touchStartX = 0; touchCurrentX = 0;
+    if (!swipeState) return;
+    const current = swipeState;
+    swipeState = null;
+    cleanupSwipeVisuals(current, true);
+});
+
+messages.addEventListener('touchcancel', () => {
+    if (!swipeState) return;
+    const current = swipeState;
+    swipeState = null;
+    cleanupSwipeVisuals(current, false);
 });
 
 document.querySelectorAll('.react-btn').forEach(btn => {
@@ -4466,7 +4588,7 @@ if (optReply) optReply.onclick = () => {
 };
 
 const cancelReplyBtn = document.getElementById('cancel-reply-btn');
-if (cancelReplyBtn) cancelReplyBtn.onclick = () => { replyingTo = null; if (replyPreviewContainer) replyPreviewContainer.classList.add('hidden'); };
+if (cancelReplyBtn) cancelReplyBtn.onclick = clearReply;
 
 const unpinBtn = document.getElementById('unpin-btn');
 if (unpinBtn) unpinBtn.onclick = () => { if (socket) socket.emit('unpin message'); };
@@ -5624,7 +5746,11 @@ function displayMessage(data, isHistory) {
     if (isStacked) li.classList.add('stacked');
     if (data.isGhost) li.classList.add('ghost-message');
     if (data.xox) li.classList.add('xox-message');
-    if (!isHistory && !prefersReducedMotion()) li.classList.add('msg-enter');
+    if (!isHistory && !prefersReducedMotion()) {
+        li.classList.add('msg-enter');
+        li.addEventListener('animationend', () => li.classList.remove('msg-enter'), { once: true });
+        setTimeout(() => { if (li) li.classList.remove('msg-enter'); }, 350);
+    }
     const hasMsgMedia = !!(data.uploadedImage || data.image);
     const hasMsgText = !!((data.text && String(data.text).trim().length > 0) || (data.message && String(data.message).trim().length > 0));
     if (hasMsgMedia && !data.isAudio && !hasMsgText) li.classList.add('media-only-message');
@@ -5817,7 +5943,10 @@ document.getElementById('messages').addEventListener('click', (e) => {
         return;
     }
 
-    if (e.target.classList.contains('chat-image')) { openLightboxModal(e.target.src); }
+    if (e.target.classList.contains('chat-image')) {
+        if (Date.now() < suppressMediaClickUntil) return;
+        openLightboxModal(e.target.src);
+    }
     if (e.target.classList.contains('avatar-small')) {
         const friendName = e.target.dataset.name || '';
         const friendUid = e.target.dataset.userid || '';

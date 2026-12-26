@@ -1961,8 +1961,8 @@ input {
 .msg-bubble-media-only,
 .msg-bubble:has(> .chat-image),
 .msg-bubble:has(> .chat-video),
-.msg-bubble:has(.chat-image):not(:has(.message-text)):not(:has(.reply-quote-box)),
-.msg-bubble:has(.chat-video):not(:has(.message-text)):not(:has(.reply-quote-box)),
+.msg-bubble:has(.chat-image):not(:has(.message-text)):not(:has(.replied-to)),
+.msg-bubble:has(.chat-video):not(:has(.message-text)):not(:has(.replied-to)),
 li:has(.chat-image:only-child) .msg-bubble,
 li:has(.chat-video:only-child) .msg-bubble {
     background: transparent !important;
@@ -1970,9 +1970,11 @@ li:has(.chat-video:only-child) .msg-bubble {
     box-shadow: none !important;
     padding: 0 !important;
     border-radius: 16px;
-    overflow: hidden;
+    overflow: visible;
     position: relative;
-    display: inline-block;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
 }
 
 /* Ensure picture has clean rounded corners without any border, box, or shadow */
@@ -2012,48 +2014,46 @@ li:has(.chat-video:only-child) .msg-bubble {
     padding: 10px;
 }
 
-/* Floating timestamp & tick overlay on borderless photos (WhatsApp/Telegram style) */
+/* Clean timestamp & tick row directly beneath borderless photos (zero blur/shade over photo) */
 .media-only-message .meta-row,
 .msg-bubble-media-only .meta-row,
-.msg-bubble:has(.chat-image):not(:has(.message-text)) .meta-row,
-.msg-bubble:has(.chat-video):not(:has(.message-text)) .meta-row {
-    position: absolute;
-    bottom: 6px;
-    right: 8px;
-    margin: 0;
-    background: rgba(0, 0, 0, 0.52);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    color: #ffffff !important;
-    padding: 2.5px 8px;
-    border-radius: 12px;
-    font-size: 10.5px;
-    z-index: 2;
-    pointer-events: none;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+.msg-bubble:has(.chat-image):not(:has(.message-text)):not(:has(.replied-to)) .meta-row,
+.msg-bubble:has(.chat-video):not(:has(.message-text)):not(:has(.replied-to)) .meta-row {
+    position: static;
+    top: auto;
+    bottom: auto;
+    right: auto;
+    left: auto;
+    margin: 6px 4px 2px 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: var(--text-secondary);
+    padding: 1px 2px;
+    border-radius: 0;
+    font-size: 11px;
+    line-height: 1.3;
+    z-index: 1;
+    pointer-events: auto;
+    box-shadow: none;
     float: none;
+    align-self: flex-end;
 }
 
 .media-only-message .meta-row span,
-.msg-bubble-media-only .meta-row span,
-.msg-bubble:has(.chat-image):not(:has(.message-text)) .meta-row span,
-.msg-bubble:has(.chat-video):not(:has(.message-text)) .meta-row span {
-    color: #ffffff !important;
+.msg-bubble-media-only .meta-row span {
+    color: var(--text-secondary);
 }
 
 .media-only-message .ticks,
-.msg-bubble-media-only .ticks,
-.msg-bubble:has(.chat-image):not(:has(.message-text)) .ticks,
-.msg-bubble:has(.chat-video):not(:has(.message-text)) .ticks {
-    color: #ffffff !important;
-    opacity: 0.95;
+.msg-bubble-media-only .ticks {
+    color: var(--text-secondary);
+    opacity: 0.78;
 }
 
 .media-only-message .ticks.read,
-.msg-bubble-media-only .ticks.read,
-.msg-bubble:has(.chat-image):not(:has(.message-text)) .ticks.read,
-.msg-bubble:has(.chat-video):not(:has(.message-text)) .ticks.read {
-    color: #38bdf8 !important;
+.msg-bubble-media-only .ticks.read {
+    color: var(--tick-read, var(--accent));
 }
 
 .sender-name {
@@ -9385,5 +9385,59 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     width: 100%;
     padding: 11px 16px !important;
     border-radius: 14px !important;
+}
+
+/* Swipe-to-Reply Visual Spring Badge */
+.swipe-reply-badge {
+    position: absolute;
+    top: 50%;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--header-card-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 4;
+    transform: translateY(-50%) scale(var(--swipe-scale, 0.7));
+    transition: opacity 0.16s ease, background-color 0.16s ease, color 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.other-message .swipe-reply-badge.swipe-side-left {
+    left: 4px;
+}
+
+.my-message .swipe-reply-badge.swipe-side-left {
+    left: -40px;
+}
+
+.my-message .swipe-reply-badge.swipe-side-right {
+    right: 4px;
+}
+
+.other-message .swipe-reply-badge.swipe-side-right {
+    right: -40px;
+}
+
+.swipe-reply-badge.is-ready {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: transparent;
+    transform: translateY(-50%) scale(1.12);
+    box-shadow: 0 4px 14px var(--shadow-color);
+}
+
+[data-theme="dark"] .swipe-reply-badge.is-ready {
+    background: #ffffff;
+    color: #09090b;
+}
+
+.swipe-reply-badge.fade-out {
+    opacity: 0 !important;
+    transform: translateY(-50%) scale(0.5);
 }
 
