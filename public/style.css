@@ -10720,3 +10720,203 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     box-shadow: 0 12px 26px -10px rgba(255, 255, 255, 0.35) !important;
 }
 
+/* ====================================
+   CLEAN MINIMAL DIRECT TAB & SETTINGS
+==================================== */
+/* Direct Tab */
+#dm-tab-panel .dm-search-wrap {
+    height: 40px !important;
+    padding: 0 14px !important;
+    margin-bottom: 14px !important;
+    border: none !important;
+    background: var(--input-bg) !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+}
+
+#dm-tab-panel #dm-search-input {
+    border: none !important;
+    background: transparent !important;
+    font-size: 14px !important;
+}
+
+#dm-tab-panel .dm-section-label:not(.dm-requests-label) {
+    display: none !important;
+}
+
+#dm-tab-panel .dm-people-section {
+    margin-bottom: 10px !important;
+}
+
+#dm-tab-panel .dm-thread-item .room-avatar-box,
+#dm-tab-panel .dm-thread-item .room-avatar-img,
+#dm-tab-panel .dm-avatar-box,
+#dm-tab-panel .dm-avatar-box .room-avatar-img {
+    border-radius: 50% !important;
+}
+
+#dm-tab-panel .dm-thread-item .room-chevron {
+    opacity: 0.2 !important;
+}
+
+/* Seamless Minimal Settings & Room Settings */
+.settings-clean-header {
+    background: transparent !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    padding: 14px 16px 6px !important;
+}
+
+#settings-screen .clean-profile-tile {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+    padding: 10px 6px 18px !important;
+}
+
+#settings-screen .clean-card,
+#room-settings-screen .clean-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+#settings-screen .clean-group,
+#room-settings-screen .clean-group {
+    margin-bottom: 18px !important;
+}
+
+#settings-screen .clean-group-label,
+#room-settings-screen .clean-group-label {
+    font-size: 11px !important;
+    letter-spacing: 0.08em !important;
+    opacity: 0.55 !important;
+    padding: 0 6px 4px !important;
+}
+
+#settings-screen .clean-row,
+#room-settings-screen .clean-row {
+    border: none !important;
+    border-bottom: none !important;
+    border-radius: 14px !important;
+    padding: 12px 6px !important;
+    min-height: 48px !important;
+    transition: background-color 0.16s ease !important;
+}
+
+#settings-screen .clean-row-clickable:hover,
+#room-settings-screen .clean-row-clickable:hover {
+    background: var(--input-bg) !important;
+}
+
+/* Hide static verbose helper lines; keep dynamic live status texts concise */
+#settings-screen .clean-sublabel:not(#notif-permission-status-text):not(#biometric-status-text):not(#storage-usage-text) {
+    display: none !important;
+}
+
+#settings-screen #storage-usage-text {
+    display: block !important;
+    font-size: 11.5px !important;
+    opacity: 0.65 !important;
+}
+
+/* Pure Icon-Only Theme Circles (inline on Theme row) */
+#settings-screen .clean-theme-row {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+}
+
+.clean-theme-segmented {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 8px !important;
+    width: auto !important;
+    flex: 0 0 auto !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+}
+
+.clean-theme-pill {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    border: none !important;
+    background: var(--input-bg) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    opacity: 0.62 !important;
+    box-shadow: none !important;
+    transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background-color 0.18s ease !important;
+}
+
+.clean-theme-pill:hover {
+    opacity: 0.95 !important;
+    transform: scale(1.08) !important;
+}
+
+.clean-theme-pill.active {
+    opacity: 1 !important;
+    background: var(--header-card-bg) !important;
+    box-shadow: 0 0 0 2px var(--accent) !important;
+    transform: scale(1.06) !important;
+}
+
+[data-theme="dark"] .clean-theme-pill.active {
+    box-shadow: 0 0 0 2px #ffffff !important;
+}
+
+.clean-play-icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.clean-play-icon-btn:hover {
+    background: var(--accent);
+    color: #ffffff;
+    transform: scale(1.06);
+}
+
+[data-theme="dark"] .clean-play-icon-btn:hover {
+    background: #ffffff;
+    color: #09090b;
+}
+
+.clean-logout-btn {
+    border: none !important;
+    background: var(--input-bg) !important;
+    border-radius: 16px !important;
+}
+
+.clean-logout-btn:hover {
+    background: rgba(239, 68, 68, 0.14) !important;
+}
+
+.settings-clean-scroll {
+    padding: 4px 16px 36px !important;
+}
+
