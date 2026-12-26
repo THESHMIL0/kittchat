@@ -296,9 +296,13 @@
             openModalAnimated(lbModal);
         });
     }
-    if (closeLbBtn && lbModal) closeLbBtn.addEventListener('click', () => closeModalAnimated(lbModal));
+    const closeLbModal = () => {
+        if (lbModal) closeModalAnimated(lbModal);
+        if (socket) socket.emit('leave leaderboard');
+    };
+    if (closeLbBtn && lbModal) closeLbBtn.addEventListener('click', closeLbModal);
     if (lbModal) {
-        lbModal.addEventListener('click', (e) => { if (e.target === lbModal) closeModalAnimated(lbModal); });
+        lbModal.addEventListener('click', (e) => { if (e.target === lbModal) closeLbModal(); });
         lbModal.querySelectorAll('.lb-tab').forEach(tab => {
             tab.addEventListener('click', () => {
                 activeLbGame = tab.dataset.lbGame || '2048';

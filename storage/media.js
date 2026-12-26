@@ -1,0 +1,81 @@
+'use strict';
+
+const crypto = require('crypto');
+
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const SUPABASE_BUCKET = (process.env.SUPABASE_BUCKET || 'kittchat-media').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'kittchat-media';
+
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB safe cap on free tiers
+
+const MIME_TO_EXT = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'audio/webm': 'webm',
+    'audio/ogg': 'ogg',
+    'audio/mp4': 'm4a',
+    'audio/mpeg': 'mp3',
+    'video/webm': 'webm',
+    'video/mp4': 'mp4'
+};
+
+function isConfigured() {
+    return Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY && /^https:\/\//i.test(SUPABASE_URL));
+}
+
+function getStatus() {
+    return isConfigured() ? 'supabase' : 'inline';
+}
+
+function parseDataUrl(dataUrl) {
+    if (typeof dataUrl !== 'string') return null;
+    const match = /^data:([a-z0-9/+.-]+);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl.trim());
+    if (!match) return null;
+    const mime = match[1].toLowerCase().split(';')[0].trim();
+    if (!Object.prototype.hasOwnProperty.call(MIME_TO_EXT, mime)) return null;
+    const buffer = Buffer.from(match[2], 'base64');
+    if (!buffer.length || buffer.length > MAX_UPLOAD_BYTES) return null;
+    return { mime, ext: MIME_TO_EXT[mime], buffer };
+}
+
+async function uploadDataUrl(dataUrl, folder = 'chat') {
+    if (!isConfigured()) {
+        return { configured: false, storage: 'inline' };
+    }
+    const parsed = parseDataUrl(dataUrl);
+    if (!parsed) {
+        return { ok: false, error: 'Unsupported media type or file exceeds 8 MB limit.' };
+    }
+    const safeFolder = String(folder || 'chat').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'chat';
+    const objectKey = `${safeFolder}/${Date.now()}_${crypto.randomUUID()}.${parsed.ext}`;
+    const uploadEndpoint = `${SUPABASE_URL}/storage/v1/object/${encodeURIComponent(SUPABASE_BUCKET)}/${objectKey}`;
+
+    const res = await fetch(uploadEndpoint, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+            'apikey': SUPABASE_SERVICE_ROLE_KEY,
+            'Content-Type': parsed.mime,
+            'x-upsert': 'false'
+        },
+        body: parsed.buffer
+    });
+
+    if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        return { ok: false, error: `Storage upload failed (${res.status}).`, detail: text.slice(0, 120) };
+    }
+
+    const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/${encodeURIComponent(SUPABASE_BUCKET)}/${objectKey}`;
+    return { ok: true, configured: true, storage: 'supabase', url: publicUrl, mime: parsed.mime, size: parsed.buffer.length };
+}
+
+module.exports = {
+    isConfigured,
+    getStatus,
+    parseDataUrl,
+    uploadDataUrl,
+    MAX_UPLOAD_BYTES
+};

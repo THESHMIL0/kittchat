@@ -40,8 +40,8 @@ app.use(helmet({
             styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
             fontSrc: ["'self'", "https://fonts.gstatic.com"],
             imgSrc: ["'self'", "data:", "blob:", "https:", "https://api.dicebear.com"],
-            mediaSrc: ["'self'", "data:", "blob:"],
-            connectSrc: ["'self'", "ws:", "wss:", "https://api.dicebear.com"],
+            mediaSrc: ["'self'", "data:", "blob:", "https:"],
+            connectSrc: ["'self'", "ws:", "wss:", "https:", "https://api.dicebear.com"],
             baseUri: ["'self'"],
             formAction: ["'self'"],
             objectSrc: ["'none'"],
@@ -62,6 +62,10 @@ if (ALLOW_IFRAME_PREVIEW) {
 // Durable storage directory (set DATA_DIR=/var/data on Render Persistent Disk)
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : __dirname;
 try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) { console.error('DATA_DIR mkdir error:', e.message); }
+
+// Optional Stage 2 free-tier storage adapters (Neon Postgres + Supabase Storage)
+const pgStore = require('./storage/postgres');
+const mediaStore = require('./storage/media');
 
 // Setup Web Push VAPID keys with persistence
 const VAPID_KEY_FILE = path.join(DATA_DIR, 'vapid-keys.json');
@@ -350,6 +354,36 @@ const io = new Server(server, {
 
 // Express Middleware
 app.use(express.static(path.join(__dirname, 'public')));
+
+const mediaUploadRateLimiter = rateLimit({
+    windowMs: 5 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Upload rate limit reached, please try again shortly.' }
+});
+
+// Optional Stage 2 media upload endpoint (registered before 1mb global JSON parser)
+app.post('/api/media/upload', mediaUploadRateLimiter, express.json({ limit: '12mb' }), async (req, res) => {
+    const { userId, authToken, dataUrl, folder } = req.body || {};
+    if (!verifyUserToken(userId, authToken)) {
+        return res.status(401).json({ error: 'Invalid or missing session credentials' });
+    }
+    if (!mediaStore.isConfigured()) {
+        return res.status(501).json({ configured: false, storage: 'inline', error: 'Cloud media storage not configured' });
+    }
+    try {
+        const result = await mediaStore.uploadDataUrl(dataUrl, folder || 'chat');
+        if (!result.ok) {
+            return res.status(400).json({ error: result.error || 'Upload rejected' });
+        }
+        return res.json(result);
+    } catch (e) {
+        console.error('Media upload error:', e.message);
+        return res.status(502).json({ error: 'Media upload failed' });
+    }
+});
+
 app.use(express.json({ limit: '1mb' }));
 
 // Rate Limiters for HTTP API Endpoints
@@ -382,6 +416,16 @@ app.use('/api/push/send-test', pushRateLimiter);
 app.use('/api/push/subscribe', pushRateLimiter);
 app.use('/api/push/unsubscribe', pushRateLimiter);
 app.use('/api/link-preview', linkPreviewRateLimiter);
+
+app.get('/api/health', (req, res) => {
+    res.json({
+        ok: true,
+        storage: pgStore.isEnabled() ? 'postgres' : 'json',
+        mediaStorage: mediaStore.getStatus(),
+        rooms: rooms.size,
+        uptimeSec: Math.floor(process.uptime())
+    });
+});
 
 app.get('/api/push/vapid-public-key', (req, res) => {
     res.json({ publicKey: vapidKeys.publicKey });
@@ -919,7 +963,30 @@ const rooms = new Map([
 
 const historyStore = []; // Array of { id, roomId, timestamp, data }
 const historyById = new Map(); // O(1) message lookup: id -> historyStore item
+const historyByRoom = new Map(); // O(room) indexed room history: roomId -> array
 const usersStore = new Map(); // userId -> { userId, name, avatar, about, isOnline, lastSeen, bubbleColor }
+
+function indexHistoryItem(item) {
+    if (!item || !item.id || !item.roomId) return;
+    historyById.set(item.id, item);
+    let bucket = historyByRoom.get(item.roomId);
+    if (!bucket) {
+        bucket = [];
+        historyByRoom.set(item.roomId, bucket);
+    }
+    bucket.push(item);
+}
+
+function unindexHistoryItem(item) {
+    if (!item || !item.id) return;
+    historyById.delete(item.id);
+    if (!item.roomId) return;
+    const bucket = historyByRoom.get(item.roomId);
+    if (!bucket) return;
+    const idx = bucket.indexOf(item);
+    if (idx !== -1) bucket.splice(idx, 1);
+    if (bucket.length === 0) historyByRoom.delete(item.roomId);
+}
 const userSecrets = new Map(); // userId -> sha256(authToken)
 const roomMembers = new Map(); // roomId -> Set<userId> (authorized members for private rooms)
 
@@ -1169,7 +1236,8 @@ function computeDmStreakDays(uidA, uidB) {
     }
     if (!dmRoomId) return 0;
     const daySet = new Set();
-    for (const h of historyStore) {
+    const dmBucket = historyByRoom.get(dmRoomId) || [];
+    for (const h of dmBucket) {
         if (!h || !h.data) continue;
         let m;
         try { m = typeof h.data === 'string' ? JSON.parse(h.data) : h.data; } catch (e) { continue; }
@@ -1218,7 +1286,7 @@ function scheduleRoomActivityBroadcast() {
     if (roomActivityTimer) return;
     roomActivityTimer = setTimeout(() => {
         roomActivityTimer = null;
-        io.emit('room activity', getRoomActivitySnapshot());
+        io.to('__lobby_watchers').emit('room activity', getRoomActivitySnapshot());
     }, 200);
 }
 
@@ -1295,7 +1363,7 @@ function loadChatData() {
                     }
                 });
                 historyStore.push(...raw.historyStore);
-                historyStore.forEach(h => { if (h && h.id) historyById.set(h.id, h); });
+                historyStore.forEach(h => { if (h && h.id) indexHistoryItem(h); });
             }
             if (Array.isArray(raw.usersStore)) {
                 raw.usersStore.forEach(([key, user]) => {
@@ -1400,6 +1468,9 @@ function saveChatDataNow() {
             }
         };
         atomicWriteJson(DATA_FILE, payload);
+        if (pgStore.isEnabled()) {
+            pgStore.saveSnapshot(payload).catch(err => console.error('Postgres snapshot save error:', err.message));
+        }
     } catch (e) {
         console.error('Error saving chat-data.json:', e);
     }
@@ -1434,10 +1505,13 @@ const db = {
                 const [id, roomId, timestamp, data] = params;
                 const item = { id, roomId, timestamp, data };
                 historyStore.push(item);
-                historyById.set(id, item);
+                indexHistoryItem(item);
+                if (pgStore.isEnabled()) {
+                    pgStore.appendMessage(item).catch(err => console.error('Postgres appendMessage error:', err.message));
+                }
                 if (historyStore.length > 2000) {
                     const removed = historyStore.splice(0, historyStore.length - 2000);
-                    removed.forEach(r => historyById.delete(r.id));
+                    removed.forEach(r => unindexHistoryItem(r));
                 }
                 scheduleDataSave();
             } else if (sql.includes('INSERT OR REPLACE INTO users')) {
@@ -1481,8 +1555,8 @@ const db = {
                 cb(null, list);
             } else if (sql.includes('FROM history WHERE roomId = ?')) {
                 const roomId = params[0];
-                const roomHistory = historyStore
-                    .filter(h => h.roomId === roomId)
+                const roomHistory = (historyByRoom.get(roomId) || [])
+                    .slice()
                     .sort((a, b) => a.timestamp - b.timestamp);
                 cb(null, roomHistory);
             } else {
@@ -1957,6 +2031,7 @@ io.on('connection', (socket) => {
         }
     }
 
+    socket.join('__lobby_watchers');
     broadcastRooms(socket);
     socket.emit('room activity', getRoomActivitySnapshot());
     socket.emit('status notes updated', getSafeNotesForViewer(verifiedUserId));
@@ -1994,7 +2069,46 @@ io.on('connection', (socket) => {
 
     socket.on('get leaderboard', () => {
         if (!checkSocketRateLimit(socket.id, 12, 5000, 'get_lb')) return;
+        socket.join('__lb_watchers');
         socket.emit('leaderboard data', getLeaderboardSnapshot());
+    });
+
+    socket.on('leave leaderboard', () => {
+        socket.leave('__lb_watchers');
+    });
+
+    socket.on('load older messages', async (payload) => {
+        if (!checkSocketRateLimit(socket.id, 15, 5000, 'load_older')) return;
+        if (!isPlainObject(payload)) return;
+        const roomId = sanitizeId(payload.roomId, 64);
+        if (!roomId || !socket.data.authorizedRooms.has(roomId)) {
+            return socket.emit('action error', 'Permission denied.');
+        }
+        const beforeTs = Math.max(0, Number(payload.beforeTs) || 0);
+        const limit = Math.min(100, Math.max(1, parseInt(payload.limit, 10) || 50));
+        if (pgStore.isEnabled()) {
+            try {
+                const pgRows = await pgStore.getRoomMessages(roomId, beforeTs, limit);
+                const clean = pgRows
+                    .filter(m => m && (!m.isPrivateAI || m.userId === verifiedUserId || m.targetUserId === verifiedUserId))
+                    .map(m => sanitizeMessageForClient(m, verifiedUserId))
+                    .filter(Boolean);
+                return socket.emit('older messages', { roomId, messages: clean, hasMore: pgRows.length === limit });
+            } catch (e) { }
+        }
+        const nowMs = Date.now();
+        const bucket = (historyByRoom.get(roomId) || [])
+            .filter(h => beforeTs <= 0 || Number(h.timestamp || 0) < beforeTs)
+            .sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
+        const sliceStart = Math.max(0, bucket.length - limit);
+        const msgs = bucket.slice(sliceStart).map(h => {
+            try { return typeof h.data === 'string' ? JSON.parse(h.data) : h.data; } catch (e) { return null; }
+        }).filter(m => {
+            if (!m) return false;
+            if (m.expiresAt && m.expiresAt <= nowMs) return false;
+            return !m.isPrivateAI || m.userId === verifiedUserId || m.targetUserId === verifiedUserId;
+        }).map(m => sanitizeMessageForClient(m, verifiedUserId)).filter(Boolean);
+        socket.emit('older messages', { roomId, messages: msgs, hasMore: sliceStart > 0 });
     });
 
     socket.on('submit game score', (payload) => {
@@ -2019,7 +2133,7 @@ io.on('connection', (socket) => {
             map.delete(oldest);
         }
         scheduleDataSave();
-        io.emit('leaderboard data', getLeaderboardSnapshot());
+        io.to('__lb_watchers').emit('leaderboard data', getLeaderboardSnapshot());
     });
 
     socket.on('export room history', (payload) => {
@@ -2709,6 +2823,7 @@ io.on('connection', (socket) => {
             });
 
             io.to(room.id).emit('room users', getUsersInRoom(room.id));
+            socket.leave('__lobby_watchers');
             scheduleRoomActivityBroadcast();
             if (room.pinnedMessage) {
                 socket.emit('pinned updated', room.pinnedMessage);
@@ -2725,6 +2840,7 @@ io.on('connection', (socket) => {
             clearSocketTyping(socket, roomId);
             socket.to(roomId).emit('user typing', { name: currentUser.name || 'Someone', isTyping: false });
             socket.leave(roomId);
+            socket.join('__lobby_watchers');
             delete currentUser.roomId;
             io.to(roomId).emit('room users', getUsersInRoom(roomId));
             scheduleRoomActivityBroadcast();
@@ -3991,7 +4107,10 @@ io.on('connection', (socket) => {
         }
 
         if (idx !== -1) historyStore.splice(idx, 1);
-        historyById.delete(msgId);
+        unindexHistoryItem(item);
+        if (pgStore.isEnabled()) {
+            pgStore.deleteMessage(msgId).catch(err => console.error('Postgres deleteMessage error:', err.message));
+        }
         scheduleDataSave();
         if (data.isPrivateAI) {
             emitToUserSockets(data.targetUserId || verifiedUserId, 'message edited', { id: msgId, roomId: data.roomId, newText: 'Message deleted', isDeleted: true });
@@ -4292,7 +4411,10 @@ setInterval(() => {
             const m = typeof h.data === 'string' ? JSON.parse(h.data) : h.data;
             if (m && m.expiresAt && m.expiresAt <= now) {
                 historyStore.splice(i, 1);
-                historyById.delete(h.id);
+                unindexHistoryItem(h);
+                if (pgStore.isEnabled()) {
+                    pgStore.deleteMessage(h.id).catch(() => { });
+                }
                 if (m.roomId) io.to(m.roomId).emit('message expired', { id: m.id });
                 changed = true;
             }
@@ -4328,4 +4450,12 @@ process.on('SIGINT', handleGracefulShutdown);
 process.on('SIGTERM', handleGracefulShutdown);
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, '0.0.0.0', () => console.log(`🚀 Secure KittChat server running on http://0.0.0.0:${PORT}`));
+(async () => {
+    const pgStatus = await pgStore.init();
+    if (pgStatus.ok) {
+        console.log('Stage 2 storage: Postgres enabled (Neon/Supabase).');
+    } else {
+        console.log(`Storage mode: JSON (${pgStatus.reason || 'default'}).`);
+    }
+    server.listen(PORT, '0.0.0.0', () => console.log(`🚀 Secure KittChat server running on http://0.0.0.0:${PORT} [media: ${mediaStore.getStatus()}]`));
+})();
