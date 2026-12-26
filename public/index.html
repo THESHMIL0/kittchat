@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.10">
+    <link rel="stylesheet" href="style.css?v=6.11">
     <link rel="manifest" href="manifest.json">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -1270,12 +1270,12 @@
 
             <!-- Edit Room Info Group -->
             <div class="clean-group">
-                <div class="clean-group-label">ROOM INFORMATION</div>
+                <div class="clean-group-label">NAME</div>
                 <div class="clean-card room-settings-form-card">
                     <div class="room-name-field-group">
-                        <label for="info-room-name" class="room-input-label">Room Name</label>
+                        <label for="info-room-name" class="sr-only">Room Name</label>
                         <div class="room-input-row">
-                            <input type="text" id="info-room-name" class="room-settings-input" placeholder="Enter room name..."
+                            <input type="text" id="info-room-name" class="room-settings-input" placeholder="Room name"
                                 title="Room Name" aria-label="Room Name" maxlength="40">
                             <button id="save-group-info-btn" class="primary-btn save-room-btn" title="Save Room Name"
                                 aria-label="Save Room Name" type="button">Save</button>
@@ -1286,7 +1286,7 @@
 
             <!-- Features & Media Group -->
             <div class="clean-group">
-                <div class="clean-group-label">CONTENT & MEDIA</div>
+                <div class="clean-group-label">CONTENT</div>
                 <div class="clean-card">
                     <div id="btn-view-starred" class="clean-row clean-row-clickable" role="button" tabindex="0">
                         <div class="clean-row-lead">
@@ -1297,7 +1297,7 @@
                                         points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                                 </svg>
                             </div>
-                            <span class="clean-label">Starred Messages</span>
+                            <span class="clean-label">Starred</span>
                         </div>
                         <span class="clean-chevron" aria-hidden="true">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -1317,7 +1317,7 @@
                                     <polyline points="21 15 16 10 5 21" />
                                 </svg>
                             </div>
-                            <span class="clean-label">Media, Files & Links Vault</span>
+                            <span class="clean-label">Media &amp; Links</span>
                         </div>
                         <span class="clean-chevron" aria-hidden="true">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -1331,7 +1331,7 @@
 
             <!-- Wallpaper & Personalization Group -->
             <div class="clean-group">
-                <div class="clean-group-label">CHAT WALLPAPER</div>
+                <div class="clean-group-label">WALLPAPER</div>
                 <div class="clean-card">
                     <div id="btn-change-wallpaper" class="clean-row clean-row-clickable" role="button" tabindex="0">
                         <div class="clean-row-lead">
@@ -1342,7 +1342,7 @@
                                 </svg>
                             </div>
                             <div class="clean-row-text">
-                                <span class="clean-label">Custom Wallpaper</span>
+                                <span class="clean-label">Wallpaper</span>
                                 <span class="clean-sublabel">Upload custom background photo</span>
                             </div>
                         </div>
@@ -1366,7 +1366,7 @@
                                     <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
                                 </svg>
                             </div>
-                            <span class="clean-label">Reset to Default Wallpaper</span>
+                            <span class="clean-label">Reset Wallpaper</span>
                         </div>
                     </div>
                 </div>
@@ -1374,7 +1374,7 @@
 
             <!-- Room Safety & Moderation Group -->
             <div class="clean-group">
-                <div class="clean-group-label">SAFETY &amp; MODERATION</div>
+                <div class="clean-group-label">SAFETY</div>
                 <div class="clean-card">
                     <div class="clean-row">
                         <div class="clean-row-lead">
@@ -1385,7 +1385,7 @@
                                 </svg>
                             </div>
                             <div class="clean-row-text">
-                                <label for="toggle-mute-room" class="clean-label">Mute Room</label>
+                                <label for="toggle-mute-room" class="clean-label">Mute</label>
                                 <span class="clean-sublabel">Silence alerts from this room</span>
                             </div>
                         </div>
@@ -1406,7 +1406,7 @@
                                     </svg>
                                 </div>
                                 <div class="clean-row-text">
-                                    <label for="toggle-room-lock" class="clean-label">Lock Room</label>
+                                    <label for="toggle-room-lock" class="clean-label">Lock</label>
                                     <span class="clean-sublabel">Stop new users from joining</span>
                                 </div>
                             </div>
@@ -1425,7 +1425,7 @@
                                     </svg>
                                 </div>
                                 <div class="clean-row-text">
-                                    <label for="toggle-profanity-filter" class="clean-label">Profanity Filter</label>
+                                    <label for="toggle-profanity-filter" class="clean-label">Word Filter</label>
                                     <span class="clean-sublabel">Auto-mask offensive words</span>
                                 </div>
                             </div>
@@ -1467,7 +1467,7 @@
                                     </svg>
                                 </div>
                                 <div class="clean-row-text">
-                                    <label for="select-disappear-timer" class="clean-label">Disappearing Messages</label>
+                                    <label for="select-disappear-timer" class="clean-label">Disappearing</label>
                                     <span class="clean-sublabel">Auto-expire new messages</span>
                                 </div>
                             </div>
@@ -1486,8 +1486,8 @@
                                     </svg>
                                 </div>
                                 <div class="clean-row-text">
-                                    <span class="clean-label">Rotate Password</span>
-                                    <input type="password" id="rotate-room-password-input" class="safety-inline-input" placeholder="New password..." maxlength="128" aria-label="New room password">
+                                    <span class="clean-label">Password</span>
+                                    <input type="password" id="rotate-room-password-input" class="safety-inline-input" placeholder="New password" maxlength="128" aria-label="New room password">
                                 </div>
                             </div>
                             <button id="btn-rotate-room-password" class="clean-subtle-btn" type="button">Reset</button>
@@ -1503,7 +1503,7 @@
 
             <!-- Members List Group -->
             <div class="clean-group">
-                <div class="clean-group-label" id="room-settings-members-count-label">ROOM PARTICIPANTS</div>
+                <div class="clean-group-label" id="room-settings-members-count-label">MEMBERS</div>
                 <div class="clean-card" id="room-settings-members-list">
                     <!-- Populated dynamically with active participants in the room -->
                 </div>
@@ -1520,7 +1520,7 @@
                             <polyline points="16 17 21 12 16 7"></polyline>
                             <line x1="21" y1="12" x2="9" y2="12"></line>
                         </svg>
-                        <span>Leave Room / Back to Lobby</span>
+                        <span>Leave Room</span>
                     </button>
                 </div>
             </div>

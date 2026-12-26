@@ -11427,3 +11427,171 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     color: #09090b !important;
 }
 
+/* ====================================
+   CLEAN MINIMAL ROOM SETTINGS SCREEN
+==================================== */
+#room-settings-screen {
+    background: var(--bg-screen) !important;
+}
+
+#room-settings-screen .room-settings-hero-card {
+    border-bottom: none !important;
+    padding: 12px 4px 18px !important;
+}
+
+#room-settings-screen .room-hero-avatar-wrap {
+    width: 96px !important;
+    height: 96px !important;
+    margin-bottom: 12px !important;
+}
+
+#room-settings-screen .room-hero-avatar {
+    width: 96px !important;
+    height: 96px !important;
+    border: 2px solid var(--border-color) !important;
+    box-shadow: none !important;
+}
+
+#room-settings-screen .room-avatar-edit-badge {
+    width: 30px !important;
+    height: 30px !important;
+    bottom: 0 !important;
+    right: 0 !important;
+    background: var(--header-card-bg) !important;
+    color: var(--text-primary) !important;
+    border: 1.5px solid var(--border-color) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important;
+}
+
+#room-settings-screen .room-avatar-edit-badge:hover {
+    background: var(--accent) !important;
+    color: #ffffff !important;
+    border-color: var(--accent) !important;
+}
+
+[data-theme="dark"] #room-settings-screen .room-avatar-edit-badge:hover {
+    background: #ffffff !important;
+    color: #09090b !important;
+    border-color: #ffffff !important;
+}
+
+#room-settings-screen .room-hero-name {
+    font-size: 21px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.025em !important;
+}
+
+#room-settings-screen .room-hero-status {
+    display: none !important;
+}
+
+#room-settings-screen .room-settings-form-card {
+    padding: 4px 2px !important;
+}
+
+#room-settings-screen .room-name-field-group {
+    gap: 0 !important;
+}
+
+#room-settings-screen .room-input-row {
+    gap: 10px !important;
+}
+
+#room-settings-screen .room-settings-input {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    height: 46px !important;
+    padding: 0 18px !important;
+    border-radius: 999px !important;
+    border: 1px solid transparent !important;
+    background: var(--input-bg) !important;
+    box-shadow: none !important;
+    font-size: 14.5px !important;
+    font-weight: 500 !important;
+}
+
+#room-settings-screen .room-settings-input:focus {
+    border-color: var(--accent) !important;
+    box-shadow: none !important;
+}
+
+[data-theme="dark"] #room-settings-screen .room-settings-input:focus {
+    border-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+#room-settings-screen .save-room-btn {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 46px !important;
+    padding: 0 22px !important;
+    border-radius: 999px !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+}
+
+[data-theme="dark"] #room-settings-screen .save-room-btn {
+    background: #ffffff !important;
+    color: #09090b !important;
+}
+
+#room-settings-screen .clean-sublabel {
+    display: none !important;
+}
+
+#room-settings-screen .safety-select {
+    border: none !important;
+    border-radius: 999px !important;
+    padding: 7px 14px !important;
+    background: var(--input-bg) !important;
+}
+
+#room-settings-screen .safety-inline-input {
+    border: 1px solid transparent !important;
+    border-radius: 999px !important;
+    padding: 7px 14px !important;
+    background: var(--input-bg) !important;
+}
+
+#room-settings-screen .safety-inline-input:focus {
+    border-color: var(--accent) !important;
+}
+
+#room-settings-screen #btn-rotate-room-password {
+    border: none !important;
+    border-radius: 999px !important;
+    padding: 7px 14px !important;
+    background: var(--input-bg) !important;
+}
+
+#room-settings-screen .room-banned-wrap {
+    border-top: none !important;
+    padding: 10px 6px 4px !important;
+}
+
+#room-settings-screen .room-member-row {
+    border-bottom: none !important;
+    border-radius: 14px !important;
+    padding: 10px 6px !important;
+    transition: background-color 0.16s ease !important;
+}
+
+#room-settings-screen .room-member-row:hover {
+    background: var(--input-bg) !important;
+}
+
+#room-settings-screen .room-settings-danger-btn {
+    background: var(--input-bg) !important;
+    border-radius: 16px !important;
+    padding: 14px 16px !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+}
+
+#room-settings-screen .room-settings-danger-btn:hover {
+    background: rgba(239, 68, 68, 0.14) !important;
+}
+
