@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.13">
+    <link rel="stylesheet" href="style.css?v=6.14">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -291,8 +291,7 @@
                             stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                         </svg></div>
-                    <h4 class="empty-rooms-title">No rooms available</h4>
-                    <p class="empty-rooms-sub">Create a brand new room to start chatting with friends!</p>
+                    <h4 class="empty-rooms-title">No rooms</h4>
                 </div>
             </div>
 
@@ -332,8 +331,7 @@
                             <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
                         </svg>
                     </div>
-                    <h4 class="empty-rooms-title">No Direct Messages yet</h4>
-                    <p class="empty-rooms-sub">Tap someone above or tap any avatar in a room to send a private DM!</p>
+                    <h4 class="empty-rooms-title">No DMs</h4>
                 </div>
             </div>
 
@@ -1501,7 +1499,7 @@
         <div class="modal-content form-modal starred-modal-content">
             <div class="modal-drag-pill"></div>
             <div class="modal-header-between">
-                <h3>Starred Messages ⭐</h3>
+                <h3>Starred</h3>
                 <button id="close-starred-modal-btn" class="icon-btn" title="Close" aria-label="Close" type="button">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2.5">
@@ -1511,7 +1509,7 @@
                 </button>
             </div>
             <div id="starred-messages-list" class="starred-messages-scroll">
-                <p class="starred-empty-msg">No starred messages yet. Long-press any message to star it!</p>
+                <p class="starred-empty-msg">No starred messages</p>
             </div>
         </div>
     </div>
@@ -2131,9 +2129,9 @@
                             <span>Cute Rounded</span>
                         </button>
                         <button type="button" class="bubble-style-card" data-bubble-style="pill"
-                            title="Hello there! Pill Shape" aria-label="Hello! ✨ Pill Shape">
-                            <div class="sample-bubble pill">Hello! ✨</div>
-                            <span>Pill Shape</span>
+                            title="Pill" aria-label="Pill">
+                            <div class="sample-bubble pill">Hello</div>
+                            <span>Pill</span>
                         </button>
                         <button type="button" class="bubble-style-card" data-bubble-style="classic"
                             title="Hello there! Classic WhatsApp" aria-label="Hello there! Classic WhatsApp">
@@ -2154,11 +2152,11 @@
                     <div class="font-preview-bubble-wrap" aria-hidden="true">
                         <div class="font-preview-bubble incoming">
                             <span class="font-preview-sender">Elena</span>
-                            <span class="font-preview-text">Hey! How does this text size look to you? ✨</span>
+                            <span class="font-preview-text">Hey, how does this look?</span>
                             <span class="font-preview-time">10:41 AM</span>
                         </div>
                         <div class="font-preview-bubble outgoing">
-                            <span class="font-preview-text" id="cust-font-preview-text">Looks crisp and comfortable! Let's KittChat. 🚀</span>
+                            <span class="font-preview-text" id="cust-font-preview-text">Clean and easy to read.</span>
                             <span class="font-preview-time">10:42 AM <svg class="preview-tick" width="14" height="10" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1.5 8.5L5.5 12.5L14 3.5"/><path d="M7.5 8.5L11.5 12.5L20 3.5"/></svg></span>
                         </div>
                     </div>
@@ -2244,9 +2242,8 @@
 
             <!-- Vault Segmented Tabs -->
             <div class="vault-nav-tabs">
-                <button type="button" class="vault-tab-btn active" data-tab="media" id="tab-vault-media">Photos &
-                    Videos</button>
-                <button type="button" class="vault-tab-btn" data-tab="audio" id="tab-vault-audio">Voice Notes</button>
+                <button type="button" class="vault-tab-btn active" data-tab="media" id="tab-vault-media">Media</button>
+                <button type="button" class="vault-tab-btn" data-tab="audio" id="tab-vault-audio">Voice</button>
                 <button type="button" class="vault-tab-btn" data-tab="links" id="tab-vault-links">Links</button>
             </div>
 
@@ -2255,8 +2252,10 @@
                 <div id="vault-pane-media" class="vault-tab-pane">
                     <div id="vault-media-grid" class="vault-media-grid"></div>
                     <div id="vault-media-empty" class="vault-empty-state hidden">
-                        <span class="vault-empty-icon">🖼️</span>
-                        <p>No photos or media shared in this room yet</p>
+                        <span class="vault-empty-icon" aria-hidden="true">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        </span>
+                        <p>No media</p>
                     </div>
                 </div>
 
@@ -2264,8 +2263,10 @@
                 <div id="vault-pane-audio" class="vault-tab-pane hidden">
                     <div id="vault-audio-list" class="vault-list-container"></div>
                     <div id="vault-audio-empty" class="vault-empty-state hidden">
-                        <span class="vault-empty-icon">🎙️</span>
-                        <p>No voice notes shared in this room yet</p>
+                        <span class="vault-empty-icon" aria-hidden="true">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                        </span>
+                        <p>No voice notes</p>
                     </div>
                 </div>
 
@@ -2273,8 +2274,10 @@
                 <div id="vault-pane-links" class="vault-tab-pane hidden">
                     <div id="vault-links-list" class="vault-list-container"></div>
                     <div id="vault-links-empty" class="vault-empty-state hidden">
-                        <span class="vault-empty-icon">🔗</span>
-                        <p>No web links shared in this room yet</p>
+                        <span class="vault-empty-icon" aria-hidden="true">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                        </span>
+                        <p>No links</p>
                     </div>
                 </div>
             </div>
@@ -2287,18 +2290,17 @@
         <div class="modal-content form-modal modal-content--centered xox-mode-card">
             <div class="modal-drag-pill"></div>
             <div class="ai-modal-icon-wrap">
-                <img src="/ai-icon.svg" alt="KittBot AI" style="width: 34px; height: 34px; border-radius: 50%;">
+                <img src="/ai-icon.svg" alt="KittBot" style="width: 38px; height: 38px; border-radius: 50%;">
             </div>
-            <h3 id="xox-mode-title">Start Tic-Tac-Toe</h3>
-            <p class="modal-subtitle modal-subtitle--ai">
-                Play instantly against built-in <strong>KittBot AI</strong> with no limits, or challenge someone in this chat!
-            </p>
+            <h3 id="xox-mode-title">Tic-Tac-Toe</h3>
             <div class="xox-mode-actions">
                 <button type="button" class="primary-btn xox-mode-btn" id="btn-xox-vs-ai">
-                    <span>🤖 Play vs KittBot AI</span>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="4"/><circle cx="9" cy="16" r="1.3" fill="currentColor"/><circle cx="15" cy="16" r="1.3" fill="currentColor"/><path d="M12 11V7"/></svg>
+                    <span>KittBot</span>
                 </button>
                 <button type="button" class="secondary-btn xox-mode-btn" id="btn-xox-vs-friend">
-                    <span>👥 Challenge Friend in Chat</span>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    <span>Friend</span>
                 </button>
                 <button type="button" class="icon-btn cancel-btn xox-mode-cancel-btn" id="btn-cancel-xox-mode">Cancel</button>
             </div>
@@ -2422,7 +2424,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=6.1" defer></script>
+    <script src="script.js?v=6.3" defer></script>
 </body>
 
 </html>

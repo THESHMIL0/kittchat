@@ -240,29 +240,18 @@ function showToast(msg, options = {}) {
 
     let text = String(msg || '').trim();
 
-    // Heart emoji pattern
-    const heartEmojiRegex = /[\u2764\uFE0F\uD83D\uDC96\uD83D\uDC97\uD83D\uDC93\uD83D\uDC9E\uD83D\uDC95\uD83E\uDE77\uD83E\uDE75\uD83E\uDE76\uD83D\uDC99\uD83D\uDC9A\uD83D\uDC9B\uD83D\uDC9C\uD83E\uDD0E\uD83E\uDD0D\uD83D\uDC94]/u;
+    // Strip any leading emoji characters so UI toasts always use clean monochrome SVG icons
+    const leadEmojiRegex = /^(?:[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u{FE0F}]+\s*)+/u;
+    text = text.replace(leadEmojiRegex, '').trim();
 
-    if (icon && heartEmojiRegex.test(icon)) {
-        icon = '';
-    }
-
-    // Auto-detect emoji if present at beginning of message
-    if (!icon) {
-        const emojiRegex = /^(\p{Extended_Pictographic}|\p{Emoji_Presentation})/u;
-        const match = text.match(emojiRegex);
-        if (match) {
-            if (!heartEmojiRegex.test(match[0])) {
-                icon = match[0];
-            }
-            text = text.substring(match[0].length).trim();
-        } else {
-            if (type === 'error') icon = '🌸';
-            else if (type === 'game') icon = '🎮';
-            else if (type === 'success') icon = '✨';
-            else icon = '';
-        }
-    }
+    const TOAST_SVGS = {
+        success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+        error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+        warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+        game: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="6"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15" cy="13" r="1" fill="currentColor"/><circle cx="17" cy="11" r="1" fill="currentColor"/></svg>',
+        info: ''
+    };
+    const toastSvg = TOAST_SVGS[type] || '';
 
     let toast = document.getElementById('custom-app-toast');
     if (!toast) {
@@ -273,7 +262,7 @@ function showToast(msg, options = {}) {
 
     toast.className = `custom-toast-pill toast-${type}`;
     toast.innerHTML = `
-        ${icon ? `<span class="toast-emoji-icon" aria-hidden="true">${escapeHTML(icon)}</span>` : ''}
+        ${toastSvg ? `<span class="toast-svg-icon" aria-hidden="true">${toastSvg}</span>` : ''}
         <span class="toast-message-text">${escapeHTML(text)}</span>
     `;
 
@@ -654,7 +643,7 @@ function unlockAppSuccess() {
     try { hapticFeedback('heavy'); } catch (e) { }
     try { playUiSound('unlock'); } catch (e) { }
     if (appLockSubtitle) {
-        appLockSubtitle.textContent = 'Unlocked! Welcome back ✨';
+        appLockSubtitle.textContent = 'Unlocked';
         appLockSubtitle.classList.remove('error');
     }
     if (lockIconContainer) lockIconContainer.classList.add('unlocked');
@@ -805,7 +794,7 @@ async function verifyBiometrics(isAutoPrompt = false) {
         } catch (e) {
             console.warn('Native biometric error or cancel', e);
             if (!isAutoPrompt) {
-                showToast('Biometric scan cancelled. Enter your 4-digit PIN 🔢');
+                showToast('Use PIN');
             }
         } finally {
             setTimeout(() => { isPromptingBiometrics = false; }, 800);
@@ -818,7 +807,7 @@ async function verifyBiometrics(isAutoPrompt = false) {
         const savedCredId = localStorage.getItem('chitchat_bio_cred_id');
         if (!isBiometricEnabled() || !savedCredId) {
             if (!isAutoPrompt) {
-                showToast('Enable Fingerprint in Settings after unlocking with your PIN 🔢');
+                showToast('Enable in Settings');
             }
             return;
         }
@@ -853,11 +842,11 @@ async function verifyBiometrics(isAutoPrompt = false) {
         } catch (err) {
             console.warn('WebAuthn biometric error:', err);
             if (err.name === 'NotAllowedError') {
-                if (!isAutoPrompt) showToast('Fingerprint cancelled. You can enter your 4-digit PIN 🔢');
+                if (!isAutoPrompt) showToast('Use PIN');
             } else if (err.name === 'SecurityError') {
                 if (!isAutoPrompt) showToast('Biometrics require localhost or HTTPS');
             } else {
-                if (!isAutoPrompt) showToast('Fingerprint unavailable. Enter your 4-digit PIN 🔢');
+                if (!isAutoPrompt) showToast('Use PIN');
             }
         } finally {
             setTimeout(() => { isPromptingBiometrics = false; }, 800);
@@ -867,7 +856,7 @@ async function verifyBiometrics(isAutoPrompt = false) {
 
     // 3. Fallback when hardware sensor is not available
     if (!isAutoPrompt) {
-        showToast('No fingerprint sensor detected on this device. Use your 4-digit PIN 🔢');
+        showToast('No sensor — use PIN');
     }
 }
 
@@ -1007,7 +996,7 @@ async function processSetupStep() {
             await saveHashedPasscode(setupFirstPin);
             localStorage.setItem('chitchat_applock', 'true');
             updateAppLockSettingsUI();
-            showToast('Passcode saved! App Lock is active 🔒');
+            showToast('Passcode saved', { type: 'success' });
             closePasscodeSetup();
         } else {
             shakePasscodeDots(passcodeSetupDots);
@@ -1079,7 +1068,7 @@ if (toggleAppLock) {
             } else {
                 localStorage.setItem('chitchat_applock', 'true');
                 updateAppLockSettingsUI();
-                showToast('Passcode Lock Enabled 🔒');
+                showToast('Lock on', { type: 'success' });
             }
         } else {
             // Require entering current passcode to disable!
@@ -1109,7 +1098,7 @@ if (toggleFingerprintUnlock) {
             // Ensure App Lock is enabled with PIN as fallback
             if (!isAppLockActive()) {
                 if (!hasStoredPasscode()) {
-                    showToast('Set a 4-digit PIN first as security backup 🔒');
+                    showToast('Set PIN first', { type: 'error' });
                     e.target.checked = false;
                     openPasscodeSetup('CREATE');
                     return;
@@ -1125,7 +1114,7 @@ if (toggleFingerprintUnlock) {
                     if (success) {
                         localStorage.setItem('chitchat_fingerprint', 'true');
                         updateBiometricSettingsUI();
-                        showToast('Fingerprint unlock enabled! 👆✨');
+                        showToast('Biometric on', { type: 'success' });
                     } else {
                         e.target.checked = false;
                     }
@@ -1137,7 +1126,7 @@ if (toggleFingerprintUnlock) {
             } else {
                 localStorage.setItem('chitchat_fingerprint', 'true');
                 updateBiometricSettingsUI();
-                showToast('Fingerprint unlock enabled! 👆✨');
+                showToast('Biometric on', { type: 'success' });
             }
         } else {
             localStorage.setItem('chitchat_fingerprint', 'false');
@@ -1156,7 +1145,7 @@ if (setupFingerprintBtn) {
             if (success) {
                 localStorage.setItem('chitchat_fingerprint', 'true');
                 updateBiometricSettingsUI();
-                showToast('Fingerprint registered successfully! 👆✨');
+                showToast('Biometric ready', { type: 'success' });
             }
         } catch (err) {
             console.warn('Setup fingerprint error', err);
@@ -1663,7 +1652,7 @@ function handleProfilePhotoFile(file) {
         return;
     }
 
-    showToast('Updating profile photo...', { icon: '✨' });
+    showToast('Updating…');
     const reader = new FileReader();
     reader.onerror = () => {
         showToast('Failed to read image file');
@@ -1698,7 +1687,7 @@ function handleProfilePhotoFile(file) {
                 document.querySelectorAll('.preset-avatar-item').forEach(el => el.classList.remove('active'));
                 saveUserLocally();
                 if (socket) socket.emit('update profile', currentUser);
-                showToast('Profile photo updated! ✨', { icon: '✨' });
+                showToast('Photo updated', { type: 'success' });
             } catch (canvasErr) {
                 if (!isSafeRasterDataUrl || rawData.length > 500000) {
                     showToast('Could not process image. Please try another photo.');
@@ -1708,7 +1697,7 @@ function handleProfilePhotoFile(file) {
                 syncUserAvatarUI();
                 saveUserLocally();
                 if (socket) socket.emit('update profile', currentUser);
-                showToast('Profile photo updated! ✨', { icon: '✨' });
+                showToast('Photo updated', { type: 'success' });
             }
         };
         img.onerror = () => {
@@ -1831,7 +1820,7 @@ if (clearCacheBtn) {
             }
         }
         keysToRemove.forEach(k => localStorage.removeItem(k));
-        showToast('✨ Cache & temporary wallpapers cleared!');
+        showToast('Cache cleared', { type: 'success' });
         updateSettingsModalUI();
     };
 }
@@ -2129,7 +2118,7 @@ if (saveProfileBtn) {
         syncUserAvatarUI();
         if (socket) socket.emit('update profile', currentUser);
         saveUserLocally();
-        showToast('✨ Profile updated successfully!');
+        showToast('Saved', { type: 'success' });
         if (profileReturnScreen === 'lobby') {
             showScreenAnimated(roomListScreen, 'back');
             renderRoomList();
@@ -2356,8 +2345,8 @@ function renderDmInbox() {
                 if (titleEl) titleEl.textContent = 'No matching DMs';
                 if (subEl) subEl.textContent = 'Try another name or tap a person above to start a chat.';
             } else {
-                if (titleEl) titleEl.textContent = 'No Direct Messages yet';
-                if (subEl) subEl.textContent = 'Tap someone above or tap any avatar in a room to send a private DM!';
+                if (titleEl) titleEl.textContent = 'No DMs';
+                if (subEl) subEl.textContent = '';
             }
         }
     } else {
@@ -2624,9 +2613,9 @@ socket.on('connect', () => {
     if (typeof syncPushSubscriptionWithServer === 'function') syncPushSubscriptionWithServer();
 });
 
-socket.on('join error', (msg) => showToast('⚠️ ' + msg, 3500));
+socket.on('join error', (msg) => showToast(msg, { type: 'error', duration: 3500 }));
 socket.on('action error', (msg) => showToast(msg, 3500));
-socket.on('rate limit', (msg) => showToast('⏳ ' + msg, 3500));
+socket.on('rate limit', (msg) => showToast(msg, { type: 'warning', duration: 3500 }));
 socket.on('chat history', (data) => {
     const isRoomSwitch = activeRoomId !== data.room.id;
     if (isRoomSwitch) {
@@ -2830,7 +2819,7 @@ async function registerWebPushSubscription(interactive = false) {
 
         localStorage.setItem('chitchat_push_notif', 'true');
         updateNotifStatusText();
-        if (interactive) showToast('🔔 Notifications enabled!', { icon: '🔔' });
+        if (interactive) showToast('Alerts on', { type: 'success' });
         return true;
     } catch (err) {
         console.error('Failed to register Web Push subscription:', err);
@@ -3143,7 +3132,7 @@ if (btnTestSound) {
         testSoundIdx++;
         playUiSound(soundType);
         hapticFeedback('light');
-        showToast(`🎶 Sound effect test: "${soundType}"!`);
+        showToast('Sound test');
     };
 }
 
@@ -3495,7 +3484,7 @@ if (saveGroupInfoBtn) {
             if (socket) socket.emit('update group info', { roomId: activeRoomId, name: newName });
             if (currentRoomName) currentRoomName.textContent = newName;
             if (roomSettingsTitleDisplay) roomSettingsTitleDisplay.textContent = newName;
-            showToast('Room name updated! ✨', 'success');
+            showToast('Saved', 'success');
         } else {
             showToast('Please enter a room name');
         }
@@ -3557,7 +3546,7 @@ if (groupPicUpload) {
                     if (infoRoomLogo) infoRoomLogo.src = compressed;
                     if (currentRoomLogo) currentRoomLogo.src = compressed;
                     if (socket) socket.emit('update group info', { roomId: activeRoomId, logo: compressed });
-                    showToast('Room logo updated! 🖼️', 'success');
+                    showToast('Logo updated', 'success');
                 } catch (err) {
                     if (!isSafeRasterDataUrl || rawData.length > 500000) {
                         showToast('Could not process room logo.');
@@ -3566,7 +3555,7 @@ if (groupPicUpload) {
                     if (infoRoomLogo) infoRoomLogo.src = rawData;
                     if (currentRoomLogo) currentRoomLogo.src = rawData;
                     if (socket) socket.emit('update group info', { roomId: activeRoomId, logo: rawData });
-                    showToast('Room logo updated! 🖼️', 'success');
+                    showToast('Logo updated', 'success');
                 }
             };
             img.onerror = () => {
@@ -3951,7 +3940,7 @@ document.querySelectorAll('.poll-preset-chip').forEach(chip => {
             `).join('');
             updatePollOptionNumbers();
         }
-        showToast('⚡ Preset loaded!');
+        showToast('Applied', { type: 'success' });
     });
 });
 
@@ -4164,7 +4153,7 @@ function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '', isVie
         playUiSound('send');
     }
     clearReply();
-    showToast(isVideo ? 'Video sent! 🎥' : (isViewOnce ? 'View-once photo sent!' : 'Photo sent! 📷'));
+    showToast(isVideo ? 'Video sent' : (isViewOnce ? 'Sent view-once' : 'Photo sent'), { type: 'success' });
     if (messages) {
         requestAnimationFrame(() => {
             messages.scrollTop = messages.scrollHeight;
@@ -4200,7 +4189,7 @@ function handleChatMediaFile(file) {
     }
 
     hapticFeedback('heavy');
-    showToast(isVideo ? 'Sending video...' : 'Sending photo...', { icon: isVideo ? '🎥' : '📷' });
+    showToast(isVideo ? 'Sending video…' : 'Sending photo…');
 
     const reader = new FileReader();
     reader.onerror = () => {
@@ -4385,11 +4374,11 @@ function triggerReplyForMessage(li) {
     const textNode = li.querySelector('.message-text');
     let msgText = textNode ? textNode.innerText.replace('(edited)', '').trim() : '';
     if (!msgText) {
-        if (li.querySelector('.poll-question')) msgText = '📊 Poll: ' + li.querySelector('.poll-question').innerText;
-        else if (li.querySelector('.chat-sticker')) msgText = '😺 ' + (li.querySelector('.chat-sticker').alt || 'Cat Sticker');
-        else if (li.querySelector('.chat-image')) msgText = '📷 Photo';
-        else if (li.querySelector('.chat-video')) msgText = '🎥 Video';
-        else if (li.querySelector('.custom-audio-player')) msgText = '🎤 Voice Note';
+        if (li.querySelector('.poll-question')) msgText = 'Poll: ' + li.querySelector('.poll-question').innerText;
+        else if (li.querySelector('.chat-sticker')) msgText = li.querySelector('.chat-sticker').alt || 'Sticker';
+        else if (li.querySelector('.chat-image')) msgText = 'Photo';
+        else if (li.querySelector('.chat-video')) msgText = 'Video';
+        else if (li.querySelector('.custom-audio-player')) msgText = 'Voice';
         else msgText = 'Attachment';
     }
     replyingTo = {
@@ -4578,7 +4567,7 @@ if (optStar) optStar.onclick = () => {
         if (metaRow && !metaRow.querySelector('.starred-badge')) {
             const badge = document.createElement('span');
             badge.className = 'starred-badge';
-            badge.textContent = '⭐';
+            badge.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
             metaRow.appendChild(badge);
         }
     }
@@ -4593,7 +4582,7 @@ if (btnViewStarred) btnViewStarred.onclick = () => {
     let starred = JSON.parse(localStorage.getItem('starred_messages_' + activeRoomId) || '[]');
     if (listEl) {
         if (starred.length === 0) {
-            listEl.innerHTML = `<p style="text-align: center; color: var(--text-secondary); font-size: 13.5px; padding: 20px 0;">No starred messages yet. Long-press any message to star it! ⭐</p>`;
+            listEl.innerHTML = `<p style="text-align: center; color: var(--text-secondary); font-size: 13.5px; padding: 24px 0;">No starred messages</p>`;
         } else {
             listEl.innerHTML = starred.map(m => `
                 <div class="starred-item-card" data-target-id="msg-${escapeHTML(m.id)}" style="background: var(--input-bg); padding: 10px 14px; border-radius: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px;">
@@ -4720,7 +4709,7 @@ socket.on('chat message', (data) => {
         if (document.hidden) {
             const roomObj = globalRoomList.find(r => r.id === activeRoomId);
             const rName = activeRoomIsDM ? '' : (roomObj ? roomObj.name : (currentRoomName ? currentRoomName.textContent : 'Room'));
-            let summaryText = data.text || (data.isAudio ? '🎤 Voice Note' : (data.isVideo ? '🎥 Video' : (data.isSticker ? ('😺 ' + (data.stickerLabel || 'Cat Sticker')) : (data.uploadedImage ? '📷 Photo' : 'Attachment'))));
+            let summaryText = data.text || (data.isAudio ? 'Voice' : (data.isVideo ? 'Video' : (data.isSticker ? (data.stickerLabel || 'Sticker') : (data.uploadedImage ? 'Photo' : 'Attachment'))));
             triggerSystemNotification(data.user, rName, summaryText, data.avatar, activeRoomId);
         }
 
@@ -4952,15 +4941,15 @@ function getMessageInnerHTML(data, isMe, isStacked) {
         let statusText = '';
         if (status === 'won') {
             const winnerName = winner === 'X' ? playerXName : (playerOName || 'Opponent');
-            statusText = `🎉 <strong class="winner-highlight">${escapeHTML(winnerName)}</strong> won! 🏆`;
+            statusText = `<strong class="winner-highlight">${escapeHTML(winnerName)}</strong> won`;
         } else if (status === 'draw') {
-            statusText = `🤝 It's a draw! Well played!`;
+            statusText = `Draw`;
         } else {
             if (currentTurn === 'O' && !playerOName) {
-                statusText = `⏳ Waiting for opponent to join...`;
+                statusText = `Waiting…`;
             } else {
-                const activePlayerName = currentTurn === 'X' ? playerXName : (playerOName || '(waiting...)');
-                statusText = `🌸 It's <strong>${escapeHTML(activePlayerName)}</strong>'s (${escapeHTML(currentTurn)}) turn`;
+                const activePlayerName = currentTurn === 'X' ? playerXName : (playerOName || '…');
+                statusText = `<strong>${escapeHTML(activePlayerName)}</strong> (${escapeHTML(currentTurn)})`;
             }
         }
 
@@ -5251,7 +5240,7 @@ function getMessageInnerHTML(data, isMe, isStacked) {
                 ${topHeaderHTML ? `<div class="msg-top-header">${topHeaderHTML}</div>` : ''}
                 <div class="msg-bubble ${data.xox ? 'msg-bubble-xox' : ''} ${isMediaOnly ? 'msg-bubble-media-only' : ''}">
                     ${replyHTML}${content}
-                    <div class="meta-row"><span>${data.isGhost ? '⏱️ ' : ''}${displayTimeStr}</span>${tickHTML}</div>
+                    <div class="meta-row"><span>${data.isGhost ? '<span class="inline-meta-svg" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>' : ''}${displayTimeStr}</span>${tickHTML}</div>
                     ${reactionsHTML}
                 </div>
             </div>`;
@@ -5267,7 +5256,7 @@ function getMessageInnerHTML(data, isMe, isStacked) {
                 ${topHeaderHTML ? `<div class="msg-top-header">${topHeaderHTML}</div>` : ''}
                 <div class="msg-bubble ${data.xox ? 'msg-bubble-xox' : ''} ${isMediaOnly ? 'msg-bubble-media-only' : ''}">
                     ${replyHTML}${content}
-                    <div class="meta-row"><span>${data.isGhost ? '⏱️ ' : ''}${displayTimeStr}</span></div>
+                    <div class="meta-row"><span>${data.isGhost ? '<span class="inline-meta-svg" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>' : ''}${displayTimeStr}</span></div>
                     ${reactionsHTML}
                 </div>
             </div>`;
@@ -5401,10 +5390,10 @@ if (socket) {
                 const winnerName = data.xox.winner === 'X' ? data.xox.players?.X : data.xox.players?.O;
                 triggerReactionParticles(window.innerWidth / 2, window.innerHeight / 2, '🎉');
                 try { playUiSound('celebrate'); } catch (e) { }
-                showToast(`🎉 ${winnerName || 'Winner'} won Tic-Tac-Toe! 🏆`, { icon: '🏆', type: 'success', duration: 4000 });
+                showToast(`${winnerName || 'Winner'} won`, { type: 'success', duration: 3500 });
             } else if (data.xox.status === 'draw') {
                 try { playUiSound('pop'); } catch (e) { }
-                showToast("🤝 It's a draw! Well played both!", { icon: '🤝', type: 'game' });
+                showToast('Draw', { type: 'game' });
             } else {
                 try { playUiSound('pop'); } catch (e) { }
             }
@@ -5413,7 +5402,7 @@ if (socket) {
 
     socket.on('xox error', (payload) => {
         const message = typeof payload === 'string' ? payload : (payload.message || 'Action error');
-        showToast(message, { icon: '🌸', type: 'game' });
+        showToast(message, { type: 'game' });
     });
 }
 
@@ -5493,15 +5482,15 @@ function updateXoxGameCard(card, data) {
         let statusText = '';
         if (status === 'won') {
             const winnerName = winner === 'X' ? (players.X || 'Player X') : (players.O || 'Opponent');
-            statusText = `🎉 <strong class="winner-highlight">${escapeHTML(winnerName)}</strong> won! 🏆`;
+            statusText = `<strong class="winner-highlight">${escapeHTML(winnerName)}</strong> won`;
         } else if (status === 'draw') {
-            statusText = `🤝 It's a draw! Well played!`;
+            statusText = `Draw`;
         } else {
             if (currentTurn === 'O' && !players.O) {
-                statusText = `⏳ Waiting for opponent to join...`;
+                statusText = `Waiting…`;
             } else {
-                const activePlayerName = currentTurn === 'X' ? (players.X || 'Player X') : (players.O || '(waiting...)');
-                statusText = `🌸 It's <strong>${escapeHTML(activePlayerName)}</strong>'s (${currentTurn}) turn`;
+                const activePlayerName = currentTurn === 'X' ? (players.X || 'Player X') : (players.O || '…');
+                statusText = `<strong>${escapeHTML(activePlayerName)}</strong> (${currentTurn})`;
             }
         }
         statusRow.innerHTML = statusText;
@@ -5575,7 +5564,7 @@ function updateXoxGameCard(card, data) {
 
 function sendXoxGame(vsAI = false) {
     if (!currentUser || !currentUser.name) {
-        showToast('Please set your username first!', { icon: '🌸', type: 'error' });
+        showToast('Set your name first', { type: 'error' });
         return;
     }
     if (!activeRoomId) return;
@@ -5593,7 +5582,7 @@ function sendXoxGame(vsAI = false) {
         userId: currentUser.id || currentUser.userId || currentUser.name,
         time: formatTo12HourTime(new Date()),
         status: 'sent',
-        text: playVsAI ? '🎮 Tic-Tac-Toe match vs 🤖 KittBot started! Tap squares to play.' : '🎮 Tic-Tac-Toe match started! Tap squares to play.',
+        text: playVsAI ? 'Tic-Tac-Toe vs KittBot' : 'Tic-Tac-Toe',
         xox: {
             board: Array(9).fill(''),
             turn: 'X',
@@ -5614,7 +5603,7 @@ function sendXoxGame(vsAI = false) {
 
     if (socket) {
         socket.emit('chat message', gameMsg);
-        showToast(playVsAI ? '🎮 Game vs KittBot AI started!' : '🎮 Tic-Tac-Toe challenge sent!', { icon: playVsAI ? '🤖' : '🎮', type: 'game' });
+        showToast(playVsAI ? 'KittBot ready' : 'Challenge sent', { type: 'game' });
     }
 }
 
@@ -5625,12 +5614,12 @@ function handleXoxCellClick(msgId, index) {
     if (item && item.xox) {
         const xox = item.xox;
         if (xox.status !== 'in_progress') {
-            showToast("🎮 Game over! Tap 'Play Again' to start a rematch.", { icon: '🎮', type: 'game' });
+            showToast('Game over', { type: 'game' });
             return;
         }
 
         if (xox.board && xox.board[index] !== '') {
-            showToast("✨ That square is already taken!", { icon: '✨', type: 'game' });
+            showToast('Square taken', { type: 'game' });
             return;
         }
 
@@ -5640,20 +5629,20 @@ function handleXoxCellClick(msgId, index) {
 
         if (currentTurn === 'X') {
             if (players.X && players.X !== myName) {
-                showToast(`🌸 It's ${players.X}'s (X) turn! Please wait for them to move.`, { icon: '🌸', type: 'game' });
+                showToast(`${players.X}'s turn`, { type: 'game' });
                 return;
             }
         } else if (currentTurn === 'O') {
             if (!players.O) {
                 if (players.X === myName) {
-                    showToast("🎮 You are Player X! Waiting for your opponent to take O.", { icon: '🎮', type: 'game' });
+                    showToast('Waiting for opponent', { type: 'game' });
                     return;
                 }
             } else if (players.O !== myName) {
                 if (players.O === '🤖 Bot' || players.O === '🤖 KittBot') {
-                    showToast("🤖 KittBot AI is thinking...", { icon: '🤖', type: 'game' });
+                    showToast('KittBot thinking…', { type: 'game' });
                 } else {
-                    showToast(`🌸 It's ${players.O}'s (O) turn! Please wait for them to move.`, { icon: '🌸', type: 'game' });
+                    showToast(`${players.O}'s turn`, { type: 'game' });
                 }
                 return;
             }
@@ -6874,7 +6863,7 @@ document.querySelectorAll('.wp-card').forEach(card => {
         const val = (wpType === 'default') ? null : `pattern:${wpType}`;
         setAndSaveWallpaper(val);
         const name = WALLPAPER_PATTERNS[wpType] ? WALLPAPER_PATTERNS[wpType].name : 'Pattern';
-        showToast(`✨ ${name} design applied!`);
+        showToast(`${name} applied`, { type: 'success' });
     };
 });
 
@@ -8083,7 +8072,7 @@ if (lightboxCloseBtn) {
                 resetC4Arcade();
                 resetRpsArcade(false);
                 switchArcadeGame(state.game);
-                showToast('Scores reset!', { icon: '🔄', type: 'game' });
+                showToast('Reset', { type: 'game' });
             });
         }
 

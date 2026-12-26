@@ -11712,3 +11712,67 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     background: #ffffff !important;
 }
 
+/* ====================================
+   CLEAN SVG UI ICONS (TOASTS, BADGES, MODALS)
+==================================== */
+.toast-svg-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    opacity: 0.92;
+}
+
+.toast-svg-icon svg {
+    width: 15px;
+    height: 15px;
+}
+
+.inline-meta-svg {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: -1.5px;
+    margin-right: 3px;
+    opacity: 0.78;
+}
+
+.starred-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    vertical-align: -1px !important;
+    color: var(--accent) !important;
+}
+
+.vault-empty-icon {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: var(--text-secondary) !important;
+    opacity: 0.45 !important;
+    margin-bottom: 4px !important;
+}
+
+.xox-mode-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+}
+
+#xox-mode-modal .xox-mode-card {
+    border: none !important;
+    box-shadow: 0 20px 50px -16px rgba(0, 0, 0, 0.35) !important;
+    gap: 14px !important;
+}
+
+#empty-dm-state,
+#empty-rooms-state {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
