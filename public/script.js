@@ -2939,7 +2939,7 @@ async function triggerSystemNotification(sender, roomName, text, avatar, roomId)
     const safeRoomId = sanitizeId(roomId || 'lobby') || 'lobby';
     const safeIcon = (avatar && typeof avatar === 'string' && !avatar.endsWith('.svg') && !avatar.includes('/svg'))
         ? avatar
-        : '/icon-192.png';
+        : '/icon-192.png?v=5.0';
 
     if ('Notification' in window && Notification.permission === 'granted') {
         // Android Chrome & PWA require ServiceWorkerRegistration.showNotification() (new Notification() throws Illegal constructor)
@@ -2950,7 +2950,7 @@ async function triggerSystemNotification(sender, roomName, text, avatar, roomId)
                     await reg.showNotification(title, {
                         body: text || 'Sent a message',
                         icon: safeIcon,
-                        badge: '/icon-192.png',
+                        badge: '/icon-192.png?v=5.0',
                         tag: 'chitchat-msg-' + safeRoomId,
                         renotify: true,
                         vibrate: [100, 50, 100],

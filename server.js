@@ -279,8 +279,8 @@ function sendPushToAllExceptSender(senderUserId, senderName, roomObj, summaryTex
     const payload = JSON.stringify({
         title: isDM ? safeSender : `${safeSender}${roomName ? ' in ' + roomName : ''}`,
         body: safeSummary,
-        icon: '/icon-192.png',
-        badge: '/icon-192.png',
+        icon: '/icon-192.png?v=5.0',
+        badge: '/icon-192.png?v=5.0',
         url: `/?room=${encodeURIComponent(roomId)}`,
         roomId: roomId,
         sender: safeSender
@@ -454,8 +454,8 @@ app.post('/api/push/send-test', (req, res) => {
     const payload = JSON.stringify({
         title: 'KittChat Push Test 🔔',
         body: `Hello ${safeUserName}! Web Push is securely configured! 🎉`,
-        icon: '/icon-192.png',
-        badge: '/icon-192.png',
+        icon: '/icon-192.png?v=5.0',
+        badge: '/icon-192.png?v=5.0',
         url: '/',
         roomId: 'lobby'
     });

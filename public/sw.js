@@ -18,8 +18,8 @@ self.addEventListener('push', (event) => {
     let data = {
         title: 'KittChat Notification',
         body: 'You have a new message!',
-        icon: '/icon-192.png',
-        badge: '/icon-192.png',
+        icon: '/icon-192.png?v=5.0',
+        badge: '/icon-192.png?v=5.0',
         url: '/',
         roomId: 'lobby'
     };
@@ -40,7 +40,7 @@ self.addEventListener('push', (event) => {
         }
 
         // Ensure icon uses safe local PNG format for Android / Mobile NotificationManager compatibility
-        let notifIcon = '/icon-192.png';
+        let notifIcon = '/icon-192.png?v=5.0';
         if (data.icon && typeof data.icon === 'string' && data.icon.startsWith('/') && !data.icon.startsWith('//') && !data.icon.endsWith('.svg') && !data.icon.includes('/svg')) {
             notifIcon = data.icon;
         }
@@ -51,7 +51,7 @@ self.addEventListener('push', (event) => {
         const options = {
             body: String(data.body || 'You have a new message!').slice(0, 200),
             icon: notifIcon,
-            badge: '/icon-192.png',
+            badge: '/icon-192.png?v=5.0',
             data: {
                 url: safeUrl,
                 roomId: safeRoomId
