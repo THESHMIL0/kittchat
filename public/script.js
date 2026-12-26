@@ -1534,7 +1534,7 @@ function playAppOpeningAnimation() {
 
         if (fillEl) fillEl.style.width = '100%';
         if (percentEl) percentEl.textContent = '100%';
-        if (textEl) textEl.textContent = 'Ready to chit-chat! 💖';
+        if (textEl) textEl.textContent = 'Ready';
 
         if (logoBox && !prefersReducedMotion) {
             logoBox.classList.add('pop-celebrate');
@@ -1577,7 +1577,7 @@ function playAppOpeningAnimation() {
         if (isDismissed) return;
         if (fillEl) fillEl.style.width = '55%';
         if (percentEl) percentEl.textContent = '55%';
-        if (textEl) textEl.textContent = 'Sprinkling fairy dust ✨';
+        if (textEl) textEl.textContent = 'Loading';
     }, 240);
 
     // Step 3: Almost there (540ms)
@@ -1585,7 +1585,7 @@ function playAppOpeningAnimation() {
         if (isDismissed) return;
         if (fillEl) fillEl.style.width = '90%';
         if (percentEl) percentEl.textContent = '90%';
-        if (textEl) textEl.textContent = 'Connecting cozy lobby... 💬';
+        if (textEl) textEl.textContent = 'Connecting';
     }, 540);
 
     // Step 4: Standard finish (780ms)

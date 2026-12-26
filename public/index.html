@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.11">
+    <link rel="stylesheet" href="style.css?v=6.12">
     <link rel="manifest" href="/manifest.json?v=5.0">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -33,61 +33,28 @@
         </defs>
     </svg>
 
-    <!-- Cute & Well-Optimized App Opening Animation Screen -->
-    <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
-        <!-- Ambient Floating Pastel Glow Orbs -->
-        <div class="loading-ambient-bg" aria-hidden="true">
-            <div class="ambient-orb orb-1"></div>
-            <div class="ambient-orb orb-2"></div>
-            <div class="ambient-orb orb-3"></div>
-        </div>
-
+    <!-- Minimal App Opening Splash Screen -->
+    <div id="loading-screen" class="loading-screen" role="status" aria-live="polite" aria-label="Loading KittChat">
         <div class="loading-container">
-            <!-- Cute Floating Sparkles / Bubbles around Logo -->
-            <div class="cute-charms-layer" aria-hidden="true">
-                <span class="cute-charm charm-1" title="sparkle">✨</span>
-                <span class="cute-charm charm-2" title="chat">💬</span>
-                <span class="cute-charm charm-3" title="love">💖</span>
-                <span class="cute-charm charm-4" title="blossom">🌸</span>
-            </div>
-
-            <!-- Logo with Bouncy Pop-In & Animated Breathing Ring -->
             <div class="app-logo-wrapper">
-                <div class="logo-inner-glow"></div>
-                <div class="logo-outer-ring"></div>
                 <div class="logo-bounce-box" id="loading-logo-box">
-                    <img class="cute-mascot-svg" src="/icon.svg?v=5.0" width="84" height="84"
-                        alt="KittChat Mascot" aria-label="KittChat Mascot">
+                    <img class="cute-mascot-svg" src="/icon.svg?v=5.0" width="76" height="76"
+                        alt="KittChat" aria-label="KittChat">
                 </div>
             </div>
 
-            <!-- Brand Header & Cute Tagline -->
             <div class="loading-brand-header">
                 <h1 class="loading-title">KittChat</h1>
-                <div class="loading-badge">
-                    <span class="badge-dot"></span>
-                    <span>LOBBY &bull; AI &bull; CHAT</span>
-                </div>
             </div>
 
-            <!-- Shimmering Progress Bar & Cute Step Status -->
             <div class="loading-progress-box">
                 <div class="loading-progress-track">
                     <div class="loading-progress-fill" id="loading-progress-fill"></div>
                 </div>
-                <div class="loading-status-row">
-                    <div class="loading-sub-wrapper">
-                        <span class="loading-sub" id="loading-sub-text">Warming up the lobby... ☕</span>
-                    </div>
-                    <span class="loading-percent" id="loading-percent-text">15%</span>
+                <div class="loading-status-row sr-only">
+                    <span class="loading-sub" id="loading-sub-text">Loading</span>
+                    <span class="loading-percent" id="loading-percent-text">0%</span>
                 </div>
-            </div>
-
-            <!-- Kawaii Wave Typing Dots -->
-            <div class="cute-typing-wave" aria-hidden="true">
-                <span class="wave-dot dot-1"></span>
-                <span class="wave-dot dot-2"></span>
-                <span class="wave-dot dot-3"></span>
             </div>
         </div>
     </div>
@@ -2455,7 +2422,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=5.9" defer></script>
+    <script src="script.js?v=6.0" defer></script>
 </body>
 
 </html>
