@@ -9374,17 +9374,20 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     flex-direction: column;
     align-items: center;
     gap: 18px;
-    padding: 10px 6px 26px;
+    padding: 16px 6px 26px;
 }
 
-/* Floating Minimal Scoreline (Zero Cards) */
+/* Floating Minimal Scoreline (Positioned neatly below board) */
 .play-ai-scorebar {
+    order: 3;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
+    gap: 12px;
     width: 100%;
     max-width: 320px;
     padding: 4px 4px 0;
+    margin-top: 2px;
 }
 
 .pai-score-group {
@@ -9480,6 +9483,7 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 
 /* Pure Logo Game Switcher */
 .play-ai-game-tabs {
+    order: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -9528,6 +9532,7 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 
 /* Frameless Floating Game Canvas */
 .play-ai-canvas {
+    order: 2;
     width: 100%;
     max-width: 340px;
     display: flex;
