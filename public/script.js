@@ -2285,7 +2285,10 @@ function renderDmInbox() {
                 chip.title = `Message ${person.name}`;
                 const safeAvatar = getSafeAvatarUrl(person.avatar, person.name);
                 const moodSvg = (person.mood && typeof MOOD_SVGS !== 'undefined' && MOOD_SVGS[person.mood]) ? MOOD_SVGS[person.mood] : '';
+                const noteObj = window.__statusNotesCache && window.__statusNotesCache[person.userId];
+                const noteText = (noteObj && noteObj.text) ? String(noteObj.text).slice(0, 40) : '';
                 chip.innerHTML = `
+                    ${noteText ? `<span class="dm-person-note-pill" title="${escapeHTML(noteText)}">${escapeHTML(noteText)}</span>` : ''}
                     <div class="dm-person-avatar-ring">
                         <img src="${escapeHTML(safeAvatar)}" alt="${escapeHTML(person.name)}" data-fallback-name="${escapeHTML(person.name)}" class="dm-person-avatar">
                         ${person.isOnline ? '<span class="dm-person-online-dot"></span>' : ''}
@@ -2411,7 +2414,8 @@ function renderRoomList() {
     }
 
     const baseList = (globalRoomList && globalRoomList.length > 0) ? globalRoomList : defaultRooms;
-    const listToRender = baseList.filter(room => room && room.id !== 'ai_lounge');
+    const roomQ = String(window.__lobbySearchQuery || '').trim().toLowerCase();
+    const listToRender = baseList.filter(room => room && room.id !== 'ai_lounge' && (!roomQ || String(room.name || '').toLowerCase().includes(roomQ)));
 
     const renderedRoomIdsKey = listToRender.map(r => `${r.id}:${r.name}:${r.logo || ''}:${r.isPrivate ? 1 : 0}`).join('|');
     const shouldAnimateStagger = listEl.dataset.renderedRooms !== renderedRoomIdsKey;
@@ -2670,6 +2674,7 @@ socket.on('chat history', (data) => {
         messages.innerHTML = '';
         window.__lastRenderedDateKey = '';
         if (typeof window.__clearEditMode === 'function') window.__clearEditMode();
+        if (typeof window.__exitBulkMode === 'function') window.__exitBulkMode();
         data.history.forEach(msg => displayMessage(msg, true));
     } else if (Array.isArray(data.history)) {
         data.history.forEach(msg => {
@@ -4144,7 +4149,7 @@ function sendMessage() {
 // ==========================
 // ✅ SAFE FILE UPLOAD CHECK
 // ==========================
-function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '', isViewOnce = false) {
+function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '', isViewOnce = false, caption = '') {
     if (!dataUrl) return;
     const targetRoomId = activeRoomId || 'lobby';
     const safeAvatar = getSafeAvatarUrl(currentUser.avatar, currentUser.name || 'Alex');
@@ -4155,7 +4160,7 @@ function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '', isVie
         user: senderName,
         avatar: safeAvatar,
         color: currentUser.color || '#dcf8c6',
-        text: '',
+        text: String(caption || '').trim().slice(0, 300),
         uploadedImage: dataUrl,
         isVideo: !!isVideo,
         isViewOnce: !!(!isVideo && isViewOnce),
@@ -4336,6 +4341,11 @@ messages.addEventListener('touchstart', (e) => {
         if (li.classList.contains('my-message') && li.querySelector('.message-text') && !li.querySelector('.poll-card, .xox-game-card, .chat-game-card, .view-once-card, .message-deleted')) document.getElementById('opt-edit').classList.remove('hidden');
         else document.getElementById('opt-edit').classList.add('hidden');
 
+        const copyBtn = document.getElementById('opt-copy');
+        if (copyBtn) copyBtn.classList.toggle('hidden', !li.querySelector('.message-text') || !!li.querySelector('.message-deleted'));
+        const selBtn = document.getElementById('opt-select');
+        if (selBtn) selBtn.classList.toggle('hidden', !li.classList.contains('my-message') || !!li.querySelector('.message-deleted'));
+
         if (li.classList.contains('my-message')) document.getElementById('opt-delete').classList.remove('hidden');
         else document.getElementById('opt-delete').classList.add('hidden');
 
@@ -4365,6 +4375,10 @@ messages.addEventListener('contextmenu', (e) => {
     } else {
         document.getElementById('opt-edit').classList.add('hidden');
     }
+    const copyBtnCtx = document.getElementById('opt-copy');
+    if (copyBtnCtx) copyBtnCtx.classList.toggle('hidden', !li.querySelector('.message-text') || !!li.querySelector('.message-deleted'));
+    const selBtnCtx = document.getElementById('opt-select');
+    if (selBtnCtx) selBtnCtx.classList.toggle('hidden', !li.classList.contains('my-message') || !!li.querySelector('.message-deleted'));
     if (li.classList.contains('my-message')) {
         document.getElementById('opt-delete').classList.remove('hidden');
     } else {
@@ -8900,6 +8914,7 @@ if (lightboxCloseBtn) {
         if (g.score > g.best) {
             g.best = g.score;
             saveBest(BEST_2048_KEY, g.best);
+        if (typeof window.__submitArcadeScore === 'function') window.__submitArcadeScore('2048', g.best);
         }
         g.newIdx = spawn2048Tile(g);
         try {
@@ -9097,6 +9112,7 @@ if (lightboxCloseBtn) {
             if (s.level > s.best) {
                 s.best = s.level;
                 saveBest(BEST_SIM_KEY, s.best);
+        if (typeof window.__submitArcadeScore === 'function') window.__submitArcadeScore('sim', s.best);
             }
             s.level++;
             s.seq.push(Math.floor(Math.random() * 4));
@@ -9270,6 +9286,7 @@ if (lightboxCloseBtn) {
             if (s.score > s.best) {
                 s.best = s.score;
                 saveBest(BEST_SNK_KEY, s.best);
+        if (typeof window.__submitArcadeScore === 'function') window.__submitArcadeScore('snk', s.best);
             }
             s.food = spawnSnakeFood();
             try { playUiSound('pop'); hapticFeedback('light'); } catch (e) { }
@@ -9442,6 +9459,7 @@ if (lightboxCloseBtn) {
             if (m.best === 0 || t < m.best) {
                 m.best = t;
                 saveBest(BEST_MIN_KEY, t);
+        if (typeof window.__submitArcadeScore === 'function') window.__submitArcadeScore('min', t);
             }
             try { playUiSound('celebrate'); } catch (e) { }
             showToast(`Cleared in ${t}s`, { type: 'success' });
@@ -10278,6 +10296,8 @@ if (lightboxCloseBtn) {
         pendingMediaData = '';
         pendingMediaName = '';
         pendingViewOnce = false;
+        const capEl = $('media-preview-caption');
+        if (capEl) capEl.value = '';
         closeModalAnimated($('media-preview-modal'));
     };
     if ($('close-media-preview-btn')) $('close-media-preview-btn').onclick = closePreview;
@@ -10294,8 +10314,11 @@ if (lightboxCloseBtn) {
             const dataToSend = pendingMediaData;
             const nameToSend = pendingMediaName;
             const vo = pendingViewOnce;
+            const capEl = $('media-preview-caption');
+            const capText = capEl ? String(capEl.value || '').trim().slice(0, 300) : '';
+            if (capEl) capEl.value = '';
             closePreview();
-            if (dataToSend) sendMediaMessage(dataToSend, false, nameToSend, vo);
+            if (dataToSend) sendMediaMessage(dataToSend, false, nameToSend, vo, capText);
         };
     }
 
@@ -10487,8 +10510,12 @@ if (lightboxCloseBtn) {
         return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
     window.formatMentionsHTML = function (rawText) {
-        const safe = escapeHTML(String(rawText || ''));
-        if (!safe || safe.indexOf('@') === -1) return safe;
+        let safe = escapeHTML(String(rawText || ''));
+        if (!safe) return '';
+        if (typeof window.__formatRichText === 'function') {
+            safe = window.__formatRichText(safe);
+        }
+        if (safe.indexOf('@') === -1) return safe;
         const myName = (currentUser && currentUser.name) ? currentUser.name.trim() : '';
         const myEsc = myName ? escapeHTML(myName).toLowerCase() : '';
         return safe.replace(/(^|\s)@([A-Za-z0-9_.\-]{1,24})/g, (m, lead, handle) => {

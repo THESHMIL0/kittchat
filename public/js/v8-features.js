@@ -1,0 +1,368 @@
+// ==========================================
+// KittChat v8 — Modular Feature Pack
+// Double-tap Heart, Copy, Safe Formatting/Spoilers, Lobby Search,
+// 24h Notes, Play AI Leaderboard, Custom Accent, Bulk Delete
+// ==========================================
+(function initKittChatV8() {
+    'use strict';
+
+    window.__statusNotesCache = window.__statusNotesCache || {};
+    window.__lobbySearchQuery = window.__lobbySearchQuery || '';
+    window.__leaderboardCache = window.__leaderboardCache || { '2048': [], sim: [], snk: [], min: [] };
+
+    // ---------------------------------------------------------
+    // 1. Safe Rich Text Formatting (called AFTER escapeHTML!)
+    //    Supports: `code`, ||spoiler||, **bold**, *italic*, ~~strike~~
+    // ---------------------------------------------------------
+    window.__formatRichText = function (escaped) {
+        if (!escaped) return '';
+        let out = String(escaped).replace(/\u0000/g, '');
+        const codeTokens = [];
+        // Protect inline code spans from further formatting
+        out = out.replace(/`([^`\n]{1,120})`/g, (_, code) => {
+            const idx = codeTokens.length;
+            codeTokens.push(`<code class="msg-inline-code">${code}</code>`);
+            return `\u0000CODE${idx}\u0000`;
+        });
+        // Spoilers: ||hidden||
+        out = out.replace(/\|\|([^|\n]{1,160})\|\|/g, '<span class="msg-spoiler" role="button" tabindex="0" aria-label="Tap to reveal spoiler">$1</span>');
+        // Bold: **text**
+        out = out.replace(/\*\*([^\s*](?:[^*\n]{0,160}[^\s*])?)\*\*/g, '<strong>$1</strong>');
+        // Strikethrough: ~~text~~
+        out = out.replace(/~~([^\s~](?:[^~\n]{0,160}[^\s~])?)~~/g, '<del>$1</del>');
+        // Italic: *text* (avoid matching mid-word multiplication or asterisks)
+        out = out.replace(/(^|[\s(])\*([^\s*](?:[^*\n]{0,120}[^\s*])?)\*(?=[\s).,!?;:]|$)/g, '$1<em>$2</em>');
+        // Restore code spans
+        out = out.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeTokens[Number(idx)] || '');
+        return out;
+    };
+
+    // Tap spoiler pill to toggle reveal
+    document.addEventListener('click', (e) => {
+        const sp = e.target.closest('.msg-spoiler');
+        if (!sp) return;
+        e.stopPropagation();
+        sp.classList.toggle('revealed');
+    });
+
+    // ---------------------------------------------------------
+    // 2. Double-Tap / Double-Click to Heart
+    // ---------------------------------------------------------
+    let lastTapAt = 0;
+    let lastTapMsgId = '';
+    function triggerHeartReaction(li) {
+        if (!li || !socket || !li.id) return;
+        if (li.querySelector('.poll-card, .xox-game-card, .chat-game-card, .view-once-card, .message-deleted')) return;
+        const msgId = li.id.replace(/^msg-/, '');
+        if (!msgId) return;
+        socket.emit('react message', { msgId, emoji: '❤️' });
+        if (typeof hapticFeedback === 'function') hapticFeedback('medium');
+        const bubble = li.querySelector('.msg-bubble');
+        if (bubble) {
+            const pop = document.createElement('span');
+            pop.className = 'heart-tap-pop';
+            pop.setAttribute('aria-hidden', 'true');
+            pop.textContent = '❤️';
+            bubble.appendChild(pop);
+            setTimeout(() => pop.remove(), 650);
+        }
+    }
+
+    const msgListEl = document.getElementById('messages');
+    if (msgListEl) {
+        msgListEl.addEventListener('dblclick', (e) => {
+            if (e.target.closest('button, a, video, audio, .msg-spoiler, .custom-audio-player, .poll-card, .chat-game-card, .xox-game-card')) return;
+            const li = e.target.closest('li.my-message, li.other-message');
+            if (li) triggerHeartReaction(li);
+        });
+        msgListEl.addEventListener('touchend', (e) => {
+            if (e.target.closest('button, a, video, audio, .msg-spoiler, .custom-audio-player, .poll-card, .chat-game-card, .xox-game-card')) return;
+            const li = e.target.closest('li.my-message, li.other-message');
+            if (!li || !li.id) return;
+            const now = Date.now();
+            if (lastTapMsgId === li.id && now - lastTapAt < 300) {
+                lastTapAt = 0;
+                lastTapMsgId = '';
+                triggerHeartReaction(li);
+            } else {
+                lastTapAt = now;
+                lastTapMsgId = li.id;
+            }
+        }, { passive: true });
+    }
+
+    // ---------------------------------------------------------
+    // 3. Copy Text Option in #msg-options-modal
+    // ---------------------------------------------------------
+    const optCopy = document.getElementById('opt-copy');
+    if (optCopy) {
+        optCopy.addEventListener('click', async () => {
+            const li = document.getElementById(`msg-${selectedMsgId}`);
+            const textEl = li ? li.querySelector('.message-text') : null;
+            if (textEl) {
+                const clone = textEl.cloneNode(true);
+                const tag = clone.querySelector('.edited-tag');
+                if (tag) tag.remove();
+                const txt = (clone.textContent || '').trim();
+                if (txt) {
+                    try {
+                        await navigator.clipboard.writeText(txt);
+                        showToast('Copied');
+                    } catch (e) {
+                        showToast('Copy failed', { type: 'error' });
+                    }
+                }
+            }
+            if (typeof closeModalAnimated === 'function' && msgOptionsModal) closeModalAnimated(msgOptionsModal);
+        });
+    }
+
+    // ---------------------------------------------------------
+    // 4. Bulk Delete / Multi-Select Own Messages
+    // ---------------------------------------------------------
+    let bulkMode = false;
+    const bulkSelectedIds = new Set();
+    const bulkBar = document.getElementById('bulk-select-bar');
+    const bulkCountEl = document.getElementById('bulk-select-count');
+    const bulkDeleteBtn = document.getElementById('bulk-delete-btn');
+    const bulkCancelBtn = document.getElementById('bulk-cancel-btn');
+    const optSelect = document.getElementById('opt-select');
+
+    function updateBulkBar() {
+        if (bulkCountEl) bulkCountEl.textContent = `${bulkSelectedIds.size} selected`;
+        if (bulkDeleteBtn) bulkDeleteBtn.disabled = bulkSelectedIds.size === 0;
+    }
+    function exitBulkMode() {
+        bulkMode = false;
+        bulkSelectedIds.clear();
+        if (bulkBar) bulkBar.classList.add('hidden');
+        document.querySelectorAll('#messages li.bulk-selected').forEach(el => el.classList.remove('bulk-selected'));
+        const cs = document.getElementById('chat-screen');
+        if (cs) cs.classList.remove('bulk-select-mode');
+    }
+    function toggleBulkItem(li) {
+        if (!li || !li.classList.contains('my-message') || !li.id) return;
+        const msgId = li.id.replace(/^msg-/, '');
+        if (!msgId || li.querySelector('.message-deleted')) return;
+        if (bulkSelectedIds.has(msgId)) {
+            bulkSelectedIds.delete(msgId);
+            li.classList.remove('bulk-selected');
+        } else {
+            bulkSelectedIds.add(msgId);
+            li.classList.add('bulk-selected');
+        }
+        updateBulkBar();
+    }
+    window.__exitBulkMode = exitBulkMode;
+
+    if (optSelect) {
+        optSelect.addEventListener('click', () => {
+            const li = document.getElementById(`msg-${selectedMsgId}`);
+            if (typeof closeModalAnimated === 'function' && msgOptionsModal) closeModalAnimated(msgOptionsModal);
+            bulkMode = true;
+            bulkSelectedIds.clear();
+            if (bulkBar) bulkBar.classList.remove('hidden');
+            const cs = document.getElementById('chat-screen');
+            if (cs) cs.classList.add('bulk-select-mode');
+            if (li) toggleBulkItem(li);
+            updateBulkBar();
+        });
+    }
+    if (msgListEl) {
+        msgListEl.addEventListener('click', (e) => {
+            if (!bulkMode) return;
+            const li = e.target.closest('li.my-message');
+            if (!li) return;
+            e.preventDefault();
+            e.stopPropagation();
+            toggleBulkItem(li);
+        }, true);
+    }
+    if (bulkCancelBtn) bulkCancelBtn.addEventListener('click', exitBulkMode);
+    if (bulkDeleteBtn) {
+        bulkDeleteBtn.addEventListener('click', () => {
+            if (!socket || bulkSelectedIds.size === 0) return;
+            const ids = Array.from(bulkSelectedIds);
+            exitBulkMode();
+            ids.forEach((id, idx) => {
+                setTimeout(() => socket.emit('delete message', id), idx * 420);
+            });
+            showToast(`Deleting ${ids.length}`);
+        });
+    }
+
+    // ---------------------------------------------------------
+    // 5. Lobby Room Search
+    // ---------------------------------------------------------
+    const lobbySearchInput = document.getElementById('lobby-search-input');
+    if (lobbySearchInput) {
+        lobbySearchInput.addEventListener('input', (e) => {
+            window.__lobbySearchQuery = String(e.target.value || '').trim().toLowerCase();
+            if (typeof renderRoomList === 'function') renderRoomList();
+        });
+    }
+
+    // ---------------------------------------------------------
+    // 6. 24h Status Notes (Insta Notes style)
+    // ---------------------------------------------------------
+    const noteModal = document.getElementById('status-note-modal');
+    const myNoteBtn = document.getElementById('dm-my-note-btn');
+    const myNoteLbl = document.getElementById('dm-my-note-label');
+    const closeNoteBtn = document.getElementById('close-note-modal-btn');
+    const noteInput = document.getElementById('status-note-input');
+    const saveNoteBtn = document.getElementById('save-status-note-btn');
+    const clearNoteBtn = document.getElementById('clear-status-note-btn');
+
+    function syncMyNoteChip() {
+        const myId = (currentUser && currentUser.id) || '';
+        const mine = myId && window.__statusNotesCache[myId];
+        if (myNoteLbl) {
+            myNoteLbl.textContent = (mine && mine.text) ? mine.text.slice(0, 14) + (mine.text.length > 14 ? '…' : '') : 'Note';
+        }
+        if (myNoteBtn) myNoteBtn.classList.toggle('has-note', !!(mine && mine.text));
+    }
+    if (myNoteBtn && noteModal) {
+        myNoteBtn.addEventListener('click', () => {
+            const myId = (currentUser && currentUser.id) || '';
+            const mine = myId && window.__statusNotesCache[myId];
+            if (noteInput) noteInput.value = (mine && mine.text) ? mine.text : '';
+            openModalAnimated(noteModal);
+            setTimeout(() => noteInput && noteInput.focus(), 120);
+        });
+    }
+    if (closeNoteBtn && noteModal) closeNoteBtn.addEventListener('click', () => closeModalAnimated(noteModal));
+    if (noteModal) noteModal.addEventListener('click', (e) => { if (e.target === noteModal) closeModalAnimated(noteModal); });
+    if (saveNoteBtn) {
+        saveNoteBtn.addEventListener('click', () => {
+            if (!socket) return;
+            socket.emit('set status note', { text: (noteInput ? noteInput.value : '').trim().slice(0, 40) });
+            closeModalAnimated(noteModal);
+            showToast('Note updated');
+        });
+    }
+    if (clearNoteBtn) {
+        clearNoteBtn.addEventListener('click', () => {
+            if (!socket) return;
+            socket.emit('set status note', { text: '' });
+            if (noteInput) noteInput.value = '';
+            closeModalAnimated(noteModal);
+            showToast('Note cleared');
+        });
+    }
+    if (socket) {
+        socket.on('status notes updated', (notes) => {
+            window.__statusNotesCache = (notes && typeof notes === 'object') ? notes : {};
+            syncMyNoteChip();
+            if (typeof renderDmInbox === 'function') renderDmInbox();
+        });
+    }
+
+    // ---------------------------------------------------------
+    // 7. Play AI Global Leaderboard
+    // ---------------------------------------------------------
+    const lbBtn = document.getElementById('play-ai-lb-btn');
+    const lbModal = document.getElementById('leaderboard-modal');
+    const closeLbBtn = document.getElementById('close-lb-modal-btn');
+    const lbList = document.getElementById('lb-list');
+    let activeLbGame = '2048';
+
+    function renderLeaderboard() {
+        if (!lbList) return;
+        const rows = (window.__leaderboardCache && window.__leaderboardCache[activeLbGame]) || [];
+        if (!rows.length) {
+            lbList.innerHTML = '<div class="lb-empty">No scores yet</div>';
+            return;
+        }
+        const myId = (currentUser && currentUser.id) || '';
+        const suffix = activeLbGame === 'min' ? 's' : '';
+        lbList.innerHTML = rows.map((r, i) => `
+            <div class="lb-row${r.userId === myId ? ' is-me' : ''}">
+                <span class="lb-rank">${i + 1}</span>
+                <span class="lb-name">${escapeHTML(r.name || 'Guest')}</span>
+                <span class="lb-score">${Number(r.score) || 0}${suffix}</span>
+            </div>
+        `).join('');
+    }
+    window.__submitArcadeScore = function (game, score) {
+        const n = Math.floor(Number(score) || 0);
+        if (socket && n > 0 && ['2048', 'sim', 'snk', 'min'].includes(game)) {
+            socket.emit('submit game score', { game, score: n });
+        }
+    };
+    if (lbBtn && lbModal) {
+        lbBtn.addEventListener('click', () => {
+            if (socket) socket.emit('get leaderboard');
+            renderLeaderboard();
+            openModalAnimated(lbModal);
+        });
+    }
+    if (closeLbBtn && lbModal) closeLbBtn.addEventListener('click', () => closeModalAnimated(lbModal));
+    if (lbModal) {
+        lbModal.addEventListener('click', (e) => { if (e.target === lbModal) closeModalAnimated(lbModal); });
+        lbModal.querySelectorAll('.lb-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                activeLbGame = tab.dataset.lbGame || '2048';
+                lbModal.querySelectorAll('.lb-tab').forEach(t => {
+                    const active = t === tab;
+                    t.classList.toggle('active', active);
+                    t.setAttribute('aria-selected', String(active));
+                });
+                renderLeaderboard();
+            });
+        });
+    }
+    if (socket) {
+        socket.on('leaderboard data', (data) => {
+            if (!data || typeof data !== 'object') return;
+            window.__leaderboardCache = data;
+            if (lbModal && !lbModal.classList.contains('hidden')) renderLeaderboard();
+        });
+    }
+
+    // ---------------------------------------------------------
+    // 8. Custom Accent Color Picker (validated hex)
+    // ---------------------------------------------------------
+    const ACCENT_KEY = 'kittchat_custom_accent';
+    const accentInput = document.getElementById('custom-accent-input');
+    const resetAccentBtn = document.getElementById('reset-accent-btn');
+    function darkenHex(hex, amt = 26) {
+        const n = parseInt(hex.slice(1), 16);
+        const r = Math.max(0, (n >> 16) - amt);
+        const g = Math.max(0, ((n >> 8) & 255) - amt);
+        const b = Math.max(0, (n & 255) - amt);
+        return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+    }
+    function applyCustomAccent(hex) {
+        const root = document.documentElement;
+        if (typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex)) {
+            root.style.setProperty('--accent', hex);
+            root.style.setProperty('--accent-hover', darkenHex(hex, 24));
+            root.style.setProperty('--tick-read', hex);
+            if (accentInput) accentInput.value = hex;
+        } else {
+            root.style.removeProperty('--accent');
+            root.style.removeProperty('--accent-hover');
+            root.style.removeProperty('--tick-read');
+        }
+    }
+    try {
+        const savedAccent = localStorage.getItem(ACCENT_KEY);
+        if (savedAccent && /^#[0-9a-fA-F]{6}$/.test(savedAccent)) applyCustomAccent(savedAccent);
+    } catch (e) { }
+    if (accentInput) {
+        accentInput.addEventListener('input', (e) => {
+            const val = String(e.target.value || '');
+            if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+                applyCustomAccent(val);
+                try { localStorage.setItem(ACCENT_KEY, val); } catch (err) { }
+            }
+        });
+    }
+    if (resetAccentBtn) {
+        resetAccentBtn.addEventListener('click', () => {
+            try { localStorage.removeItem(ACCENT_KEY); } catch (err) { }
+            applyCustomAccent('');
+            showToast('Accent reset');
+        });
+    }
+})();

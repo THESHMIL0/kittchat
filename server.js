@@ -563,6 +563,10 @@ app.post('/api/account/delete', (req, res) => {
         const parts = key.split('|');
         if (parts[0] === safeUid || parts[1] === safeUid) pairGameStats.delete(key);
     }
+    userNotes.delete(safeUid);
+    for (const lbMap of Object.values(gameLeaderboard)) {
+        lbMap.delete(safeUid);
+    }
     scheduleRoomActivityBroadcast();
     refreshDmPeersForUser(safeUid);
     scheduleDataSave();
@@ -1082,6 +1086,43 @@ function stripInternalMessageFields(msg) {
 const pairGameStats = new Map(); // canonical "uidA|uidB" -> { w: { [uid]: count }, d: count }
 const MAX_PAIR_STATS = 2000;
 const roomTypingSockets = new Map(); // roomId -> Map<socketId, userName>
+const userNotes = new Map(); // userId -> { text, expiresAt } (24h status notes)
+const MAX_NOTES = 1000;
+const LEADERBOARD_CAPS = { '2048': 131072, sim: 200, snk: 500, min: 9999 };
+const gameLeaderboard = {
+    '2048': new Map(),
+    sim: new Map(),
+    snk: new Map(),
+    min: new Map()
+};
+
+function getSafeNotesForViewer(viewerUid) {
+    const now = Date.now();
+    const out = {};
+    for (const [uid, rec] of userNotes.entries()) {
+        if (!rec || !rec.text || !rec.expiresAt || rec.expiresAt <= now) continue;
+        if (viewerUid && uid !== viewerUid && isUserBlockedBy(viewerUid, uid)) continue;
+        out[uid] = { text: rec.text, expiresAt: rec.expiresAt };
+    }
+    return out;
+}
+
+function getLeaderboardSnapshot() {
+    const out = {};
+    for (const game of Object.keys(LEADERBOARD_CAPS)) {
+        const arr = Array.from(gameLeaderboard[game].entries())
+            .map(([userId, rec]) => ({
+                userId,
+                name: normalizeName(rec.name || 'Guest').substring(0, 24) || 'Guest',
+                score: Number(rec.score) || 0,
+                ts: Number(rec.ts) || 0
+            }))
+            .filter(r => r.score > 0);
+        arr.sort((a, b) => game === 'min' ? (a.score - b.score) : (b.score - a.score));
+        out[game] = arr.slice(0, 10);
+    }
+    return out;
+}
 
 function getPairStatsKey(uidA, uidB) {
     if (!uidA || !uidB || uidA === uidB || uidA === 'BOT' || uidB === 'BOT') return '';
@@ -1292,6 +1333,31 @@ function loadChatData() {
                     }
                 });
             }
+            if (Array.isArray(raw.userNotes)) {
+                const nowMs = Date.now();
+                raw.userNotes.forEach(([uid, rec]) => {
+                    if (typeof uid === 'string' && rec && typeof rec.text === 'string' && rec.expiresAt > nowMs) {
+                        userNotes.set(uid, { text: rec.text.slice(0, 40), expiresAt: Number(rec.expiresAt) });
+                    }
+                });
+            }
+            if (raw.gameLeaderboard && typeof raw.gameLeaderboard === 'object') {
+                for (const game of Object.keys(LEADERBOARD_CAPS)) {
+                    const list = raw.gameLeaderboard[game];
+                    if (Array.isArray(list)) {
+                        list.forEach(([uid, rec]) => {
+                            const s = Number(rec?.score);
+                            if (typeof uid === 'string' && Number.isInteger(s) && s > 0 && s <= LEADERBOARD_CAPS[game]) {
+                                gameLeaderboard[game].set(uid, {
+                                    name: normalizeName(rec.name || 'Guest').substring(0, 24) || 'Guest',
+                                    score: s,
+                                    ts: Number(rec.ts) || 0
+                                });
+                            }
+                        });
+                    }
+                }
+            }
             console.log(`Restored persistent data: ${rooms.size} rooms, ${historyStore.length} messages.`);
         } catch (e) {
             console.error('Error reading chat-data.json:', e);
@@ -1326,7 +1392,14 @@ function saveChatDataNow() {
             userSecrets: Array.from(userSecrets.entries()),
             roomMembers: serializedMembers,
             userSafety: Array.from(userSafety.entries()).slice(-MAX_USERS_STORE),
-            pairGameStats: Array.from(pairGameStats.entries()).slice(-MAX_PAIR_STATS)
+            pairGameStats: Array.from(pairGameStats.entries()).slice(-MAX_PAIR_STATS),
+            userNotes: Array.from(userNotes.entries()).slice(-MAX_NOTES),
+            gameLeaderboard: {
+                '2048': Array.from(gameLeaderboard['2048'].entries()).slice(-100),
+                sim: Array.from(gameLeaderboard.sim.entries()).slice(-100),
+                snk: Array.from(gameLeaderboard.snk.entries()).slice(-100),
+                min: Array.from(gameLeaderboard.min.entries()).slice(-100)
+            }
         };
         atomicWriteJson(DATA_FILE, payload);
     } catch (e) {
@@ -1888,9 +1961,68 @@ io.on('connection', (socket) => {
 
     broadcastRooms(socket);
     socket.emit('room activity', getRoomActivitySnapshot());
+    socket.emit('status notes updated', getSafeNotesForViewer(verifiedUserId));
     emitDmListToUser(verifiedUserId);
     emitSafetyStateToUser(verifiedUserId);
     refreshDmPeersForUser(verifiedUserId);
+
+    socket.on('get status notes', () => {
+        if (!checkSocketRateLimit(socket.id, 12, 5000, 'get_notes')) return;
+        socket.emit('status notes updated', getSafeNotesForViewer(verifiedUserId));
+    });
+
+    socket.on('set status note', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 6, 15000, 'set_note')) {
+            return socket.emit('rate limit', 'Please wait before updating your note.');
+        }
+        const raw = isPlainObject(payload) ? payload.text : '';
+        const cleaned = filterProfanity(normalizeName(String(raw || '')).substring(0, 40)).trim();
+        if (!cleaned) {
+            userNotes.delete(verifiedUserId);
+        } else {
+            if (userNotes.size >= MAX_NOTES && !userNotes.has(verifiedUserId)) {
+                const oldest = userNotes.keys().next().value;
+                userNotes.delete(oldest);
+            }
+            userNotes.set(verifiedUserId, { text: cleaned, expiresAt: Date.now() + 86400000 });
+        }
+        scheduleDataSave();
+        // Send each connected user a filtered snapshot respecting their block list
+        for (const [, targetSock] of io.sockets.sockets.entries()) {
+            const vUid = targetSock.data?.verifiedUserId;
+            if (vUid) targetSock.emit('status notes updated', getSafeNotesForViewer(vUid));
+        }
+    });
+
+    socket.on('get leaderboard', () => {
+        if (!checkSocketRateLimit(socket.id, 12, 5000, 'get_lb')) return;
+        socket.emit('leaderboard data', getLeaderboardSnapshot());
+    });
+
+    socket.on('submit game score', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 10, 10000, 'submit_score')) return;
+        if (!isPlainObject(payload)) return;
+        const game = String(payload.game || '');
+        if (!Object.prototype.hasOwnProperty.call(LEADERBOARD_CAPS, game)) return;
+        const score = Number(payload.score);
+        if (!Number.isInteger(score) || score <= 0 || score > LEADERBOARD_CAPS[game]) return;
+        const map = gameLeaderboard[game];
+        const prev = map.get(verifiedUserId);
+        const isBetter = !prev || (game === 'min' ? score < prev.score : score > prev.score);
+        if (!isBetter) return;
+        const displayName = activeUsersById.get(socket.id)?.name || usersStore.get(verifiedUserId)?.name || 'Guest';
+        map.set(verifiedUserId, {
+            name: normalizeName(displayName).substring(0, 24) || 'Guest',
+            score,
+            ts: Date.now()
+        });
+        while (map.size > 100) {
+            const oldest = map.keys().next().value;
+            map.delete(oldest);
+        }
+        scheduleDataSave();
+        io.emit('leaderboard data', getLeaderboardSnapshot());
+    });
 
     socket.on('export room history', (payload) => {
         if (!checkSocketRateLimit(socket.id, 3, 15000, 'export_history')) {
@@ -4171,6 +4303,14 @@ setInterval(() => {
         const oldestKey = lastUserMsgMap.keys().next().value;
         lastUserMsgMap.delete(oldestKey);
     }
+    let notesChanged = false;
+    for (const [uid, rec] of userNotes.entries()) {
+        if (!rec || !rec.expiresAt || rec.expiresAt <= now) {
+            userNotes.delete(uid);
+            notesChanged = true;
+        }
+    }
+    if (notesChanged) scheduleDataSave();
 }, 60000).unref();
 
 process.on('unhandledRejection', (reason) => {

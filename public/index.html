@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.25">
+    <link rel="stylesheet" href="style.css?v=6.27">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -285,6 +285,16 @@
             </div>
 
             <div id="rooms-tab-panel" class="lobby-tab-panel">
+                <div class="dm-search-wrap lobby-room-search-wrap">
+                    <svg class="dm-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <label for="lobby-search-input" class="sr-only">Search rooms</label>
+                    <input type="search" id="lobby-search-input" placeholder="Search rooms"
+                        autocomplete="off" maxlength="40">
+                </div>
                 <ul id="rooms-ul"></ul>
                 <div id="empty-rooms-state" class="empty-rooms-card hidden">
                     <div class="empty-rooms-icon"><svg width="40" height="40" viewBox="0 0 24 24" fill="none"
@@ -316,7 +326,13 @@
                 </div>
 
                 <div id="dm-people-section" class="dm-people-section">
-                    <div class="dm-section-label">Active & People</div>
+                    <div class="dm-section-label dm-people-header-row">
+                        <span>Active &amp; Notes</span>
+                        <button type="button" id="dm-my-note-btn" class="dm-my-note-btn" title="Set 24h note" aria-label="Set 24h note">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span id="dm-my-note-label">Note</span>
+                        </button>
+                    </div>
                     <div id="dm-people-strip" class="dm-people-strip" role="list"></div>
                 </div>
 
@@ -380,6 +396,17 @@
                             <span id="pai-solo-best" class="pai-num">0</span>
                         </span>
                     </div>
+                    <button id="play-ai-lb-btn" class="pai-ghost-icon-btn" type="button"
+                        title="Leaderboard" aria-label="Leaderboard">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+                            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+                            <path d="M4 22h16"/>
+                            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+                            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+                            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+                        </svg>
+                    </button>
                     <button id="play-ai-reset-scores-btn" class="pai-ghost-icon-btn" type="button"
                         title="Reset scores" aria-label="Reset scores">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -738,6 +765,14 @@
                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
                 </button>
+            </div>
+        </div>
+
+        <div id="bulk-select-bar" class="bulk-select-bar hidden" role="toolbar" aria-label="Bulk selection">
+            <span id="bulk-select-count" class="bulk-select-count">0 selected</span>
+            <div class="bulk-select-actions">
+                <button id="bulk-delete-btn" class="bulk-delete-btn" type="button" aria-label="Delete selected messages">Delete</button>
+                <button id="bulk-cancel-btn" class="clean-subtle-btn" type="button" aria-label="Cancel selection">Cancel</button>
             </div>
         </div>
 
@@ -1315,6 +1350,18 @@
                         <polygon
                             points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                     </svg><span>Star</span></button>
+                <button id="opt-copy" class="menu-btn hidden" title="Copy text" aria-label="Copy text"
+                    type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg><span>Copy</span></button>
+                <button id="opt-select" class="menu-btn hidden" title="Select messages" aria-label="Select messages"
+                    type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 11 12 14 22 4" />
+                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                    </svg><span>Select</span></button>
                 <button id="opt-edit" class="menu-btn hidden" title="Edit message" aria-label="Edit message"
                     type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1984,6 +2031,22 @@
                                     <circle cx="12" cy="12" r="2.2" fill="#ffe5ec"/>
                                 </svg>
                             </button>
+                        </div>
+                    </div>
+
+                    <div class="clean-row clean-accent-row">
+                        <div class="clean-row-lead">
+                            <div class="clean-icon-box icon-theme">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                                </svg>
+                            </div>
+                            <label for="custom-accent-input" class="clean-label">Accent</label>
+                        </div>
+                        <div class="clean-row-actions accent-picker-actions">
+                            <input type="color" id="custom-accent-input" class="custom-accent-input" value="#22c55e" aria-label="Pick custom accent color">
+                            <button type="button" id="reset-accent-btn" class="clean-subtle-btn" aria-label="Reset accent color">Reset</button>
                         </div>
                     </div>
 
@@ -2725,6 +2788,8 @@
                     <span>View Once</span>
                 </button>
             </div>
+            <label for="media-preview-caption" class="sr-only">Caption</label>
+            <input type="text" id="media-preview-caption" class="media-caption-input" placeholder="Caption (optional)" maxlength="300" autocomplete="off">
             <div class="safety-modal-actions">
                 <button id="cancel-media-preview-btn" class="secondary-btn" type="button">Cancel</button>
                 <button id="confirm-send-media-btn" class="primary-btn" type="button">Send Photo</button>
@@ -2732,7 +2797,53 @@
         </div>
     </div>
 
-    <script src="script.js?v=7.2" defer></script>
+    <!-- 24h Status Note Modal -->
+    <div id="status-note-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="status-note-title">
+        <div class="modal-content form-modal minimal-sheet">
+            <div class="modal-drag-pill"></div>
+            <div class="modal-header-between">
+                <h3 id="status-note-title">24h Note</h3>
+                <button id="close-note-modal-btn" class="icon-btn" title="Close" aria-label="Close" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <label for="status-note-input" class="sr-only">Status note</label>
+            <input type="text" id="status-note-input" class="premium-input" placeholder="Share a thought..." maxlength="40" autocomplete="off">
+            <div class="safety-modal-actions">
+                <button id="clear-status-note-btn" class="secondary-btn" type="button">Clear</button>
+                <button id="save-status-note-btn" class="primary-btn" type="button">Share</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Play AI Leaderboard Modal -->
+    <div id="leaderboard-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lb-modal-title">
+        <div class="modal-content form-modal lb-modal-content">
+            <div class="modal-drag-pill"></div>
+            <div class="modal-header-between">
+                <h3 id="lb-modal-title">Leaderboard</h3>
+                <button id="close-lb-modal-btn" class="icon-btn" title="Close" aria-label="Close" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="lb-tabs" role="tablist" aria-label="Leaderboard games">
+                <button type="button" class="lb-tab active" data-lb-game="2048" role="tab" aria-selected="true">2048</button>
+                <button type="button" class="lb-tab" data-lb-game="sim" role="tab" aria-selected="false">Pulse</button>
+                <button type="button" class="lb-tab" data-lb-game="snk" role="tab" aria-selected="false">Snake</button>
+                <button type="button" class="lb-tab" data-lb-game="min" role="tab" aria-selected="false">Mines</button>
+            </div>
+            <div id="lb-list" class="lb-list"></div>
+        </div>
+    </div>
+
+    <script src="script.js?v=7.3" defer></script>
+    <script src="js/v8-features.js?v=8.0" defer></script>
 </body>
 
 </html>
