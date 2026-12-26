@@ -1524,6 +1524,7 @@ function playAppOpeningAnimation() {
     const logoBox = document.getElementById('loading-logo-box');
 
     const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isStandalonePWA = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
 
     let isDismissed = false;
 
@@ -1536,15 +1537,16 @@ function playAppOpeningAnimation() {
         if (percentEl) percentEl.textContent = '100%';
         if (textEl) textEl.textContent = 'Ready';
 
-        if (logoBox && !prefersReducedMotion) {
+        if (logoBox && !prefersReducedMotion && !isStandalonePWA) {
             logoBox.classList.add('pop-celebrate');
         }
 
         try {
-            if (typeof hapticFeedback === 'function') hapticFeedback('light');
+            if (!isStandalonePWA && typeof hapticFeedback === 'function') hapticFeedback('light');
         } catch (e) { }
 
-        const exitDelay = prefersReducedMotion ? 100 : 240;
+        const exitDelay = (prefersReducedMotion || isStandalonePWA) ? 0 : 120;
+        const fadeMs = (prefersReducedMotion || isStandalonePWA) ? 180 : 280;
         setTimeout(() => {
             screen.classList.add('fade-out');
             setTimeout(() => {
@@ -1553,50 +1555,43 @@ function playAppOpeningAnimation() {
                 if (typeof checkAppLockOnLaunch === 'function') {
                     checkAppLockOnLaunch();
                 }
-            }, 420);
+            }, fadeMs);
         }, exitDelay);
     }
 
     completeAppOpening = function () {
         if (!isDismissed) {
-            setTimeout(finishSequence, 160);
+            finishSequence();
         }
     };
 
-    if (prefersReducedMotion) {
+    // In installed PWA mode the OS already showed the app-icon launch splash — skip the duplicate wait
+    if (prefersReducedMotion || isStandalonePWA) {
         finishSequence();
         return;
     }
 
     // Step 1: Initial state
-    if (fillEl) fillEl.style.width = '18%';
-    if (percentEl) percentEl.textContent = '18%';
+    if (fillEl) fillEl.style.width = '24%';
+    if (percentEl) percentEl.textContent = '24%';
 
-    // Step 2: Mid-way (240ms)
+    // Step 2: Mid-way (140ms)
     setTimeout(() => {
         if (isDismissed) return;
-        if (fillEl) fillEl.style.width = '55%';
-        if (percentEl) percentEl.textContent = '55%';
+        if (fillEl) fillEl.style.width = '68%';
+        if (percentEl) percentEl.textContent = '68%';
         if (textEl) textEl.textContent = 'Loading';
-    }, 240);
+    }, 140);
 
-    // Step 3: Almost there (540ms)
-    setTimeout(() => {
-        if (isDismissed) return;
-        if (fillEl) fillEl.style.width = '90%';
-        if (percentEl) percentEl.textContent = '90%';
-        if (textEl) textEl.textContent = 'Connecting';
-    }, 540);
-
-    // Step 4: Standard finish (780ms)
+    // Step 3: Snappy finish (340ms)
     setTimeout(() => {
         finishSequence();
-    }, 780);
+    }, 340);
 
-    // Safety timeout: guaranteed dismiss by 1400ms max
+    // Safety timeout: guaranteed dismiss by 900ms max
     setTimeout(() => {
         finishSequence();
-    }, 1400);
+    }, 900);
 }
 
 // Prepare starting route behind the opening curtain

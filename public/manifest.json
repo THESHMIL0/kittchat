@@ -3,8 +3,8 @@
   "short_name": "KittChat",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#10b981",
-  "theme_color": "#10b981",
+  "background_color": "#f4fbf7",
+  "theme_color": "#f4fbf7",
   "icons": [
     {
       "src": "/icon-192.png?v=5.0",
