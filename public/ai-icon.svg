@@ -1,52 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <linearGradient id="aiBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#06b6d4" />
-      <stop offset="50%" stop-color="#0891b2" />
-      <stop offset="100%" stop-color="#0e7490" />
-    </linearGradient>
-    <linearGradient id="sparkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="100%" stop-color="#cffafe" />
-    </linearGradient>
-    <filter id="aiGlow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#0891b2" flood-opacity="0.45"/>
-    </filter>
-  </defs>
-
-  <!-- Full Edge-to-Edge Circular Base -->
-  <circle cx="256" cy="256" r="256" fill="url(#aiBgGrad)"/>
-
-  <!-- Subtle Inner Ring Highlight -->
-  <circle cx="256" cy="256" r="250" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.2"/>
-
-  <!-- AI Robot / Neural Head (Centered in Circle) -->
-  <g filter="url(#aiGlow)" transform="translate(0, 16)">
-    <!-- Antenna -->
-    <rect x="246" y="110" width="20" height="40" rx="10" fill="url(#sparkGrad)" />
-    <circle cx="256" cy="100" r="16" fill="#38bdf8" />
-
-    <!-- Head Body -->
-    <rect x="136" y="145" width="240" height="190" rx="55" fill="url(#sparkGrad)" />
-
-    <!-- Visor Display -->
-    <rect x="166" y="180" width="180" height="110" rx="30" fill="#0f172a" />
-
-    <!-- Glowing Cyber Eyes -->
-    <circle cx="210" cy="235" r="18" fill="#38bdf8" />
-    <circle cx="302" cy="235" r="18" fill="#38bdf8" />
-    <circle cx="215" cy="230" r="6" fill="#ffffff" />
-    <circle cx="307" cy="230" r="6" fill="#ffffff" />
-
-    <!-- Friendly Smile -->
-    <path d="M 230 262 Q 256 278 282 262" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" />
-
-    <!-- Ear Nodes -->
-    <rect x="118" y="210" width="20" height="55" rx="8" fill="url(#sparkGrad)" opacity="0.8" />
-    <rect x="374" y="210" width="20" height="55" rx="8" fill="url(#sparkGrad)" opacity="0.8" />
-
-    <!-- Sparkle Stars -->
-    <path d="M 390 120 Q 390 145 415 145 Q 390 145 390 170 Q 390 145 365 145 Q 390 145 390 120 Z" fill="#facc15" />
-    <path d="M 120 330 Q 120 345 135 345 Q 120 345 120 360 Q 120 345 105 345 Q 120 345 120 330 Z" fill="#38bdf8" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="32" fill="#18181b"/>
+  <rect x="1" y="1" width="62" height="62" rx="31" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+  <path d="M18.5 26 L16.2 14.8 Q16.6 12.6 18.8 14 L26.5 19.6 Z" fill="#ffffff"/>
+  <path d="M45.5 26 L47.8 14.8 Q47.4 12.6 45.2 14 L37.5 19.6 Z" fill="#ffffff"/>
+  <rect x="14" y="20" width="36" height="27" rx="12" fill="#ffffff"/>
+  <rect x="20" y="27.5" width="24" height="12" rx="6" fill="#18181b"/>
+  <circle cx="27" cy="33.5" r="2.7" fill="#ffffff"/>
+  <circle cx="37" cy="33.5" r="2.7" fill="#ffffff"/>
 </svg>

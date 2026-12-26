@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.6">
+    <link rel="stylesheet" href="style.css?v=6.8">
     <link rel="manifest" href="manifest.json">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -387,7 +387,16 @@
                         </span>
                         <span class="pai-sep" aria-hidden="true">·</span>
                         <span class="pai-score-item pai-ai" title="KittBot">
-                            <img src="/ai-icon.svg" alt="KittBot" class="pai-bot-mini">
+                            <span class="kittbot-mark-mini" aria-hidden="true">
+                                <svg width="17" height="17" viewBox="0 0 48 48" fill="none">
+                                    <path d="M12.5 20 L11 11.5 Q11.4 9.8 13.1 11 L19.2 15.6 Z" fill="currentColor"/>
+                                    <path d="M35.5 20 L37 11.5 Q36.6 9.8 34.9 11 L28.8 15.6 Z" fill="currentColor"/>
+                                    <rect x="9" y="15.5" width="30" height="22" rx="10" fill="currentColor"/>
+                                    <rect x="14.5" y="22" width="19" height="9" rx="4.5" fill="var(--bg-screen)"/>
+                                    <circle cx="20" cy="26.5" r="2" fill="currentColor"/>
+                                    <circle cx="28" cy="26.5" r="2" fill="currentColor"/>
+                                </svg>
+                            </span>
                             <span id="play-ai-score-ai" class="pai-num">0</span>
                         </span>
                     </div>
@@ -488,7 +497,14 @@
                                 <div class="rps-vs-badge" aria-hidden="true">×</div>
                                 <div class="rps-fighter-box">
                                     <div id="rps-ai-pick" class="rps-pick-orb rps-orb-ai is-idle">
-                                        <img src="/ai-icon.svg" alt="KittBot" class="rps-bot-avatar">
+                                        <svg class="rps-bot-mark" width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                                            <path d="M12.5 20 L11 11.5 Q11.4 9.8 13.1 11 L19.2 15.6 Z" fill="currentColor"/>
+                                            <path d="M35.5 20 L37 11.5 Q36.6 9.8 34.9 11 L28.8 15.6 Z" fill="currentColor"/>
+                                            <rect x="9" y="15.5" width="30" height="22" rx="10" fill="currentColor"/>
+                                            <rect x="14.5" y="22" width="19" height="9" rx="4.5" fill="var(--bg-screen)"/>
+                                            <circle cx="20" cy="26.5" r="2" fill="currentColor"/>
+                                            <circle cx="28" cy="26.5" r="2" fill="currentColor"/>
+                                        </svg>
                                     </div>
                                 </div>
                             </div>
@@ -2437,7 +2453,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=5.6" defer></script>
+    <script src="script.js?v=5.8" defer></script>
 </body>
 
 </html>

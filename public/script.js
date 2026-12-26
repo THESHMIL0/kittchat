@@ -7870,7 +7870,9 @@ if (lightboxCloseBtn) {
         }
         if (aiEl) {
             aiEl.className = 'rps-pick-orb rps-orb-ai' + (g.aiPick ? '' : ' is-idle') + (tone === 'lose' ? ' is-win' : (tone === 'win' ? ' is-lose' : (tone === 'draw' ? ' is-draw' : '')));
-            aiEl.innerHTML = g.aiPick && RPS_SVG[g.aiPick] ? RPS_SVG[g.aiPick] : `<img src="/ai-icon.svg" alt="KittBot" class="rps-bot-avatar">`;
+            aiEl.innerHTML = g.aiPick && RPS_SVG[g.aiPick]
+                ? RPS_SVG[g.aiPick]
+                : `<svg class="rps-bot-mark" width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M12.5 20 L11 11.5 Q11.4 9.8 13.1 11 L19.2 15.6 Z" fill="currentColor"/><path d="M35.5 20 L37 11.5 Q36.6 9.8 34.9 11 L28.8 15.6 Z" fill="currentColor"/><rect x="9" y="15.5" width="30" height="22" rx="10" fill="currentColor"/><rect x="14.5" y="22" width="19" height="9" rx="4.5" fill="var(--bg-screen)"/><circle cx="20" cy="26.5" r="2" fill="currentColor"/><circle cx="28" cy="26.5" r="2" fill="currentColor"/></svg>`;
             if (g.pulse) {
                 aiEl.classList.remove('rps-pop');
                 void aiEl.offsetWidth;
