@@ -424,9 +424,14 @@
         if (countPill) countPill.textContent = String(visible);
         if (emptyEl) {
             emptyEl.classList.toggle('hidden', visible > 0);
-            emptyEl.textContent = activePack === 'fav' && !searchQ
+            const label = activePack === 'fav' && !searchQ
                 ? 'Hold a sticker to pin'
                 : (activePack === 'recent' && !searchQ ? 'No recent stickers' : 'No matching stickers');
+            if (visible === 0) {
+                emptyEl.innerHTML = `<svg class="em-art" viewBox="0 0 180 150" width="84" height="70" aria-hidden="true"><circle cx="90" cy="70" r="48" fill="#fef3c7"/><path d="M52 110 C52 78, 58 60, 62 34 L82 54 C90 52, 98 52, 106 54 L126 34 C130 60, 136 78, 136 110 Z" fill="#fff"/><path d="M52 110 C52 78, 58 60, 62 34 L82 54 C90 52, 98 52, 106 54 L126 34 C130 60, 136 78, 136 110" fill="none" stroke="#064e3b" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="78" cy="78" r="4" fill="#064e3b"/><circle cx="108" cy="78" r="6" fill="none" stroke="#064e3b" stroke-width="3.6"/><line x1="86" y1="96" x2="100" y2="96" stroke="#064e3b" stroke-width="3.6" stroke-linecap="round"/><circle cx="128" cy="88" r="16" fill="#e0f2fe" fill-opacity="0.72" stroke="#064e3b" stroke-width="4"/><line x1="139" y1="100" x2="152" y2="114" stroke="#f59e0b" stroke-width="6.5" stroke-linecap="round"/><line x1="139" y1="100" x2="152" y2="114" stroke="#064e3b" stroke-width="2.5" stroke-linecap="round"/></svg><span></span>`;
+                const span = emptyEl.querySelector('span');
+                if (span) span.textContent = label;
+            }
         }
     }
 
@@ -467,4 +472,31 @@
     });
 
     applyStickerFilter();
+})();
+
+// ==========================================
+// 11. Editorial Empty Chat & Offline Banner
+// ==========================================
+(() => {
+    const messagesEl = document.getElementById('messages');
+    const emptyChatEl = document.getElementById('chat-empty-state');
+    const syncEmptyChat = () => {
+        if (!messagesEl || !emptyChatEl) return;
+        const hasMsg = messagesEl.querySelectorAll('li').length > 0;
+        emptyChatEl.classList.toggle('hidden', hasMsg);
+    };
+    if (messagesEl && emptyChatEl && typeof MutationObserver !== 'undefined') {
+        const obs = new MutationObserver(syncEmptyChat);
+        obs.observe(messagesEl, { childList: true });
+        syncEmptyChat();
+    }
+
+    const offlineEl = document.getElementById('offline-banner');
+    const syncOffline = () => {
+        if (!offlineEl) return;
+        offlineEl.classList.toggle('hidden', navigator.onLine !== false);
+    };
+    window.addEventListener('online', syncOffline);
+    window.addEventListener('offline', syncOffline);
+    syncOffline();
 })();

@@ -4586,7 +4586,12 @@ messages.addEventListener('touchcancel', () => {
 });
 
 document.querySelectorAll('.react-btn').forEach(btn => {
-    btn.onclick = (e) => { hapticFeedback('light'); if (socket) socket.emit('react message', { msgId: selectedMsgId, emoji: e.target.innerText }); if (msgOptionsModal) msgOptionsModal.classList.add('hidden'); };
+    btn.onclick = () => {
+        hapticFeedback('light');
+        const em = btn.dataset.emoji || btn.textContent.trim();
+        if (socket && em) socket.emit('react message', { msgId: selectedMsgId, emoji: em });
+        if (msgOptionsModal) msgOptionsModal.classList.add('hidden');
+    };
 });
 
 const optDelete = document.getElementById('opt-delete');
@@ -6338,6 +6343,8 @@ function renderChatGameCardHTML(data) {
     const isP2 = !!(myId && g.playerIds?.P2 === myId);
     const mySlot = isP1 ? 'P1' : (isP2 ? 'P2' : (!g.playerIds?.P2 ? 'P2' : ''));
 
+    const rematchSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+
     if (g.type === 'c4') {
         const statusTxt = g.status === 'won'
             ? `${g.winner === 1 ? p1Name : p2Name} won`
@@ -6353,7 +6360,8 @@ function renderChatGameCardHTML(data) {
             if (wins.includes(i)) cls.push('win');
             return `<button type="button" class="${cls.join(' ')}" data-cg-id="${safeMsgId}" data-cg-type="c4" data-col="${c}" ${canTap ? '' : 'disabled'} aria-label="Column ${c + 1}"></button>`;
         }).join('');
-        return `<div class="chat-game-card" data-cg-card="${safeMsgId}"><div class="cg-head"><span>CONNECT 4</span><span class="cg-status">${statusTxt}</span></div><div class="cg-c4-grid">${cells}</div>${g.status !== 'in_progress' ? `<button type="button" class="cg-reset-btn" data-cg-reset="${safeMsgId}">Rematch</button>` : ''}</div>`;
+        const turnDot = g.status === 'in_progress' ? `<span class="cg-dot ${g.turn === 1 ? 'p1' : 'p2'}"></span>` : '';
+        return `<div class="chat-game-card cg-glass" data-cg-card="${safeMsgId}"><div class="cg-head"><span>CONNECT 4</span><span class="cg-status">${turnDot}<span>${statusTxt}</span></span></div><div class="cg-c4-grid">${cells}</div>${g.status !== 'in_progress' ? `<button type="button" class="cg-reset-btn" data-cg-reset="${safeMsgId}">${rematchSvg}<span>Rematch</span></button>` : ''}</div>`;
     }
     if (g.type === 'rps') {
         const myPick = myId && g.picks ? g.picks[myId] : '';
@@ -6362,8 +6370,8 @@ function renderChatGameCardHTML(data) {
         if (g.status === 'won') statusTxt = `${g.winner === 'P1' ? p1Name : p2Name} won`;
         else if (g.roundRevealed) statusTxt = g.lastWinner === 'draw' ? 'Draw' : `${g.lastWinner === 'P1' ? p1Name : p2Name} +1`;
         const btns = ['rock', 'paper', 'scissors'].map(m => `<button type="button" class="cg-rps-btn ${myPick === m ? 'picked' : ''}" data-cg-id="${safeMsgId}" data-cg-type="rps" data-move="${m}" ${g.status !== 'in_progress' || !mySlot ? 'disabled' : ''} aria-label="${m}">${CG_RPS_ICONS[m]}</button>`).join('');
-        const reveal = g.roundRevealed && g.lastPicks ? `<div class="cg-rps-scores">${CG_RPS_ICONS[g.lastPicks.P1] || ''} <span>${p1s} — ${p2s}</span> ${CG_RPS_ICONS[g.lastPicks.P2] || ''}</div>` : `<div class="cg-rps-scores">${p1Name} ${p1s} — ${p2s} ${p2Name}</div>`;
-        return `<div class="chat-game-card" data-cg-card="${safeMsgId}"><div class="cg-head"><span>RPS</span><span class="cg-status">${statusTxt}</span></div>${reveal}<div class="cg-rps-row">${btns}</div>${g.status !== 'in_progress' ? `<button type="button" class="cg-reset-btn" data-cg-reset="${safeMsgId}">Rematch</button>` : ''}</div>`;
+        const reveal = g.roundRevealed && g.lastPicks ? `<div class="cg-rps-scores">${CG_RPS_ICONS[g.lastPicks.P1] || ''} <span>${p1s} — ${p2s}</span> ${CG_RPS_ICONS[g.lastPicks.P2] || ''}</div>` : `<div class="cg-rps-scores"><span class="cg-dot p1"></span>${p1Name} ${p1s} — ${p2s} ${p2Name}<span class="cg-dot p2"></span></div>`;
+        return `<div class="chat-game-card cg-glass" data-cg-card="${safeMsgId}"><div class="cg-head"><span>RPS</span><span class="cg-status">${statusTxt}</span></div>${reveal}<div class="cg-rps-row">${btns}</div>${g.status !== 'in_progress' ? `<button type="button" class="cg-reset-btn" data-cg-reset="${safeMsgId}">${rematchSvg}<span>Rematch</span></button>` : ''}</div>`;
     }
     if (g.type === 'mem') {
         const p1s = g.scores?.P1 || 0, p2s = g.scores?.P2 || 0;
@@ -6381,7 +6389,7 @@ function renderChatGameCardHTML(data) {
             const safeSrc = /^\/stickers\/cat-[a-z0-9_-]+\.png$/i.test(src) ? src : '';
             return `<button type="button" class="${cls.join(' ')}" data-cg-id="${safeMsgId}" data-cg-type="mem" data-index="${i}" ${(!canTap || open) ? 'disabled' : ''} aria-label="Card ${i + 1}">${open && safeSrc ? `<img src="${safeSrc}" alt="sticker" draggable="false">` : catBack}</button>`;
         }).join('');
-        return `<div class="chat-game-card" data-cg-card="${safeMsgId}"><div class="cg-head"><span>KITTMATCH ${p1s}·${p2s}</span><span class="cg-status">${statusTxt}</span></div><div class="cg-mem-grid">${cells}</div>${g.status !== 'in_progress' ? `<button type="button" class="cg-reset-btn" data-cg-reset="${safeMsgId}">Rematch</button>` : ''}</div>`;
+        return `<div class="chat-game-card cg-glass" data-cg-card="${safeMsgId}"><div class="cg-head"><span>KITTMATCH</span><span class="cg-status"><span class="cg-dot p1"></span>${p1s} · ${p2s}<span class="cg-dot p2"></span> · ${statusTxt}</span></div><div class="cg-mem-grid">${cells}</div>${g.status !== 'in_progress' ? `<button type="button" class="cg-reset-btn" data-cg-reset="${safeMsgId}">${rematchSvg}<span>Rematch</span></button>` : ''}</div>`;
     }
     return '';
 }
@@ -7931,8 +7939,9 @@ if (lightboxCloseBtn) {
         const target = e.target.closest('.react-btn, .reaction-pill');
         if (target) {
             const rect = target.getBoundingClientRect();
-            const emojiText = target.textContent.trim().match(/\p{Extended_Pictographic}|\p{Emoji_Presentation}/u);
-            const emoji = emojiText ? emojiText[0] : '✨';
+            const raw = target.dataset.emoji || target.textContent.trim();
+            const emojiText = raw.match(/\p{Extended_Pictographic}|\p{Emoji_Presentation}/u);
+            const emoji = emojiText ? emojiText[0] : (raw || '✨');
             window.triggerVibeReactionBurst(emoji, rect.left + rect.width / 2, rect.top + rect.height / 2);
         }
     });
