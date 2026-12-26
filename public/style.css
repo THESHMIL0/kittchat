@@ -8041,17 +8041,8 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 }
 
 .app-header::before {
-    content: "";
-    position: absolute;
-    top: -50%;
-    left: 20%;
-    width: 60%;
-    height: 140%;
-    background: radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, rgba(139, 92, 246, 0.08) 50%, transparent 75%);
-    pointer-events: none;
-    z-index: 0;
-    filter: blur(20px);
-    transition: opacity 0.3s ease;
+    content: none;
+    display: none;
 }
 
 .lobby-title-wrap, .lobby-actions, .header-info-clickable, .header-actions-group {
