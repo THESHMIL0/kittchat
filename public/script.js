@@ -6585,6 +6585,51 @@ document.addEventListener('click', (e) => {
     });
 })();
 
+// Option 1: Floating Circles Composer Tray controller
+(() => {
+    const plusBtn = document.getElementById('composer-plus-btn');
+    const tray = document.getElementById('composer-float-tray');
+    const ghostEl = document.getElementById('ghost-btn');
+    const chatBox = document.getElementById('the-chat-box');
+    const stickerBtn = document.getElementById('emoji-btn');
+    if (!plusBtn || !tray) return;
+
+    const closeTray = () => {
+        tray.classList.add('hidden');
+        plusBtn.classList.remove('is-open');
+        plusBtn.setAttribute('aria-expanded', 'false');
+    };
+    const syncGhostIndicator = () => {
+        plusBtn.classList.toggle('has-ghost', !!isGhostMode);
+    };
+    plusBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hapticFeedback('light');
+        const opening = tray.classList.contains('hidden');
+        tray.classList.toggle('hidden', !opening);
+        plusBtn.classList.toggle('is-open', opening);
+        plusBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        if (opening && emojiDrawer) emojiDrawer.classList.add('hidden');
+        syncGhostIndicator();
+    });
+    tray.querySelectorAll('.composer-float-orb').forEach(btn => {
+        btn.addEventListener('click', () => {
+            setTimeout(() => {
+                syncGhostIndicator();
+                closeTray();
+            }, 0);
+        });
+    });
+    if (chatBox) chatBox.addEventListener('focus', closeTray);
+    if (stickerBtn) stickerBtn.addEventListener('click', closeTray);
+    document.addEventListener('click', (e) => {
+        if (tray.classList.contains('hidden')) return;
+        if (!e.target.closest('#composer-float-tray') && !e.target.closest('#composer-plus-btn')) closeTray();
+    });
+    if (ghostEl) ghostEl.addEventListener('click', () => setTimeout(syncGhostIndicator, 0));
+    syncGhostIndicator();
+})();
+
 const availableThemes = ['emerald', 'light', 'dark', 'pink'];
 let currentThemeIndex = 0;
 const savedTheme = localStorage.getItem('chitchat_theme') || 'emerald';
