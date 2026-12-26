@@ -11068,3 +11068,78 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     border: none !important;
 }
 
+/* ====================================
+   MINIMAL BOTTOM SHEETS (Create / Join)
+==================================== */
+.minimal-sheet {
+    padding: 12px 20px max(22px, env(safe-area-inset-bottom, 22px)) !important;
+    border-radius: 26px 26px 0 0 !important;
+    border: none !important;
+    box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.14) !important;
+}
+
+.minimal-sheet .modal-drag-pill {
+    opacity: 0.35 !important;
+    margin-bottom: 14px !important;
+}
+
+.minimal-sheet h3 {
+    font-size: 18px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em !important;
+    margin: 0 0 18px !important;
+}
+
+.minimal-sheet .premium-input {
+    background: var(--input-bg) !important;
+    border: 1px solid transparent !important;
+    border-radius: 14px !important;
+    padding: 13px 15px !important;
+    font-size: 14.5px !important;
+    box-shadow: none !important;
+    transition: border-color 0.18s ease !important;
+}
+
+.minimal-sheet .premium-input:focus {
+    border-color: var(--accent) !important;
+}
+
+[data-theme="dark"] .minimal-sheet .premium-input:focus {
+    border-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+.minimal-lock-row {
+    background: transparent !important;
+    border: none !important;
+    padding: 6px 2px !important;
+    margin: 10px 0 6px !important;
+}
+
+.minimal-lock-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    color: var(--text-primary) !important;
+    cursor: pointer;
+}
+
+.minimal-lock-label svg {
+    color: var(--text-secondary);
+}
+
+.minimal-sheet .primary-btn {
+    border-radius: 999px !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 13px 20px !important;
+    margin-top: 14px !important;
+    font-weight: 700 !important;
+}
+
+[data-theme="dark"] .minimal-sheet .primary-btn {
+    background: #ffffff !important;
+    color: #09090b !important;
+}
+

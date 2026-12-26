@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.4">
+    <link rel="stylesheet" href="style.css?v=6.5">
     <link rel="manifest" href="manifest.json">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -1001,43 +1001,48 @@
 
     <!-- Create Room Modal -->
     <div id="create-room-modal" class="modal hidden">
-        <div class="modal-content form-modal">
+        <div class="modal-content form-modal minimal-sheet">
             <div class="modal-drag-pill"></div>
-            <h3>Create Room</h3>
-            <p class="modal-subtitle">Start a public or private chat group</p>
+            <h3>New Room</h3>
             <label for="new-room-name" class="sr-only">Room Name</label>
-            <input type="text" id="new-room-name" class="premium-input new-room-input" placeholder="Room Name"
+            <input type="text" id="new-room-name" class="premium-input new-room-input" placeholder="Name"
                 title="Room Name" aria-label="Room Name">
-            <div class="premium-toggle">
-                <label for="new-room-private">Private Room (Password Protected)</label>
+            <div class="premium-toggle minimal-lock-row">
+                <label for="new-room-private" class="minimal-lock-label">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                    <span>Private</span>
+                </label>
                 <label class="switch" for="new-room-private">
-                    <span class="sr-only">Private Room (Password Protected)</span>
-                    <input type="checkbox" id="new-room-private" title="Private Room (Password Protected)"
-                        aria-label="Private Room (Password Protected)">
+                    <span class="sr-only">Private</span>
+                    <input type="checkbox" id="new-room-private" title="Private"
+                        aria-label="Private">
                     <span class="slider"></span>
                 </label>
             </div>
             <div id="password-input-container" class="hidden">
-                <label for="new-room-pass" class="sr-only">Room Password</label>
-                <input type="password" id="new-room-pass" class="premium-input" placeholder="Room Password"
-                    title="Room Password" aria-label="Room Password">
+                <label for="new-room-pass" class="sr-only">Password</label>
+                <input type="password" id="new-room-pass" class="premium-input" placeholder="Password"
+                    title="Password" aria-label="Password">
             </div>
-            <button id="create-room-submit" class="primary-btn" title="Create Room" aria-label="Create Room"
+            <button id="create-room-submit" class="primary-btn" title="Create" aria-label="Create"
                 type="button">Create</button>
         </div>
     </div>
 
     <!-- Password Modal -->
     <div id="password-modal" class="modal hidden">
-        <div class="modal-content form-modal">
+        <div class="modal-content form-modal minimal-sheet">
             <div class="modal-drag-pill"></div>
             <h3>Private Room</h3>
-            <p class="modal-subtitle">Enter room password to join</p>
             <label for="join-room-pass" class="sr-only">Room Password</label>
             <input type="password" id="join-room-pass" class="premium-input join-room-input" placeholder="Password"
                 title="Password" aria-label="Password">
-            <button id="join-room-submit" class="primary-btn" title="Join Room" aria-label="Join Room"
-                type="button">Join Room</button>
+            <button id="join-room-submit" class="primary-btn" title="Join" aria-label="Join"
+                type="button">Join</button>
         </div>
     </div>
 
