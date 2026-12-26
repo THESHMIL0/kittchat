@@ -2608,29 +2608,52 @@ li.system-message {
 .input-pill {
     flex: 1;
     min-width: 0;
-    background-color: var(--input-bg);
-    border-radius: 26px;
+    background: var(--header-card-bg);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border-radius: 28px;
     display: flex;
     align-items: center;
-    padding: 4px 10px;
-    border: 1px solid var(--border-color);
-    min-height: 48px;
+    gap: 2px;
+    padding: 5px 6px 5px 7px;
+    border: 1.5px solid var(--border-color);
+    min-height: 50px;
     box-sizing: border-box;
-    box-shadow: 0 2px 10px var(--shadow-color);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 8px 24px -8px var(--shadow-color), 0 2px 6px var(--shadow-color), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.2s ease;
+}
+
+[data-theme="dark"] .input-pill {
+    box-shadow: 0 10px 26px -8px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .input-pill:focus-within {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(37, 211, 102, 0.12);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), 0 10px 26px -8px var(--shadow-color);
+}
+
+.composer-tools-tray {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    padding: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--settings-soft) 38%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
+    flex-shrink: 0;
+}
+
+[data-theme="dark"] .composer-tools-tray {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.08);
 }
 
 .footer-action-btn {
     background: transparent;
     border: none;
-    color: var(--text-secondary);
-    width: 36px;
-    height: 36px;
+    color: var(--settings-stroke);
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
     display: flex;
     justify-content: center;
@@ -2638,22 +2661,72 @@ li.system-message {
     flex-shrink: 0;
     cursor: pointer;
     position: relative;
-    transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.composer-tools-tray .footer-action-btn {
+    width: 30px;
+    height: 30px;
 }
 
 .footer-action-btn:hover {
-    color: var(--text-primary);
-    background: rgba(0, 0, 0, 0.06);
-    transform: scale(1.08);
+    background: color-mix(in srgb, var(--settings-soft) 55%, transparent);
+    transform: translateY(-1px) scale(1.08);
 }
 
 .footer-action-btn:active {
-    transform: scale(0.92);
+    transform: scale(0.9);
 }
 
 .footer-action-btn svg {
     display: block;
-    stroke: currentColor;
+}
+
+.composer-duotone-svg .cd-fill-soft {
+    fill: var(--settings-soft);
+}
+
+.composer-duotone-svg .cd-fill-solid {
+    fill: var(--settings-a2);
+    opacity: 0.92;
+}
+
+.composer-duotone-svg .cd-stroke {
+    stroke: var(--settings-stroke);
+    stroke-width: 1.9;
+}
+
+.composer-duotone-svg .cd-dot {
+    fill: var(--settings-stroke);
+}
+
+.composer-duotone-svg .cd-blush {
+    fill: var(--settings-a1);
+    opacity: 0.55;
+}
+
+[data-theme="dark"] .composer-duotone-svg .cd-fill-soft {
+    fill: rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="dark"] .composer-duotone-svg .cd-fill-solid {
+    fill: #e4e4e7;
+}
+
+[data-theme="dark"] .composer-duotone-svg .cd-stroke {
+    stroke: #e4e4e7;
+}
+
+[data-theme="dark"] .composer-duotone-svg .cd-dot {
+    fill: #f4f4f5;
+}
+
+#ghost-btn.active .composer-duotone-svg .cd-fill-soft {
+    fill: var(--danger-bg);
+}
+
+#ghost-btn.active .composer-duotone-svg .cd-stroke {
+    stroke: var(--danger);
 }
 
 .ghost-active-dot {
@@ -2684,38 +2757,63 @@ li.system-message {
     flex: 1;
     min-width: 0;
     border: none;
-    font-size: 15.5px;
+    font-size: 15px;
     outline: none;
     background: transparent;
-    padding: 7px 10px;
+    padding: 8px 8px 8px 6px;
     color: var(--text-primary);
     font-weight: 500;
 }
 
+#the-chat-box::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.72;
+}
+
 .circle-btn {
     color: var(--text-inverse);
-    border: none;
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
     border-radius: 50%;
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
     font-size: 17px;
     flex-shrink: 0;
     display: flex;
     justify-content: center;
     align-items: center;
-    box-shadow: 0 4px 14px var(--shadow-color);
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 8px 20px -4px color-mix(in srgb, var(--accent) 52%, transparent), inset 0 2px 3px rgba(255, 255, 255, 0.42);
     cursor: pointer;
-    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s ease, box-shadow 0.2s ease;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, box-shadow 0.2s ease;
     background: var(--accent-gradient);
 }
 
+.circle-btn::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 18%;
+    right: 18%;
+    height: 36%;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0));
+    pointer-events: none;
+}
+
 .circle-btn:hover {
-    transform: scale(1.06);
-    box-shadow: 0 6px 20px var(--shadow-color);
+    transform: translateY(-1.5px) scale(1.06);
+    box-shadow: 0 10px 24px -4px color-mix(in srgb, var(--accent) 62%, transparent), inset 0 2px 3px rgba(255, 255, 255, 0.45);
 }
 
 .circle-btn:active {
-    transform: scale(0.92);
+    transform: scale(0.91);
+}
+
+@media (max-width: 390px) {
+    .footer-action-btn { width: 31px; height: 31px; }
+    .composer-tools-tray .footer-action-btn { width: 28px; height: 28px; }
+    .circle-btn { width: 44px; height: 44px; }
 }
 
 /* Modals & Sheet Overlays */
@@ -7888,14 +7986,14 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 4. Aceternity-Style Floating Input Bar with Ambient Focus Ring */
+/* 4. Theme-Matched Floating Input Bar with Ambient Focus Ring */
 #input-pill {
     transition: border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s ease;
 }
 
 #input-pill:focus-within {
-    border-color: rgba(16, 185, 129, 0.5) !important;
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16), 0 8px 24px -4px rgba(16, 185, 129, 0.12) !important;
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent), 0 10px 26px -6px var(--shadow-color) !important;
     transform: translateY(-1px);
 }
 
