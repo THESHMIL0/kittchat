@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=5.5">
+    <link rel="stylesheet" href="style.css?v=5.7">
     <link rel="manifest" href="manifest.json">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -411,61 +411,98 @@
                 </div>
             </div>
 
-            <!-- Play with AI Arcade Panel (Zero Limits, Anyone Can Play!) -->
+            <!-- Play with AI — Clean Minimal Icon-First Arcade -->
             <div id="play-ai-panel" class="lobby-tab-panel play-ai-panel hidden">
-                <div class="play-ai-hero-card">
-                    <div class="play-ai-hero-lead">
-                        <div class="play-ai-avatar-wrap">
-                            <img src="/ai-icon.svg" alt="KittBot AI" class="play-ai-avatar">
-                            <span class="play-ai-live-dot"></span>
-                        </div>
-                        <div class="play-ai-hero-meta">
-                            <h3 class="play-ai-hero-title">Play with KittBot AI</h3>
-                        </div>
+                <!-- Floating Minimal Scoreline (No Cards) -->
+                <div class="play-ai-scorebar" aria-label="Game Scoreboard">
+                    <div class="pai-score-group" title="You vs KittBot">
+                        <span class="pai-score-item pai-you" title="You">
+                            <span class="pai-dot dot-you"></span>
+                            <span id="play-ai-score-you" class="pai-num">0</span>
+                        </span>
+                        <span class="pai-sep" aria-hidden="true">·</span>
+                        <span class="pai-score-item pai-draw" title="Draws">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                                <line x1="5" y1="9" x2="19" y2="9"></line>
+                                <line x1="5" y1="15" x2="19" y2="15"></line>
+                            </svg>
+                            <span id="play-ai-score-draw" class="pai-num">0</span>
+                        </span>
+                        <span class="pai-sep" aria-hidden="true">·</span>
+                        <span class="pai-score-item pai-ai" title="KittBot">
+                            <img src="/ai-icon.svg" alt="KittBot" class="pai-bot-mini">
+                            <span id="play-ai-score-ai" class="pai-num">0</span>
+                        </span>
                     </div>
-                    <button id="play-ai-reset-scores-btn" class="clean-subtle-btn play-ai-reset-btn" type="button"
-                        title="Reset Session Scores" aria-label="Reset Session Scores">Reset</button>
+                    <button id="play-ai-reset-scores-btn" class="pai-ghost-icon-btn" type="button"
+                        title="Reset scores" aria-label="Reset scores">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="1 4 1 10 7 10"></polyline>
+                            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                        </svg>
+                    </button>
                 </div>
 
-                <div class="play-ai-scoreboard" aria-label="Game Scoreboard">
-                    <div class="play-ai-score-pill score-you">
-                        <span class="score-label">You</span>
-                        <span id="play-ai-score-you" class="score-value">0</span>
-                    </div>
-                    <div class="play-ai-score-pill score-draw">
-                        <span class="score-label">Draws</span>
-                        <span id="play-ai-score-draw" class="score-value">0</span>
-                    </div>
-                    <div class="play-ai-score-pill score-ai">
-                        <span class="score-label">KittBot</span>
-                        <span id="play-ai-score-ai" class="score-value">0</span>
-                    </div>
-                </div>
-
+                <!-- Icon-Only Game Switcher (Pure Custom Logos) -->
                 <div class="play-ai-game-tabs" role="tablist" aria-label="Choose AI Game">
-                    <button class="play-ai-game-pill active" data-game="xox" type="button" role="tab" aria-selected="true">
-                        <span>❌</span><span>Tic-Tac-Toe</span>
+                    <button class="play-ai-game-pill active" data-game="xox" type="button" role="tab" aria-selected="true" title="Tic-Tac-Toe" aria-label="Tic-Tac-Toe">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="9" y1="4" x2="9" y2="20"></line>
+                            <line x1="15" y1="4" x2="15" y2="20"></line>
+                            <line x1="4" y1="9" x2="20" y2="9"></line>
+                            <line x1="4" y1="15" x2="20" y2="15"></line>
+                        </svg>
                     </button>
-                    <button class="play-ai-game-pill" data-game="c4" type="button" role="tab" aria-selected="false">
-                        <span>🔴</span><span>Connect 4</span>
+                    <button class="play-ai-game-pill" data-game="c4" type="button" role="tab" aria-selected="false" title="Connect 4" aria-label="Connect 4">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="6.5" cy="7" r="2.6" stroke="currentColor" stroke-width="2"></circle>
+                            <circle cx="12" cy="7" r="2.6" stroke="currentColor" stroke-width="2"></circle>
+                            <circle cx="17.5" cy="7" r="2.6" fill="currentColor" opacity="0.4"></circle>
+                            <circle cx="6.5" cy="12.5" r="2.6" fill="currentColor" opacity="0.4"></circle>
+                            <circle cx="12" cy="12.5" r="2.6" fill="currentColor"></circle>
+                            <circle cx="17.5" cy="12.5" r="2.6" stroke="currentColor" stroke-width="2"></circle>
+                            <circle cx="6.5" cy="18" r="2.6" fill="currentColor"></circle>
+                            <circle cx="12" cy="18" r="2.6" fill="currentColor" opacity="0.4"></circle>
+                            <circle cx="17.5" cy="18" r="2.6" fill="currentColor"></circle>
+                        </svg>
                     </button>
-                    <button class="play-ai-game-pill" data-game="rps" type="button" role="tab" aria-selected="false">
-                        <span>✊</span><span>RPS Match</span>
+                    <button class="play-ai-game-pill" data-game="rps" type="button" role="tab" aria-selected="false" title="Rock Paper Scissors" aria-label="Rock Paper Scissors">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="6.5" cy="7" r="2.5"></circle>
+                            <circle cx="6.5" cy="17" r="2.5"></circle>
+                            <line x1="8.6" y1="8.6" x2="19.5" y2="18.5"></line>
+                            <line x1="8.6" y1="15.4" x2="19.5" y2="5.5"></line>
+                        </svg>
                     </button>
                 </div>
 
-                <div class="play-ai-card">
-                    <div class="play-ai-controls-row">
+                <!-- Frameless Floating Canvas -->
+                <div class="play-ai-canvas">
+                    <div class="play-ai-micro-bar">
                         <div class="play-ai-diff-pills" role="group" aria-label="AI Difficulty">
-                            <button class="play-ai-diff-btn" data-diff="easy" type="button">Casual</button>
-                            <button class="play-ai-diff-btn active" data-diff="medium" type="button">Smart</button>
-                            <button class="play-ai-diff-btn" data-diff="hard" type="button">Pro</button>
+                            <button class="play-ai-diff-btn" data-diff="easy" type="button" title="Casual" aria-label="Casual difficulty">
+                                <span class="diff-bars"><i class="on"></i><i></i><i></i></span>
+                            </button>
+                            <button class="play-ai-diff-btn active" data-diff="medium" type="button" title="Smart" aria-label="Smart difficulty">
+                                <span class="diff-bars"><i class="on"></i><i class="on"></i><i></i></span>
+                            </button>
+                            <button class="play-ai-diff-btn" data-diff="hard" type="button" title="Pro" aria-label="Pro difficulty">
+                                <span class="diff-bars"><i class="on"></i><i class="on"></i><i class="on"></i></span>
+                            </button>
                         </div>
-                        <button id="play-ai-starter-btn" class="play-ai-starter-btn" type="button"
-                            title="Switch who goes first">You First</button>
-                    </div>
 
-                    <div id="play-ai-status" class="play-ai-status-banner">Your turn! Tap any square to start.</div>
+                        <div id="play-ai-status" class="play-ai-status-pill">X</div>
+
+                        <button id="play-ai-starter-btn" class="pai-ghost-icon-btn play-ai-starter-btn" type="button"
+                            title="You first" aria-label="Toggle who goes first">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="17 2 21 6 17 10"></polyline>
+                                <path d="M3 11v-1a4 4 0 0 1 4-4h14"></path>
+                                <polyline points="7 22 3 18 7 14"></polyline>
+                                <path d="M21 13v1a4 4 0 0 1-4 4H3"></path>
+                            </svg>
+                        </button>
+                    </div>
 
                     <div id="play-ai-stage" class="play-ai-stage">
                         <!-- 1. Tic-Tac-Toe -->
@@ -478,40 +515,42 @@
                             <div id="arcade-c4-grid" class="arcade-c4-grid" role="grid" aria-label="Connect 4 Board"></div>
                         </div>
 
-                        <!-- 3. Rock Paper Scissors Best of 5 -->
+                        <!-- 3. Rock Paper Scissors -->
                         <div id="arcade-rps-view" class="arcade-game-view hidden">
-                            <div id="rps-match-header" class="rps-match-header">Best of 5 • Round 1</div>
+                            <div id="rps-match-header" class="rps-match-header" aria-label="Match score">0 — 0</div>
                             <div class="rps-arena">
                                 <div class="rps-fighter-box">
-                                    <span class="rps-fighter-name">You</span>
-                                    <div id="rps-you-pick" class="rps-pick-orb">❔</div>
+                                    <div id="rps-you-pick" class="rps-pick-orb">•</div>
                                 </div>
-                                <div class="rps-vs-badge">VS</div>
+                                <div class="rps-vs-badge" aria-hidden="true">×</div>
                                 <div class="rps-fighter-box">
-                                    <span class="rps-fighter-name">KittBot</span>
-                                    <div id="rps-ai-pick" class="rps-pick-orb">🤖</div>
+                                    <div id="rps-ai-pick" class="rps-pick-orb">
+                                        <img src="/ai-icon.svg" alt="KittBot" class="rps-bot-avatar">
+                                    </div>
                                 </div>
                             </div>
-                            <div id="rps-round-result" class="rps-round-result">Choose Rock, Paper, or Scissors!</div>
+                            <div id="rps-round-result" class="rps-round-result"></div>
                             <div class="rps-choices-row">
-                                <button class="rps-choice-btn" data-move="rock" type="button" aria-label="Choose Rock">
+                                <button class="rps-choice-btn" data-move="rock" type="button" title="Rock" aria-label="Choose Rock">
                                     <span class="rps-emoji">✊</span>
-                                    <span>Rock</span>
                                 </button>
-                                <button class="rps-choice-btn" data-move="paper" type="button" aria-label="Choose Paper">
+                                <button class="rps-choice-btn" data-move="paper" type="button" title="Paper" aria-label="Choose Paper">
                                     <span class="rps-emoji">✋</span>
-                                    <span>Paper</span>
                                 </button>
-                                <button class="rps-choice-btn" data-move="scissors" type="button" aria-label="Choose Scissors">
+                                <button class="rps-choice-btn" data-move="scissors" type="button" title="Scissors" aria-label="Choose Scissors">
                                     <span class="rps-emoji">✌️</span>
-                                    <span>Scissors</span>
                                 </button>
                             </div>
                         </div>
                     </div>
 
                     <div class="play-ai-footer-actions">
-                        <button id="play-ai-new-round-btn" class="primary-btn play-ai-rematch-btn" type="button">New Game</button>
+                        <button id="play-ai-new-round-btn" class="play-ai-replay-orb" type="button" title="New game" aria-label="New game">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                                <polyline points="21 3 21 9 15 9"></polyline>
+                            </svg>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -2374,7 +2413,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=5.1" defer></script>
+    <script src="script.js?v=5.3" defer></script>
 </body>
 
 </html>

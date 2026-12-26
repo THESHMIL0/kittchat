@@ -7431,7 +7431,7 @@ if (lightboxCloseBtn) {
         const el = $('play-ai-status');
         if (!el) return;
         el.textContent = text;
-        el.className = 'play-ai-status-banner' + (tone ? ` status-${tone}` : '');
+        el.className = 'play-ai-status-pill' + (tone ? ` status-${tone}` : '');
     }
 
     // --- TIC-TAC-TOE AI ENGINE ---
@@ -7530,13 +7530,13 @@ if (lightboxCloseBtn) {
         }).join('');
 
         if (g.status === 'won') {
-            setStatus(g.winner === 'X' ? '🎉 You win! Awesome play!' : '🤖 KittBot wins this round!', g.winner === 'X' ? 'win' : 'lose');
+            setStatus(g.winner === 'X' ? 'Win' : 'AI Win', g.winner === 'X' ? 'win' : 'lose');
         } else if (g.status === 'draw') {
-            setStatus("🤝 It's a tie! Ready for another round?", 'draw');
+            setStatus('Draw', 'draw');
         } else if (state.aiThinking || g.turn === 'O') {
-            setStatus('🤖 KittBot is thinking...', 'thinking');
+            setStatus('O', 'thinking');
         } else {
-            setStatus('Your turn (X) — tap any square!', '');
+            setStatus('X', '');
         }
     }
 
@@ -7748,13 +7748,13 @@ if (lightboxCloseBtn) {
         grid.innerHTML = html;
 
         if (g.status === 'won') {
-            setStatus(g.winner === 1 ? '🎉 Connect 4! You beat KittBot!' : '🤖 KittBot connected 4! Try again?', g.winner === 1 ? 'win' : 'lose');
+            setStatus(g.winner === 1 ? 'Win' : 'AI Win', g.winner === 1 ? 'win' : 'lose');
         } else if (g.status === 'draw') {
-            setStatus('🤝 Board is full — Draw game!', 'draw');
+            setStatus('Draw', 'draw');
         } else if (state.aiThinking || g.turn === 2) {
-            setStatus('🤖 KittBot is planning a drop...', 'thinking');
+            setStatus('●', 'thinking');
         } else {
-            setStatus('Your turn — tap any column to drop your disc!', '');
+            setStatus('●', 'you-dot');
         }
     }
 
@@ -7843,9 +7843,12 @@ if (lightboxCloseBtn) {
         const youEl = $('rps-you-pick');
         const aiEl = $('rps-ai-pick');
         const resEl = $('rps-round-result');
-        if (header) header.textContent = `Best of 5 • You ${g.you} — ${g.ai} KittBot`;
+        if (header) header.textContent = `${g.you} — ${g.ai}`;
         if (youEl) youEl.textContent = g.youPick;
-        if (aiEl) aiEl.textContent = g.aiPick;
+        if (aiEl) {
+            if (g.aiPick === '🤖') aiEl.innerHTML = `<img src="/ai-icon.svg" alt="KittBot" class="rps-bot-avatar">`;
+            else aiEl.textContent = g.aiPick;
+        }
         if (resEl) {
             resEl.textContent = g.resultText;
             resEl.className = 'rps-round-result' + (g.resultTone ? ` tone-${g.resultTone}` : '');
@@ -7854,9 +7857,9 @@ if (lightboxCloseBtn) {
             btn.disabled = g.matchOver;
         });
         if (g.matchOver) {
-            setStatus(g.you > g.ai ? '🎉 You won the Best of 5 Match!' : '🤖 KittBot took the Best of 5 Match!', g.you > g.ai ? 'win' : 'lose');
+            setStatus(g.you > g.ai ? 'Win' : 'AI Win', g.you > g.ai ? 'win' : 'lose');
         } else {
-            setStatus(`Round ${g.round} — First to 3 wins!`, '');
+            setStatus(`R${g.round}`, '');
         }
     }
 
@@ -7864,8 +7867,8 @@ if (lightboxCloseBtn) {
         const oldHist = keepHistory ? state.rps.history.slice(-20) : [];
         state.rps = {
             you: 0, ai: 0, ties: 0, round: 1, matchOver: false,
-            history: oldHist, youPick: '❔', aiPick: '🤖',
-            resultText: 'Choose Rock, Paper, or Scissors!', resultTone: ''
+            history: oldHist, youPick: '•', aiPick: '🤖',
+            resultText: '', resultTone: ''
         };
         renderRpsArcade();
     }
@@ -7881,17 +7884,17 @@ if (lightboxCloseBtn) {
 
         if (move === aiMove) {
             g.ties++;
-            g.resultText = 'Draw round! Go again.';
+            g.resultText = 'Draw';
             g.resultTone = 'draw';
             try { playUiSound('pop'); } catch (e) { }
         } else if (RPS_BEATS[move] === aiMove) {
             g.you++;
-            g.resultText = `You win round ${g.round}! ✨`;
+            g.resultText = '+1';
             g.resultTone = 'win';
             try { playUiSound('pop'); } catch (e) { }
         } else {
             g.ai++;
-            g.resultText = `KittBot takes round ${g.round}!`;
+            g.resultText = 'Bot +1';
             g.resultTone = 'lose';
         }
 
@@ -7988,7 +7991,10 @@ if (lightboxCloseBtn) {
         if (xView) xView.classList.toggle('hidden', gameKey !== 'xox');
         if (c4View) c4View.classList.toggle('hidden', gameKey !== 'c4');
         if (rpsView) rpsView.classList.toggle('hidden', gameKey !== 'rps');
-        if (starterBtn) starterBtn.classList.toggle('hidden', gameKey === 'rps');
+        if (starterBtn) {
+            starterBtn.classList.remove('hidden');
+            starterBtn.classList.toggle('invisible-slot', gameKey === 'rps');
+        }
 
         if (gameKey === 'xox') renderXoxArcade();
         else if (gameKey === 'c4') renderC4Arcade();
@@ -8022,7 +8028,8 @@ if (lightboxCloseBtn) {
             starterBtn.addEventListener('click', () => {
                 hapticFeedback('light');
                 state.humanFirst = !state.humanFirst;
-                starterBtn.textContent = state.humanFirst ? 'You First' : 'AI First';
+                starterBtn.title = state.humanFirst ? 'You first' : 'AI first';
+                starterBtn.setAttribute('aria-label', state.humanFirst ? 'You go first' : 'AI goes first');
                 starterBtn.classList.toggle('ai-first', !state.humanFirst);
                 if (state.game === 'xox') resetXoxArcade();
                 else if (state.game === 'c4') resetC4Arcade();
