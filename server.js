@@ -464,14 +464,25 @@ app.post('/api/push/send-test', (req, res) => {
     if (delay > 0) {
         res.json({ success: true, delayed: true, delayMs: delay });
         setTimeout(() => {
+            if (!pushSubscriptions.has(endpoint)) return;
             webPush.sendNotification(subObj.subscription, payload).catch(err => {
-                console.error('Delayed test push error:', err.message);
+                if (err && (err.statusCode === 404 || err.statusCode === 410)) {
+                    pushSubscriptions.delete(endpoint);
+                    savePushSubscriptions();
+                } else {
+                    console.error('Delayed test push error:', err.message);
+                }
             });
         }, delay);
     } else {
         webPush.sendNotification(subObj.subscription, payload)
             .then(() => res.json({ success: true }))
             .catch(err => {
+                if (err && (err.statusCode === 404 || err.statusCode === 410)) {
+                    pushSubscriptions.delete(endpoint);
+                    savePushSubscriptions();
+                    return res.status(410).json({ error: 'Push subscription expired. Please re-enable alerts.' });
+                }
                 console.error('Test push error:', err);
                 res.status(500).json({ error: 'Failed to send test push notification' });
             });
@@ -515,13 +526,26 @@ app.post('/api/account/delete', (req, res) => {
         });
     }
 
-    // Disconnect active sockets belonging to this deleted account
+    // Disconnect active sockets belonging to this deleted account and clean up caches
     for (const [sId, targetSocket] of io.sockets.sockets.entries()) {
         if (targetSocket.data?.verifiedUserId === safeUid) {
+            const rId = activeUsersById.get(sId)?.roomId;
+            if (rId) clearSocketTyping(targetSocket, rId);
             activeUsersById.delete(sId);
             targetSocket.disconnect(true);
         }
     }
+    for (const k of Array.from(lastUserMsgMap.keys())) {
+        if (k.startsWith(safeUid + ':')) lastUserMsgMap.delete(k);
+    }
+    for (const memberSet of roomMembers.values()) {
+        memberSet.delete(safeUid);
+    }
+    for (const key of Array.from(pairGameStats.keys())) {
+        const parts = key.split('|');
+        if (parts[0] === safeUid || parts[1] === safeUid) pairGameStats.delete(key);
+    }
+    scheduleRoomActivityBroadcast();
     refreshDmPeersForUser(safeUid);
     scheduleDataSave();
     res.json({ success: true });
@@ -692,6 +716,7 @@ app.get('/api/link-preview', async (req, res) => {
 
                 if (response.status >= 300 && response.status < 400) {
                     const location = response.headers.get('location');
+                    try { response.body?.cancel?.(); } catch (e) { }
                     if (!location || hops === 3) {
                         clearTimeout(timeoutId);
                         return res.status(403).json({ error: 'Too many redirects' });
@@ -722,7 +747,9 @@ app.get('/api/link-preview', async (req, res) => {
         clearTimeout(timeoutId);
 
         const contentType = response?.headers?.get('content-type') || '';
-        if (!contentType.includes('text/html') && !contentType.includes('application/xhtml')) {
+        const contentLen = Number(response?.headers?.get('content-length') || 0);
+        if ((!contentType.includes('text/html') && !contentType.includes('application/xhtml')) || (Number.isFinite(contentLen) && contentLen > 2000000)) {
+            try { response?.body?.cancel?.(); } catch (e) { }
             const fallback = {
                 success: true,
                 url: finalParsed.href,
@@ -1858,12 +1885,14 @@ io.on('connection', (socket) => {
         }
         const room = rooms.get(roomId);
         const roomName = (room && room.name) ? room.name : roomId;
+        const nowExportMs = Date.now();
         const rows = [];
         for (const h of historyStore) {
             if (!h || !h.data) continue;
             let m;
             try { m = typeof h.data === 'string' ? JSON.parse(h.data) : h.data; } catch (e) { continue; }
             if (!m || m.roomId !== roomId) continue;
+            if (m.expiresAt && m.expiresAt <= nowExportMs) continue;
             if (m.isPrivateAI && m.targetUserId !== verifiedUserId && m.userId !== verifiedUserId) continue;
             if (m.isViewOnce) {
                 rows.push({ id: m.id, user: m.user || 'Guest', time: m.time || '', timestamp: m.timestamp || 0, type: 'view_once', text: '[View-once photo]' });
@@ -2424,10 +2453,15 @@ io.on('connection', (socket) => {
             }
 
             const prevRoomId = activeUsersById.get(socket.id)?.roomId;
+            if (prevRoomId && prevRoomId !== room.id) {
+                clearSocketTyping(socket, prevRoomId);
+                socket.to(prevRoomId).emit('user typing', { name: activeUsersById.get(socket.id)?.name || 'Someone', isTyping: false });
+            }
             socket.rooms.forEach(r => r !== socket.id && socket.leave(r));
             socket.join(room.id);
             if (prevRoomId && prevRoomId !== room.id) {
                 io.to(prevRoomId).emit('room users', getUsersInRoom(prevRoomId));
+                scheduleRoomActivityBroadcast();
             }
 
             const userObj = isPlainObject(data.user) ? data.user : {};
@@ -3139,6 +3173,7 @@ io.on('connection', (socket) => {
         } catch (e) { return; }
 
         if (!data || !socket.rooms.has(data.roomId) || !socket.data.authorizedRooms.has(data.roomId)) return;
+        if (data.isPrivateAI && data.targetUserId !== verifiedUserId && data.userId !== verifiedUserId) return;
 
         if (data.poll) {
             const isCreator = data.poll.createdBy === verifiedUserId || data.userId === verifiedUserId;
@@ -3671,8 +3706,8 @@ io.on('connection', (socket) => {
 
         const msgId = sanitizeId(payload.msgId, 64);
         const rawEmoji = normalizeName(payload.emoji);
-        if (!msgId || !rawEmoji || rawEmoji.length > 24 || hasUnsafeKey(rawEmoji) || /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(rawEmoji)) return;
-        const cleanEmoji = rawEmoji.substring(0, 10);
+        if (!msgId || !rawEmoji || rawEmoji.length > 24 || hasUnsafeKey(rawEmoji) || !/^[^\w<>"'`;&\\]{1,12}$/u.test(rawEmoji)) return;
+        const cleanEmoji = rawEmoji.substring(0, 12);
         if (!cleanEmoji || hasUnsafeKey(cleanEmoji)) return;
 
         const item = historyById.get(msgId);
@@ -4107,6 +4142,17 @@ setInterval(() => {
         } catch (e) { }
     }
     if (changed) scheduleDataSave();
+    // Sweep stale rate-limit and anti-spam entries to bound memory over long uptime
+    for (const [key, rec] of ipRateLimits.entries()) {
+        if (!rec || (now - (rec.lastReset || 0) > 900000)) ipRateLimits.delete(key);
+    }
+    for (const [key, rec] of lastUserMsgMap.entries()) {
+        if (!rec || (now - Math.max(rec.lastTs || 0, rec.lastSentAt || 0) > 900000)) lastUserMsgMap.delete(key);
+    }
+    while (lastUserMsgMap.size > 5000) {
+        const oldestKey = lastUserMsgMap.keys().next().value;
+        lastUserMsgMap.delete(oldestKey);
+    }
 }, 60000).unref();
 
 process.on('unhandledRejection', (reason) => {

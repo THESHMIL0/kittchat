@@ -26,7 +26,14 @@ self.addEventListener('push', (event) => {
 
     if (event.data) {
         try {
-            data = Object.assign(data, event.data.json());
+            const parsed = event.data.json();
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                if (typeof parsed.title === 'string') data.title = parsed.title;
+                if (typeof parsed.body === 'string') data.body = parsed.body;
+                if (typeof parsed.icon === 'string') data.icon = parsed.icon;
+                if (typeof parsed.roomId === 'string') data.roomId = parsed.roomId;
+                if (typeof parsed.url === 'string') data.url = parsed.url;
+            }
         } catch (err) {
             data.body = event.data.text();
         }

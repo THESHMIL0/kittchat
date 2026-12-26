@@ -3121,6 +3121,7 @@ function playUiSound(type = 'send') {
             gain.gain.setValueAtTime(0.1, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
             osc.start(now);
+            osc.stop(now + 0.2);
         } else if (type === 'tap') {
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
@@ -6014,7 +6015,7 @@ document.getElementById('messages').addEventListener('click', (e) => {
             const rect = track.getBoundingClientRect();
             const clickX = e.clientX - rect.left;
             const fraction = Math.min(1, Math.max(0, clickX / rect.width));
-            if (currentPlayingAudio.duration) {
+            if (isFinite(currentPlayingAudio.duration) && currentPlayingAudio.duration > 0) {
                 currentPlayingAudio.currentTime = fraction * currentPlayingAudio.duration;
                 updateWaveformProgress(playerContainer, currentPlayingAudio.currentTime, currentPlayingAudio.duration);
             }
@@ -10599,8 +10600,9 @@ if (lightboxCloseBtn) {
                     pill.className = 'lobby-online-pill';
                     right.insertBefore(pill, right.firstChild);
                 }
-                pill.title = `${act.onlineCount} online`;
-                pill.innerHTML = `<span class="lo-dot"></span>${act.onlineCount}`;
+                const safeCount = Math.max(0, Number(act.onlineCount) || 0);
+                pill.title = `${safeCount} online`;
+                pill.innerHTML = `<span class="lo-dot"></span>${safeCount}`;
             } else if (pill) {
                 pill.remove();
             }
