@@ -6293,7 +6293,12 @@ function applyTheme(themeName) {
         pill.classList.toggle('active', isMatch);
     });
 
-    document.querySelectorAll('.theme-selector-grid .theme-card-btn').forEach(btn => {
+    if (typeof availableThemes !== 'undefined') {
+        const idx = availableThemes.indexOf(normalizedTheme);
+        if (idx !== -1) currentThemeIndex = idx;
+    }
+
+    document.querySelectorAll('.theme-card-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.themeVal === normalizedTheme);
     });
 
@@ -6333,7 +6338,7 @@ if (btnThemeCycle) {
     };
 }
 
-document.querySelectorAll('.theme-selector-grid .theme-card-btn').forEach(btn => {
+document.querySelectorAll('.theme-card-btn').forEach(btn => {
     btn.addEventListener('click', () => {
         hapticFeedback('medium');
         const themeVal = btn.dataset.themeVal;
