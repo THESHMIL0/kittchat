@@ -1354,6 +1354,7 @@ function getDmSummariesAndDirectory(myUid) {
             name: cleanName,
             avatar: getSafeServerAvatar(u.avatar, cleanName),
             about: normalizeName(u.about || 'Using KittChat').substring(0, 100),
+            mood: sanitizeMood(u.mood || usersStore.get(u.userId)?.mood),
             isOnline: true,
             lastSeen: Date.now()
         });
@@ -1372,6 +1373,7 @@ function getDmSummariesAndDirectory(myUid) {
                 name: cleanName,
                 avatar: getSafeServerAvatar(u.avatar, cleanName),
                 about: normalizeName(u.about || 'Using KittChat').substring(0, 100),
+                mood: sanitizeMood(u.mood),
                 isOnline: true,
                 lastSeen: Date.now()
             });
@@ -1385,6 +1387,7 @@ function getDmSummariesAndDirectory(myUid) {
             name: cleanName,
             avatar: getSafeServerAvatar(u.avatar, cleanName),
             about: normalizeName(u.about || 'Using KittChat').substring(0, 100),
+            mood: sanitizeMood(u.mood),
             isOnline: false,
             lastSeen: Number(u.lastSeen || 0)
         };
@@ -1424,6 +1427,12 @@ function refreshDmPeersForUser(userId) {
             }
         }
     }
+}
+
+const ALLOWED_MOODS = new Set(['', 'coffee', 'music', 'game', 'moon', 'spark']);
+function sanitizeMood(val) {
+    const s = String(val || '').trim().toLowerCase();
+    return ALLOWED_MOODS.has(s) ? s : '';
 }
 
 function getSafeServerAvatar(avatar, name) {
@@ -1508,7 +1517,42 @@ function sanitizeMessageForClient(rawMsg, viewerUserId = null) {
         msg.poll = pollCopy;
     }
 
+    if (msg.chatGame && typeof msg.chatGame === 'object') {
+        const g = { ...msg.chatGame };
+        if (g.type === 'rps') {
+            const pIds = g.playerIds || {};
+            const picks = g.picks || {};
+            const masked = {};
+            const revealed = !!g.roundRevealed;
+            Object.keys(picks).forEach(uid => {
+                if (!picks[uid]) masked[uid] = '';
+                else if (revealed || (viewerUserId && uid === viewerUserId)) masked[uid] = picks[uid];
+                else masked[uid] = 'hidden';
+            });
+            g.picks = masked;
+        } else if (g.type === 'mem' && Array.isArray(g.deck)) {
+            const flipped = Array.isArray(g.flipped) ? g.flipped : [];
+            const matched = g.matched && typeof g.matched === 'object' ? g.matched : {};
+            // Only reveal card identities for currently flipped or already matched positions
+            g.deck = g.deck.map((val, idx) => (matched[idx] || flipped.includes(idx)) ? val : '');
+        }
+        msg.chatGame = g;
+    }
+
     return msg;
+}
+
+function emitChatGameUpdate(msgData) {
+    if (!msgData || !msgData.roomId) return;
+    const roomSocketIds = io.sockets.adapter.rooms.get(msgData.roomId);
+    if (!roomSocketIds) return;
+    for (const sId of roomSocketIds) {
+        const targetSocket = io.sockets.sockets.get(sId);
+        if (targetSocket) {
+            const viewerId = targetSocket.data?.verifiedUserId || null;
+            targetSocket.emit('chat game updated', sanitizeMessageForClient(msgData, viewerId));
+        }
+    }
 }
 
 function emitPollUpdate(msgData) {
@@ -2326,6 +2370,7 @@ io.on('connection', (socket) => {
         const cleanAvatar = getSafeServerAvatar(user.avatar, cleanName);
         const cleanAbout = normalizeName(user.about || 'Using KittChat').substring(0, 100) || 'Using KittChat';
         const cleanColor = sanitizeColor(user.color, '#dcf8c6');
+        const cleanMood = sanitizeMood(user.mood);
 
         const existingSession = activeUsersById.get(socket.id);
         if (existingSession) {
@@ -2333,18 +2378,20 @@ io.on('connection', (socket) => {
             existingSession.avatar = cleanAvatar;
             existingSession.about = cleanAbout;
             existingSession.color = cleanColor;
+            existingSession.mood = cleanMood;
         } else {
             activeUsersById.set(socket.id, {
                 name: cleanName,
                 avatar: cleanAvatar,
                 about: cleanAbout,
                 color: cleanColor,
+                mood: cleanMood,
                 userId: verifiedUserId,
                 id: verifiedUserId
             });
         }
 
-        usersStore.set(verifiedUserId, { userId: verifiedUserId, name: cleanName, avatar: cleanAvatar, about: cleanAbout, isOnline: 1, lastSeen: Date.now(), bubbleColor: cleanColor });
+        usersStore.set(verifiedUserId, { userId: verifiedUserId, name: cleanName, avatar: cleanAvatar, about: cleanAbout, mood: cleanMood, isOnline: 1, lastSeen: Date.now(), bubbleColor: cleanColor });
 
         // Prune orphaned offline duplicate entries sharing the same name & avatar with no DM history
         const cleanNameLower = cleanName.toLowerCase();
@@ -2578,8 +2625,73 @@ io.on('connection', (socket) => {
             };
         }
 
+        // Validate and sanitize multiplayer chat games (Connect 4, blind RPS, KittMatch)
+        let cleanChatGame = null;
+        if (isPlainObject(data.chatGame) && ['c4', 'rps', 'mem'].includes(data.chatGame.type)) {
+            const gType = data.chatGame.type;
+            if (gType === 'c4') {
+                cleanChatGame = {
+                    type: 'c4',
+                    board: Array(42).fill(0),
+                    turn: 1,
+                    players: { P1: userName, P2: null },
+                    playerIds: { P1: verifiedUserId, P2: null },
+                    playerAvatars: { P1: userAvatar, P2: null },
+                    status: 'in_progress',
+                    winner: 0,
+                    winCells: [],
+                    lastIdx: -1
+                };
+            } else if (gType === 'rps') {
+                cleanChatGame = {
+                    type: 'rps',
+                    players: { P1: userName, P2: null },
+                    playerIds: { P1: verifiedUserId, P2: null },
+                    playerAvatars: { P1: userAvatar, P2: null },
+                    picks: { [verifiedUserId]: '' },
+                    scores: { P1: 0, P2: 0 },
+                    round: 1,
+                    roundRevealed: false,
+                    lastPicks: null,
+                    lastWinner: '',
+                    status: 'in_progress',
+                    winner: ''
+                };
+            } else if (gType === 'mem') {
+                const memPool = [
+                    '/stickers/cat-bonk.png', '/stickers/cat-cool.png', '/stickers/cat-huh.png',
+                    '/stickers/cat-laugh.png', '/stickers/cat-love.png', '/stickers/cat-scream.png',
+                    '/stickers/cat-shock.png', '/stickers/cat-sideeye.png', '/stickers/cat-sip.png',
+                    '/stickers/cat-sleep.png', '/stickers/cat-thumbsup.png', '/stickers/cat-vibe.png'
+                ];
+                const shuffleMem = (arr) => {
+                    const a = arr.slice();
+                    for (let i = a.length - 1; i > 0; i--) {
+                        const j = crypto.randomInt(i + 1);
+                        [a[i], a[j]] = [a[j], a[i]];
+                    }
+                    return a;
+                };
+                const picked = shuffleMem(memPool).slice(0, 8);
+                cleanChatGame = {
+                    type: 'mem',
+                    deck: shuffleMem([...picked, ...picked]),
+                    flipped: [],
+                    matched: {},
+                    turn: 'P1',
+                    players: { P1: userName, P2: null },
+                    playerIds: { P1: verifiedUserId, P2: null },
+                    playerAvatars: { P1: userAvatar, P2: null },
+                    scores: { P1: 0, P2: 0 },
+                    locked: false,
+                    status: 'in_progress',
+                    winner: ''
+                };
+            }
+        }
+
         // Reject completely empty messages
-        if (!safeText.trim() && !safeMedia && !cleanPoll && !cleanXox) {
+        if (!safeText.trim() && !safeMedia && !cleanPoll && !cleanXox && !cleanChatGame) {
             return;
         }
 
@@ -2647,6 +2759,7 @@ io.on('connection', (socket) => {
         if (cleanReplyTo) cleanMsg.replyTo = cleanReplyTo;
         if (cleanPoll) cleanMsg.poll = cleanPoll;
         if (cleanXox) cleanMsg.xox = cleanXox;
+        if (cleanChatGame) cleanMsg.chatGame = cleanChatGame;
 
         if (!cleanMsg.isGhost) {
             db.run("INSERT INTO history VALUES (?, ?, ?, ?)", [cleanMsg.id, roomId, nowMs, JSON.stringify(cleanMsg)], (err) => {
@@ -2654,7 +2767,7 @@ io.on('connection', (socket) => {
             });
         }
 
-        if (cleanMsg.isViewOnce) {
+        if (cleanMsg.isViewOnce || cleanMsg.chatGame) {
             const roomSocketIds = io.sockets.adapter.rooms.get(roomId);
             if (roomSocketIds) {
                 for (const sId of roomSocketIds) {
@@ -2683,7 +2796,8 @@ io.on('connection', (socket) => {
                 else if (cleanMsg.isViewOnce) summaryText = '1️⃣ View-once photo';
                 else if (cleanMsg.uploadedImage) summaryText = '📷 Photo';
                 else if (cleanMsg.poll) summaryText = '📊 Poll: ' + (cleanMsg.poll.question || '');
-                else if (cleanMsg.xox) summaryText = '🎮 Tic-Tac-Toe (XOX) Game';
+                else if (cleanMsg.xox) summaryText = 'Tic-Tac-Toe Game';
+                else if (cleanMsg.chatGame) summaryText = cleanMsg.chatGame.type === 'c4' ? 'Connect 4' : (cleanMsg.chatGame.type === 'rps' ? 'RPS Duel' : 'KittMatch');
                 else summaryText = 'Sent an attachment';
             }
 
@@ -3164,6 +3278,182 @@ io.on('connection', (socket) => {
         if (isAIGame) {
             sendBotGameComment(data.roomId, "✨ Rematch started! Your turn as **X**.", privateTarget);
         }
+    });
+
+    // --- UNIFIED SERVER-AUTHORITATIVE MULTIPLAYER CHAT GAMES (C4, RPS, KITTMATCH) ---
+    function evalServerC4(b) {
+        const R = 6, C = 7, dirs = [[0, 1], [1, 0], [1, 1], [-1, 1]];
+        for (let r = 0; r < R; r++) {
+            for (let c = 0; c < C; c++) {
+                const p = b[r * C + c];
+                if (!p) continue;
+                for (const [dr, dc] of dirs) {
+                    const cells = [r * C + c];
+                    for (let k = 1; k < 4; k++) {
+                        const nr = r + dr * k, nc = c + dc * k;
+                        if (nr < 0 || nr >= R || nc < 0 || nc >= C || b[nr * C + nc] !== p) break;
+                        cells.push(nr * C + nc);
+                    }
+                    if (cells.length === 4) return { status: 'won', winner: p, winCells: cells };
+                }
+            }
+        }
+        return b.every(v => v !== 0) ? { status: 'draw', winner: 0, winCells: [] } : { status: 'in_progress', winner: 0, winCells: [] };
+    }
+
+    socket.on('play chat game move', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 18, 3000, 'chat_game_move')) return;
+        if (!isPlainObject(payload)) return;
+        const msgId = sanitizeId(payload.msgId, 64);
+        if (!msgId) return;
+        const item = historyById.get(msgId);
+        if (!item) return;
+        let data;
+        try { data = typeof item.data === 'string' ? JSON.parse(item.data) : item.data; } catch (e) { return; }
+        if (!data || !data.chatGame) return;
+        if (!socket.rooms.has(data.roomId) || !socket.data.authorizedRooms.has(data.roomId)) return;
+
+        const g = data.chatGame;
+        if (g.status !== 'in_progress') return socket.emit('xox error', { msgId, message: 'Game over' });
+        const sessionUser = activeUsersById.get(socket.id);
+        const player = sessionUser?.name || 'Guest';
+        const avatar = getSafeServerAvatar(sessionUser?.avatar || usersStore.get(verifiedUserId)?.avatar, player);
+        g.players = g.players || { P1: null, P2: null };
+        g.playerIds = g.playerIds || { P1: data.userId, P2: null };
+        g.playerAvatars = g.playerAvatars || { P1: null, P2: null };
+
+        // Assign P2 slot cleanly to first non-P1 challenger
+        let slot = null;
+        if (g.playerIds.P1 === verifiedUserId) slot = 'P1';
+        else if (g.playerIds.P2 === verifiedUserId) slot = 'P2';
+        else if (!g.playerIds.P2) {
+            g.playerIds.P2 = verifiedUserId;
+            g.players.P2 = player;
+            g.playerAvatars.P2 = avatar;
+            slot = 'P2';
+        } else {
+            return socket.emit('xox error', { msgId, message: 'Match full' });
+        }
+
+        if (g.type === 'c4') {
+            const col = Number(payload.col);
+            if (!Number.isInteger(col) || col < 0 || col > 6) return;
+            const expectedSlot = g.turn === 1 ? 'P1' : 'P2';
+            if (slot !== expectedSlot) return socket.emit('xox error', { msgId, message: 'Wait for turn' });
+            let dropRow = -1;
+            for (let r = 5; r >= 0; r--) if (g.board[r * 7 + col] === 0) { dropRow = r; break; }
+            if (dropRow === -1) return socket.emit('xox error', { msgId, message: 'Column full' });
+            const idx = dropRow * 7 + col;
+            g.board[idx] = g.turn;
+            g.lastIdx = idx;
+            const ev = evalServerC4(g.board);
+            g.status = ev.status;
+            g.winner = ev.winner;
+            g.winCells = ev.winCells;
+            if (ev.status === 'in_progress') g.turn = g.turn === 1 ? 2 : 1;
+        } else if (g.type === 'rps') {
+            const move = String(payload.move || '');
+            if (!['rock', 'paper', 'scissors'].includes(move)) return;
+            g.picks = g.picks && typeof g.picks === 'object' ? g.picks : {};
+            if (g.roundRevealed) {
+                g.roundRevealed = false;
+                g.picks = {};
+            }
+            if (g.picks[verifiedUserId]) return;
+            g.picks[verifiedUserId] = move;
+            const p1Id = g.playerIds.P1, p2Id = g.playerIds.P2;
+            if (p1Id && p2Id && g.picks[p1Id] && g.picks[p2Id]) {
+                const m1 = g.picks[p1Id], m2 = g.picks[p2Id];
+                const beats = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+                g.roundRevealed = true;
+                g.lastPicks = { P1: m1, P2: m2 };
+                if (m1 === m2) g.lastWinner = 'draw';
+                else if (beats[m1] === m2) { g.scores.P1 = (g.scores.P1 || 0) + 1; g.lastWinner = 'P1'; }
+                else { g.scores.P2 = (g.scores.P2 || 0) + 1; g.lastWinner = 'P2'; }
+                if ((g.scores.P1 || 0) >= 2) { g.status = 'won'; g.winner = 'P1'; }
+                else if ((g.scores.P2 || 0) >= 2) { g.status = 'won'; g.winner = 'P2'; }
+                else g.round = (g.round || 1) + 1;
+            }
+        } else if (g.type === 'mem') {
+            const idx = Number(payload.index);
+            if (!Number.isInteger(idx) || idx < 0 || idx >= 16) return;
+            if (g.locked) return;
+            if (slot !== g.turn) return socket.emit('xox error', { msgId, message: 'Wait for turn' });
+            g.matched = g.matched && typeof g.matched === 'object' ? g.matched : {};
+            g.flipped = Array.isArray(g.flipped) ? g.flipped : [];
+            if (g.matched[idx] || g.flipped.includes(idx) || g.flipped.length >= 2) return;
+            g.flipped.push(idx);
+            if (g.flipped.length === 2) {
+                const [a, b] = g.flipped;
+                if (g.deck[a] === g.deck[b]) {
+                    g.matched[a] = slot;
+                    g.matched[b] = slot;
+                    g.scores[slot] = (g.scores[slot] || 0) + 1;
+                    g.flipped = [];
+                    if (Object.keys(g.matched).length === 16) {
+                        g.status = g.scores.P1 === g.scores.P2 ? 'draw' : 'won';
+                        g.winner = g.scores.P1 > g.scores.P2 ? 'P1' : (g.scores.P2 > g.scores.P1 ? 'P2' : '');
+                    }
+                } else {
+                    g.locked = true;
+                    item.data = JSON.stringify(data);
+                    scheduleDataSave();
+                    emitChatGameUpdate(data);
+                    setTimeout(() => {
+                        const freshItem = historyById.get(msgId);
+                        if (!freshItem) return;
+                        let fd;
+                        try { fd = typeof freshItem.data === 'string' ? JSON.parse(freshItem.data) : freshItem.data; } catch (e) { return; }
+                        if (!fd || !fd.chatGame || !fd.chatGame.locked) return;
+                        fd.chatGame.flipped = [];
+                        fd.chatGame.turn = fd.chatGame.turn === 'P1' ? 'P2' : 'P1';
+                        fd.chatGame.locked = false;
+                        freshItem.data = JSON.stringify(fd);
+                        scheduleDataSave();
+                        emitChatGameUpdate(fd);
+                    }, 900);
+                    return;
+                }
+            }
+        }
+
+        item.data = JSON.stringify(data);
+        scheduleDataSave();
+        emitChatGameUpdate(data);
+    });
+
+    socket.on('reset chat game', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 8, 5000, 'chat_game_reset')) return;
+        if (!isPlainObject(payload)) return;
+        const msgId = sanitizeId(payload.msgId, 64);
+        if (!msgId) return;
+        const item = historyById.get(msgId);
+        if (!item) return;
+        let data;
+        try { data = typeof item.data === 'string' ? JSON.parse(item.data) : item.data; } catch (e) { return; }
+        if (!data || !data.chatGame) return;
+        if (!socket.rooms.has(data.roomId) || !socket.data.authorizedRooms.has(data.roomId)) return;
+        const g = data.chatGame;
+        const isParticipant = data.userId === verifiedUserId || g.playerIds?.P1 === verifiedUserId || g.playerIds?.P2 === verifiedUserId;
+        if (!isParticipant && g.status === 'in_progress') return;
+        if (g.type === 'c4') {
+            g.board = Array(42).fill(0); g.turn = 1; g.status = 'in_progress'; g.winner = 0; g.winCells = []; g.lastIdx = -1;
+        } else if (g.type === 'rps') {
+            g.picks = {}; g.scores = { P1: 0, P2: 0 }; g.round = 1; g.roundRevealed = false; g.lastPicks = null; g.lastWinner = ''; g.status = 'in_progress'; g.winner = '';
+        } else if (g.type === 'mem') {
+            const memPool = [
+                '/stickers/cat-bonk.png', '/stickers/cat-cool.png', '/stickers/cat-huh.png',
+                '/stickers/cat-laugh.png', '/stickers/cat-love.png', '/stickers/cat-scream.png',
+                '/stickers/cat-shock.png', '/stickers/cat-sideeye.png', '/stickers/cat-sip.png',
+                '/stickers/cat-sleep.png', '/stickers/cat-thumbsup.png', '/stickers/cat-vibe.png'
+            ];
+            const sh = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+            const picked = sh(memPool).slice(0, 8);
+            g.deck = sh([...picked, ...picked]); g.flipped = []; g.matched = {}; g.turn = 'P1'; g.scores = { P1: 0, P2: 0 }; g.locked = false; g.status = 'in_progress'; g.winner = '';
+        }
+        item.data = JSON.stringify(data);
+        scheduleDataSave();
+        emitChatGameUpdate(data);
     });
 
     socket.on('react message', (payload) => {

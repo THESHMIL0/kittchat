@@ -1871,6 +1871,7 @@ function updateProfileScreenUI() {
             btn.classList.remove('active');
         }
     });
+    if (typeof _syncMoodPicker === 'function') _syncMoodPicker();
 }
 
 // Attach inputs & quick action listeners for profile screen
@@ -1890,7 +1891,7 @@ if (profileRandomBtn) {
         document.querySelectorAll('.avatar-preset-item').forEach(el => el.classList.remove('active'));
         saveUserLocally();
         if (socket) socket.emit('update profile', currentUser);
-        showToast('Random avatar generated!');
+        showToast('New avatar');
     };
 }
 
@@ -2115,6 +2116,8 @@ if (saveProfileBtn) {
         if (setUsername && setUsername.value.trim()) currentUser.name = setUsername.value.trim();
         if (setAbout && setAbout.value.trim()) currentUser.about = setAbout.value.trim();
         if (setBubbleColor) currentUser.color = setBubbleColor.value;
+        const activeMoodBtn = document.querySelector('#profile-mood-picker .mood-pick-btn.active');
+        currentUser.mood = activeMoodBtn ? (activeMoodBtn.dataset.mood || '') : (currentUser.mood || '');
         syncUserAvatarUI();
         if (socket) socket.emit('update profile', currentUser);
         saveUserLocally();
@@ -2281,10 +2284,12 @@ function renderDmInbox() {
                 chip.className = `dm-person-chip${person.isOnline ? ' is-online' : ''}`;
                 chip.title = `Message ${person.name}`;
                 const safeAvatar = getSafeAvatarUrl(person.avatar, person.name);
+                const moodSvg = (person.mood && typeof MOOD_SVGS !== 'undefined' && MOOD_SVGS[person.mood]) ? MOOD_SVGS[person.mood] : '';
                 chip.innerHTML = `
                     <div class="dm-person-avatar-ring">
                         <img src="${escapeHTML(safeAvatar)}" alt="${escapeHTML(person.name)}" data-fallback-name="${escapeHTML(person.name)}" class="dm-person-avatar">
                         ${person.isOnline ? '<span class="dm-person-online-dot"></span>' : ''}
+                        ${moodSvg ? `<span class="dm-person-mood-badge" aria-hidden="true">${moodSvg}</span>` : ''}
                     </div>
                     <span class="dm-person-name">${escapeHTML(person.name)}</span>
                 `;
@@ -2610,6 +2615,7 @@ socket.on('connect', () => {
         if (lobbyTab === 'dm') socket.emit('get dm list');
     }
     if (currentUser.name && activeRoomId) joinRoom(activeRoomId, currentRoomPassword, true);
+    if (typeof flushOfflineQueue === 'function') setTimeout(flushOfflineQueue, 500);
     if (typeof syncPushSubscriptionWithServer === 'function') syncPushSubscriptionWithServer();
 });
 
@@ -4102,7 +4108,7 @@ function sendMessage() {
         if (socket) socket.emit('typing', false);
         clearTimeout(typingTimeout);
         typingSent = false;
-        if (socket) socket.emit('chat message', {
+        if (socket) emitOrQueueMessage({
             userId: currentUser.id,
             user: currentUser.name || 'Guest',
             avatar: currentUser.avatar || `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(currentUser.name || 'Alex')}`,
@@ -4917,7 +4923,9 @@ function getMessageInnerHTML(data, isMe, isStacked) {
     if (data && data.isEdited) contentText += `<span class="edited-tag">(edited)</span>`;
 
     let content = '';
-    if (data.xox) {
+    if (data.chatGame && typeof renderChatGameCardHTML === 'function') {
+        content = renderChatGameCardHTML(data);
+    } else if (data.xox) {
         const xox = data.xox;
         const players = xox.players || { X: null, O: null };
         const avatars = xox.playerAvatars || { X: null, O: null };
@@ -5238,7 +5246,7 @@ function getMessageInnerHTML(data, isMe, isStacked) {
         return `
             <div class="msg-content-wrapper my-wrapper">
                 ${topHeaderHTML ? `<div class="msg-top-header">${topHeaderHTML}</div>` : ''}
-                <div class="msg-bubble ${data.xox ? 'msg-bubble-xox' : ''} ${isMediaOnly ? 'msg-bubble-media-only' : ''}">
+                <div class="msg-bubble ${data.xox || data.chatGame ? 'msg-bubble-xox' : ''} ${isMediaOnly ? 'msg-bubble-media-only' : ''}">
                     ${replyHTML}${content}
                     <div class="meta-row"><span>${data.isGhost ? '<span class="inline-meta-svg" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>' : ''}${displayTimeStr}</span>${tickHTML}</div>
                     ${reactionsHTML}
@@ -5254,7 +5262,7 @@ function getMessageInnerHTML(data, isMe, isStacked) {
             ${avatarHTML}
             <div class="msg-content-wrapper other-wrapper">
                 ${topHeaderHTML ? `<div class="msg-top-header">${topHeaderHTML}</div>` : ''}
-                <div class="msg-bubble ${data.xox ? 'msg-bubble-xox' : ''} ${isMediaOnly ? 'msg-bubble-media-only' : ''}">
+                <div class="msg-bubble ${data.xox || data.chatGame ? 'msg-bubble-xox' : ''} ${isMediaOnly ? 'msg-bubble-media-only' : ''}">
                     ${replyHTML}${content}
                     <div class="meta-row"><span>${data.isGhost ? '<span class="inline-meta-svg" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>' : ''}${displayTimeStr}</span></div>
                     ${reactionsHTML}
@@ -6169,6 +6177,128 @@ if (btnCancelXoxMode) {
     btnCancelXoxMode.addEventListener('click', () => closeModalAnimated(xoxModeModal));
 }
 
+// Unified Multiplayer Chat Games (Connect 4, Blind RPS, KittMatch)
+const CG_RPS_ICONS = {
+    rock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="7 4 17 4 21 10 17 20 7 20 3 10"/></svg>',
+    paper: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><polyline points="14 2 14 7 19 7"/></svg>',
+    scissors: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><line x1="8.6" y1="8.6" x2="19.5" y2="18.5"/><line x1="8.6" y1="15.4" x2="19.5" y2="5.5"/></svg>'
+};
+
+function renderChatGameCardHTML(data) {
+    const g = data.chatGame;
+    const safeMsgId = escapeHTML(sanitizeId(data.id));
+    const myId = (currentUser && (currentUser.id || currentUser.userId)) || '';
+    const p1Name = escapeHTML(g.players?.P1 || 'P1');
+    const p2Name = escapeHTML(g.players?.P2 || 'Open');
+    const isP1 = !!(myId && g.playerIds?.P1 === myId);
+    const isP2 = !!(myId && g.playerIds?.P2 === myId);
+    const mySlot = isP1 ? 'P1' : (isP2 ? 'P2' : (!g.playerIds?.P2 ? 'P2' : ''));
+
+    if (g.type === 'c4') {
+        const statusTxt = g.status === 'won'
+            ? `${g.winner === 1 ? p1Name : p2Name} won`
+            : (g.status === 'draw' ? 'Draw' : `${g.turn === 1 ? p1Name : p2Name}`);
+        const board = Array.isArray(g.board) && g.board.length === 42 ? g.board : Array(42).fill(0);
+        const wins = Array.isArray(g.winCells) ? g.winCells : [];
+        const canTap = g.status === 'in_progress' && ((g.turn === 1 && isP1) || (g.turn === 2 && (isP2 || !g.playerIds?.P2)));
+        const cells = board.map((v, i) => {
+            const c = i % 7;
+            const cls = ['cg-c4-cell'];
+            if (v === 1) cls.push('p1');
+            else if (v === 2) cls.push('p2');
+            if (wins.includes(i)) cls.push('win');
+            return `<button type="button" class="${cls.join(' ')}" data-cg-id="${safeMsgId}" data-cg-type="c4" data-col="${c}" ${canTap ? '' : 'disabled'} aria-label="Column ${c + 1}"></button>`;
+        }).join('');
+        return `<div class="chat-game-card" data-cg-card="${safeMsgId}"><div class="cg-head"><span>CONNECT 4</span><span class="cg-status">${statusTxt}</span></div><div class="cg-c4-grid">${cells}</div>${g.status !== 'in_progress' ? `<button type="button" class="cg-reset-btn" data-cg-reset="${safeMsgId}">Rematch</button>` : ''}</div>`;
+    }
+    if (g.type === 'rps') {
+        const myPick = myId && g.picks ? g.picks[myId] : '';
+        const p1s = g.scores?.P1 || 0, p2s = g.scores?.P2 || 0;
+        let statusTxt = `R${g.round || 1}`;
+        if (g.status === 'won') statusTxt = `${g.winner === 'P1' ? p1Name : p2Name} won`;
+        else if (g.roundRevealed) statusTxt = g.lastWinner === 'draw' ? 'Draw' : `${g.lastWinner === 'P1' ? p1Name : p2Name} +1`;
+        const btns = ['rock', 'paper', 'scissors'].map(m => `<button type="button" class="cg-rps-btn ${myPick === m ? 'picked' : ''}" data-cg-id="${safeMsgId}" data-cg-type="rps" data-move="${m}" ${g.status !== 'in_progress' || !mySlot ? 'disabled' : ''} aria-label="${m}">${CG_RPS_ICONS[m]}</button>`).join('');
+        const reveal = g.roundRevealed && g.lastPicks ? `<div class="cg-rps-scores">${CG_RPS_ICONS[g.lastPicks.P1] || ''} <span>${p1s} — ${p2s}</span> ${CG_RPS_ICONS[g.lastPicks.P2] || ''}</div>` : `<div class="cg-rps-scores">${p1Name} ${p1s} — ${p2s} ${p2Name}</div>`;
+        return `<div class="chat-game-card" data-cg-card="${safeMsgId}"><div class="cg-head"><span>RPS</span><span class="cg-status">${statusTxt}</span></div>${reveal}<div class="cg-rps-row">${btns}</div>${g.status !== 'in_progress' ? `<button type="button" class="cg-reset-btn" data-cg-reset="${safeMsgId}">Rematch</button>` : ''}</div>`;
+    }
+    if (g.type === 'mem') {
+        const p1s = g.scores?.P1 || 0, p2s = g.scores?.P2 || 0;
+        const statusTxt = g.status === 'won' ? `${g.winner === 'P1' ? p1Name : p2Name} won` : (g.status === 'draw' ? 'Draw' : `${g.turn === 'P1' ? p1Name : p2Name}`);
+        const deck = Array.isArray(g.deck) && g.deck.length === 16 ? g.deck : Array(16).fill('');
+        const flipped = Array.isArray(g.flipped) ? g.flipped : [];
+        const matched = g.matched || {};
+        const canTap = g.status === 'in_progress' && !g.locked && ((g.turn === 'P1' && isP1) || (g.turn === 'P2' && (isP2 || !g.playerIds?.P2)));
+        const catBack = '<svg width="18" height="18" viewBox="0 0 48 48" fill="none" opacity="0.28"><path d="M12.5 21 L11 11.5 Q11.4 9.8 13.1 11 L19.2 15.8 Z" fill="currentColor"/><path d="M35.5 21 L37 11.5 Q36.6 9.8 34.9 11 L28.8 15.8 Z" fill="currentColor"/><rect x="9" y="16" width="30" height="22" rx="10" fill="currentColor"/></svg>';
+        const cells = deck.map((src, i) => {
+            const owner = matched[i] || '';
+            const open = !!owner || flipped.includes(i);
+            const cls = ['cg-mem-cell'];
+            if (owner) cls.push(`matched-${owner}`);
+            const safeSrc = /^\/stickers\/cat-[a-z0-9_-]+\.png$/i.test(src) ? src : '';
+            return `<button type="button" class="${cls.join(' ')}" data-cg-id="${safeMsgId}" data-cg-type="mem" data-index="${i}" ${(!canTap || open) ? 'disabled' : ''} aria-label="Card ${i + 1}">${open && safeSrc ? `<img src="${safeSrc}" alt="sticker" draggable="false">` : catBack}</button>`;
+        }).join('');
+        return `<div class="chat-game-card" data-cg-card="${safeMsgId}"><div class="cg-head"><span>KITTMATCH ${p1s}·${p2s}</span><span class="cg-status">${statusTxt}</span></div><div class="cg-mem-grid">${cells}</div>${g.status !== 'in_progress' ? `<button type="button" class="cg-reset-btn" data-cg-reset="${safeMsgId}">Rematch</button>` : ''}</div>`;
+    }
+    return '';
+}
+
+function sendChatGame(type) {
+    if (!socket || !activeRoomId || !currentUser || !currentUser.name) {
+        showToast('Sign in first', { type: 'error' });
+        return;
+    }
+    const label = type === 'c4' ? 'Connect 4' : (type === 'rps' ? 'RPS' : 'KittMatch');
+    socket.emit('chat message', {
+        id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        roomId: activeRoomId,
+        user: currentUser.name,
+        avatar: currentUser.avatar || '',
+        userId: currentUser.id || currentUser.userId || currentUser.name,
+        time: formatTo12HourTime(new Date()),
+        text: '',
+        chatGame: { type }
+    });
+    hapticFeedback('medium');
+    showToast(`${label} sent`, { type: 'game' });
+}
+
+['c4', 'rps', 'mem'].forEach(t => {
+    const btn = document.getElementById(`btn-chat-${t}`);
+    if (btn) btn.addEventListener('click', () => {
+        closeModalAnimated(xoxModeModal);
+        sendChatGame(t);
+    });
+});
+
+if (socket) {
+    socket.on('chat game updated', (data) => {
+        if (!data || !data.id || !data.chatGame) return;
+        const card = document.querySelector(`.chat-game-card[data-cg-card="${CSS.escape ? CSS.escape(data.id) : data.id}"]`);
+        if (card) {
+            const temp = document.createElement('div');
+            temp.innerHTML = renderChatGameCardHTML(data);
+            if (temp.firstElementChild) card.replaceWith(temp.firstElementChild);
+        }
+        try { playUiSound('pop'); } catch (e) { }
+    });
+}
+
+document.addEventListener('click', (e) => {
+    const resetBtn = e.target.closest('[data-cg-reset]');
+    if (resetBtn && socket) {
+        socket.emit('reset chat game', { msgId: resetBtn.dataset.cgReset });
+        return;
+    }
+    const moveBtn = e.target.closest('[data-cg-id]');
+    if (moveBtn && socket && !moveBtn.disabled) {
+        const type = moveBtn.dataset.cgType;
+        const msgId = moveBtn.dataset.cgId;
+        if (type === 'c4') socket.emit('play chat game move', { msgId, col: parseInt(moveBtn.dataset.col, 10) });
+        else if (type === 'rps') socket.emit('play chat game move', { msgId, move: moveBtn.dataset.move });
+        else if (type === 'mem') socket.emit('play chat game move', { msgId, index: parseInt(moveBtn.dataset.index, 10) });
+    }
+});
+
 if (closeEmojiDrawer && emojiDrawer) {
     closeEmojiDrawer.addEventListener('click', () => {
         emojiDrawer.classList.add('hidden');
@@ -6197,7 +6327,7 @@ function sendSticker(stickerSrc, stickerLabel = 'Cat Sticker') {
     };
 
     if (socket) {
-        socket.emit('chat message', msgPayload);
+        emitOrQueueMessage(msgPayload);
         playUiSound('pop');
     }
     clearReply();
@@ -6210,11 +6340,250 @@ function sendSticker(stickerSrc, stickerLabel = 'Cat Sticker') {
 }
 
 document.querySelectorAll('.sticker-item').forEach(item => {
+    let favLpTimer = null, favLpFired = false;
+    item.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) return;
+        favLpFired = false;
+        clearTimeout(favLpTimer);
+        favLpTimer = setTimeout(() => {
+            favLpFired = true;
+            toggleFavoriteSticker(item.dataset.sticker);
+        }, 440);
+    });
+    const clearFavLp = () => { clearTimeout(favLpTimer); favLpTimer = null; };
+    item.addEventListener('pointerup', clearFavLp);
+    item.addEventListener('pointercancel', clearFavLp);
+    item.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        toggleFavoriteSticker(item.dataset.sticker);
+    });
     item.addEventListener('click', () => {
+        if (favLpFired) { favLpFired = false; return; }
         hapticFeedback('light');
         sendSticker(item.dataset.sticker, item.dataset.label);
     });
 });
+
+// --- MOOD BADGES, STICKER FAVORITES, OFFLINE QUEUE & DOODLE PAD ---
+const MOOD_SVGS = {
+    coffee: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg>',
+    music: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    game: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="2" y="6" width="20" height="12" rx="6"/></svg>',
+    moon: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>',
+    spark: '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 14.8 9.2 22 12 14.8 14.8 12 22 9.2 14.8 2 12 9.2 9.2 12 2"/></svg>'
+};
+
+document.querySelectorAll('#profile-mood-picker .mood-pick-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        hapticFeedback('light');
+        document.querySelectorAll('#profile-mood-picker .mood-pick-btn').forEach(b => b.classList.toggle('active', b === btn));
+        currentUser.mood = btn.dataset.mood || '';
+    });
+});
+
+// Sync active mood button whenever opening Profile
+const _syncMoodPicker = () => {
+    const cur = (currentUser && currentUser.mood) || '';
+    document.querySelectorAll('#profile-mood-picker .mood-pick-btn').forEach(b => b.classList.toggle('active', (b.dataset.mood || '') === cur));
+};
+_syncMoodPicker();
+
+// Sticker Favorites (long-press or right-click any sticker to pin)
+const FAV_STICKERS_KEY = 'kittchat_fav_stickers';
+function loadFavStickers() {
+    try {
+        const arr = JSON.parse(localStorage.getItem(FAV_STICKERS_KEY) || '[]');
+        return Array.isArray(arr) ? arr.filter(s => typeof s === 'string' && /^\/stickers\/cat-[a-z0-9_-]+\.png$/i.test(s)) : [];
+    } catch (e) { return []; }
+}
+function renderFavStickers() {
+    const favs = loadFavStickers();
+    const strip = document.getElementById('sticker-fav-strip');
+    document.querySelectorAll('.sticker-item').forEach(el => {
+        el.classList.toggle('is-fav', favs.includes(el.dataset.sticker));
+    });
+    if (!strip) return;
+    if (!favs.length) {
+        strip.classList.add('hidden');
+        strip.innerHTML = '';
+        return;
+    }
+    strip.classList.remove('hidden');
+    strip.innerHTML = favs.map(src => `<button type="button" class="sticker-fav-chip" data-fav-src="${escapeHTML(src)}" aria-label="Send favorite sticker"><img src="${escapeHTML(src)}" alt="favorite" draggable="false"></button>`).join('');
+    strip.querySelectorAll('.sticker-fav-chip').forEach(ch => {
+        ch.addEventListener('click', () => {
+            hapticFeedback('light');
+            sendSticker(ch.dataset.favSrc, 'Cat Sticker');
+        });
+    });
+}
+function toggleFavoriteSticker(src) {
+    if (!src || !/^\/stickers\/cat-[a-z0-9_-]+\.png$/i.test(src)) return;
+    const favs = loadFavStickers();
+    const idx = favs.indexOf(src);
+    if (idx === -1) { favs.unshift(src); showToast('Pinned', { type: 'success' }); }
+    else { favs.splice(idx, 1); showToast('Unpinned'); }
+    try { localStorage.setItem(FAV_STICKERS_KEY, JSON.stringify(favs.slice(0, 12))); } catch (e) { }
+    try { hapticFeedback('medium'); } catch (e) { }
+    renderFavStickers();
+}
+renderFavStickers();
+
+// Offline Auto-Retry Queue
+const OFFLINE_QUEUE_KEY = 'kittchat_offline_queue';
+let offlineQueue = (() => {
+    try {
+        const arr = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
+        return Array.isArray(arr) ? arr.slice(-25) : [];
+    } catch (e) { return []; }
+})();
+function saveOfflineQueue() {
+    try { localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(offlineQueue.slice(-25))); } catch (e) { }
+}
+function renderQueuedBubble(payload, qid) {
+    if (!messages) return;
+    const li = document.createElement('li');
+    li.className = 'my-message queued-msg';
+    li.dataset.qid = qid;
+    const label = payload.isSticker ? 'Sticker' : String(payload.text || '').substring(0, 200);
+    li.innerHTML = `<div class="msg-content-wrapper my-wrapper"><div class="msg-bubble" style="opacity:0.72;"><span class="message-text">${escapeHTML(label)}</span><div class="meta-row"><button type="button" class="offline-retry-btn" data-retry-qid="${escapeHTML(qid)}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Retry</span></button></div></div></div>`;
+    messages.appendChild(li);
+    messages.scrollTop = messages.scrollHeight;
+}
+function emitOrQueueMessage(payload) {
+    if (socket && socket.connected) {
+        socket.emit('chat message', payload);
+        return;
+    }
+    const qid = 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    offlineQueue.push({ qid, payload });
+    if (offlineQueue.length > 25) offlineQueue = offlineQueue.slice(-25);
+    saveOfflineQueue();
+    renderQueuedBubble(payload, qid);
+    showToast('Queued', { type: 'warning' });
+}
+function flushOfflineQueue() {
+    if (!socket || !socket.connected || !offlineQueue.length) return;
+    const batch = offlineQueue.slice();
+    offlineQueue = [];
+    saveOfflineQueue();
+    batch.forEach(({ qid, payload }) => {
+        socket.emit('chat message', payload);
+        const node = document.querySelector(`li[data-qid="${qid}"]`);
+        if (node) node.remove();
+    });
+    showToast('Sent', { type: 'success' });
+}
+document.addEventListener('click', (e) => {
+    const rbtn = e.target.closest('[data-retry-qid]');
+    if (!rbtn) return;
+    if (!socket || !socket.connected) { showToast('Offline', { type: 'warning' }); return; }
+    const qid = rbtn.dataset.retryQid;
+    const idx = offlineQueue.findIndex(item => item.qid === qid);
+    if (idx !== -1) {
+        const { payload } = offlineQueue.splice(idx, 1)[0];
+        saveOfflineQueue();
+        socket.emit('chat message', payload);
+    }
+    const node = document.querySelector(`li[data-qid="${qid}"]`);
+    if (node) node.remove();
+});
+
+// Doodle / Quick Sketch Pad
+(() => {
+    const openBtn = document.getElementById('doodle-btn');
+    const modal = document.getElementById('doodle-modal');
+    const canvas = document.getElementById('doodle-canvas');
+    const sendBtn = document.getElementById('doodle-send-btn');
+    const cancelBtn = document.getElementById('doodle-cancel-btn');
+    const clearBtn = document.getElementById('doodle-clear-btn');
+    const undoBtn = document.getElementById('doodle-undo-btn');
+    if (!openBtn || !modal || !canvas) return;
+    const ctx = canvas.getContext('2d');
+    let penColor = '#111827';
+    let penSize = 3;
+    let strokes = [];
+    let current = null;
+
+    function bgColor() {
+        return document.documentElement.getAttribute('data-theme') === 'dark' ? '#0f1115' : '#ffffff';
+    }
+    function sizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(240, Math.round(rect.width || 320));
+        const h = Math.max(180, Math.round(rect.height || 240));
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        redraw();
+    }
+    function redraw() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = canvas.width / dpr, h = canvas.height / dpr;
+        ctx.fillStyle = bgColor();
+        ctx.fillRect(0, 0, w, h);
+        strokes.forEach(s => {
+            if (!s.pts.length) return;
+            ctx.strokeStyle = s.color;
+            ctx.lineWidth = s.size;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(s.pts[0].x, s.pts[0].y);
+            for (let i = 1; i < s.pts.length; i++) ctx.lineTo(s.pts[i].x, s.pts[i].y);
+            if (s.pts.length === 1) ctx.lineTo(s.pts[0].x + 0.1, s.pts[0].y);
+            ctx.stroke();
+        });
+    }
+    function ptFromEvent(e) {
+        const r = canvas.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+    canvas.addEventListener('pointerdown', (e) => {
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
+        const c = (penColor === '#111827' && document.documentElement.getAttribute('data-theme') === 'dark') ? '#f4f4f5' : penColor;
+        current = { color: c, size: penSize, pts: [ptFromEvent(e)] };
+        strokes.push(current);
+        redraw();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+        if (!current) return;
+        current.pts.push(ptFromEvent(e));
+        redraw();
+    });
+    const endStroke = () => { current = null; };
+    canvas.addEventListener('pointerup', endStroke);
+    canvas.addEventListener('pointercancel', endStroke);
+
+    document.querySelectorAll('.doodle-color-dot').forEach(dot => {
+        dot.addEventListener('click', () => {
+            penColor = dot.dataset.color || '#111827';
+            document.querySelectorAll('.doodle-color-dot').forEach(d => d.classList.toggle('active', d === dot));
+        });
+    });
+    document.querySelectorAll('.doodle-size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            penSize = parseInt(btn.dataset.size, 10) || 3;
+            document.querySelectorAll('.doodle-size-btn').forEach(b => b.classList.toggle('active', b === btn));
+        });
+    });
+    if (clearBtn) clearBtn.addEventListener('click', () => { strokes = []; redraw(); });
+    if (undoBtn) undoBtn.addEventListener('click', () => { strokes.pop(); redraw(); });
+    if (cancelBtn) cancelBtn.addEventListener('click', () => closeModalAnimated(modal));
+    openBtn.addEventListener('click', () => {
+        hapticFeedback('light');
+        strokes = [];
+        openModalAnimated(modal);
+        requestAnimationFrame(sizeCanvas);
+    });
+    if (sendBtn) sendBtn.addEventListener('click', () => {
+        if (!strokes.length) { showToast('Draw first', { type: 'warning' }); return; }
+        const dataUrl = canvas.toDataURL('image/png');
+        closeModalAnimated(modal);
+        sendMediaMessage(dataUrl, false, 'sketch.png', false);
+    });
+})();
 
 const availableThemes = ['emerald', 'light', 'dark', 'pink'];
 let currentThemeIndex = 0;
@@ -7404,6 +7773,10 @@ if (lightboxCloseBtn) {
     const SIM_FREQS = [523.25, 659.25, 783.99, 987.77]; // C5, E5, G5, B5
     const BEST_2048_KEY = 'kittchat_2048_best';
     const BEST_SIM_KEY = 'kittchat_pulse_best';
+    const BEST_SNK_KEY = 'kittchat_snake_best';
+    const BEST_MIN_KEY = 'kittchat_mines_best';
+    const SNK_SIZE = 12;
+    const MIN_SIZE = 7;
     const readBest = (k) => { try { return Math.max(0, parseInt(localStorage.getItem(k) || '0', 10) || 0); } catch (e) { return 0; } };
     const saveBest = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) { } };
 
@@ -7421,7 +7794,9 @@ if (lightboxCloseBtn) {
         rps: { you: 0, ai: 0, ties: 0, round: 1, matchOver: false, history: [], youPick: '', aiPick: '', resultText: '', resultTone: '', pulse: 0 },
         mem: { deck: [], flipped: [], matched: {}, known: {}, turn: 'you', you: 0, ai: 0, locked: false, status: 'in_progress', timers: [] },
         g2048: { board: Array(16).fill(0), score: 0, best: readBest(BEST_2048_KEY), prevBoard: null, prevScore: 0, newIdx: -1, mergedSet: new Set(), wonShown: false, over: false },
-        sim: { seq: [], inputIdx: 0, level: 0, best: readBest(BEST_SIM_KEY), phase: 'idle', timers: [] }
+        sim: { seq: [], inputIdx: 0, level: 0, best: readBest(BEST_SIM_KEY), phase: 'idle', timers: [] },
+        snk: { body: [{ x: 6, y: 6 }, { x: 5, y: 6 }, { x: 4, y: 6 }], dir: { x: 1, y: 0 }, queue: [], food: { x: 9, y: 6 }, score: 0, best: readBest(BEST_SNK_KEY), phase: 'idle', loop: null },
+        min: { mines: new Set(), open: new Set(), flags: new Set(), counts: Array(49).fill(0), total: 9, flagMode: false, started: false, phase: 'idle', secs: 0, best: readBest(BEST_MIN_KEY), timer: null, boomIdx: -1 }
     };
 
     const $ = (id) => document.getElementById(id);
@@ -7439,6 +7814,14 @@ if (lightboxCloseBtn) {
             state.sim.timers.forEach(t => clearTimeout(t));
             state.sim.timers = [];
         }
+        if (state.snk && state.snk.loop) {
+            clearInterval(state.snk.loop);
+            state.snk.loop = null;
+        }
+        if (state.min && state.min.timer && state.game !== 'min') {
+            clearInterval(state.min.timer);
+            state.min.timer = null;
+        }
         if (state.mem) state.mem.locked = false;
         state.aiThinking = false;
         state.generation++;
@@ -7453,7 +7836,7 @@ if (lightboxCloseBtn) {
         if (a) a.textContent = String(state.scores.ai);
         const duo = $('pai-duo-score-group');
         const solo = $('pai-solo-score-group');
-        const isSolo = state.game === '2048' || state.game === 'sim';
+        const isSolo = state.game === '2048' || state.game === 'sim' || state.game === 'snk' || state.game === 'min';
         if (duo) duo.classList.toggle('hidden', isSolo);
         if (solo) solo.classList.toggle('hidden', !isSolo);
         if (isSolo) {
@@ -7464,11 +7847,28 @@ if (lightboxCloseBtn) {
                 if (lbl) lbl.textContent = 'SCORE';
                 if (cur) cur.textContent = String(state.g2048.score);
                 if (bst) bst.textContent = String(state.g2048.best);
-            } else {
+            } else if (state.game === 'sim') {
                 if (lbl) lbl.textContent = 'LVL';
                 if (cur) cur.textContent = String(state.sim.level);
                 if (bst) bst.textContent = String(state.sim.best);
+            } else if (state.game === 'snk') {
+                if (lbl) lbl.textContent = 'SCORE';
+                if (cur) cur.textContent = String(state.snk.score);
+                if (bst) bst.textContent = String(state.snk.best);
+            } else {
+                if (lbl) lbl.textContent = 'TIME';
+                if (cur) cur.textContent = `${state.min.secs}s`;
+                if (bst) bst.textContent = state.min.best > 0 ? `${state.min.best}s` : '--';
             }
+        }
+        const shareBtn = $('play-ai-share-btn');
+        if (shareBtn) {
+            const canShare = (state.game === '2048' && state.g2048.best > 0)
+                || (state.game === 'sim' && state.sim.best > 0)
+                || (state.game === 'snk' && state.snk.best > 0)
+                || (state.game === 'min' && state.min.best > 0)
+                || (state.scores.you > 0);
+            shareBtn.classList.toggle('hidden', !canShare);
         }
     }
 
@@ -8573,8 +8973,355 @@ if (lightboxCloseBtn) {
         }
     }
 
-    // --- CURVED CROWN DIAL ENGINE (Infinite Rotary Wheel) ---
-    const DIAL_GAMES = ['xox', 'c4', 'rps', 'mem', '2048', 'sim'];
+    // ==========================================
+    // 7. SNAKE (Minimal Theme-Matched Canvas)
+    // ==========================================
+    function spawnSnakeFood() {
+        const occ = new Set(state.snk.body.map(p => `${p.x},${p.y}`));
+        const empties = [];
+        for (let y = 0; y < SNK_SIZE; y++) {
+            for (let x = 0; x < SNK_SIZE; x++) {
+                if (!occ.has(`${x},${y}`)) empties.push({ x, y });
+            }
+        }
+        return empties.length ? empties[Math.floor(Math.random() * empties.length)] : { x: 0, y: 0 };
+    }
+
+    function drawSnake() {
+        const canvas = $('arcade-snk-canvas');
+        if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const size = 288;
+        if (canvas.width !== size * dpr) {
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, size, size);
+
+        const styles = getComputedStyle(document.documentElement);
+        const accent = (styles.getPropertyValue('--accent') || '#10b981').trim() || '#10b981';
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const headColor = isDark ? '#ffffff' : accent;
+        const bodyColor = isDark ? 'rgba(255,255,255,0.72)' : accent;
+        const dotColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+        const foodColor = isDark ? '#34d399' : '#f43f5e';
+        const cell = size / SNK_SIZE;
+
+        // Subtle recessed guide dots
+        ctx.fillStyle = dotColor;
+        for (let y = 0; y < SNK_SIZE; y++) {
+            for (let x = 0; x < SNK_SIZE; x++) {
+                ctx.beginPath();
+                ctx.arc((x + 0.5) * cell, (y + 0.5) * cell, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Food orb with soft ring
+        const f = state.snk.food;
+        const fx = (f.x + 0.5) * cell;
+        const fy = (f.y + 0.5) * cell;
+        ctx.fillStyle = isDark ? 'rgba(52,211,153,0.2)' : 'rgba(244,63,94,0.18)';
+        ctx.beginPath();
+        ctx.arc(fx, fy, cell * 0.44, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = foodColor;
+        ctx.beginPath();
+        ctx.arc(fx, fy, cell * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Body segments (taper slightly toward tail)
+        const b = state.snk.body;
+        for (let i = b.length - 1; i >= 0; i--) {
+            const p = b[i];
+            const isHead = i === 0;
+            const shrink = isHead ? 0.1 : Math.min(0.28, 0.12 + (i / Math.max(8, b.length)) * 0.14);
+            const pad = cell * shrink;
+            const w = cell - pad * 2;
+            ctx.fillStyle = isHead ? headColor : bodyColor;
+            ctx.globalAlpha = isHead ? 1 : Math.max(0.45, 0.92 - (i / Math.max(10, b.length)) * 0.4);
+            const r = w * 0.42;
+            const px = p.x * cell + pad;
+            const py = p.y * cell + pad;
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(px, py, w, w, r);
+            else ctx.rect(px, py, w, w);
+            ctx.fill();
+
+            if (isHead) {
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = isDark ? '#09090b' : '#ffffff';
+                const d = state.snk.dir;
+                const ex1 = (p.x + 0.5) * cell + d.x * 3.8 - d.y * 3.4;
+                const ey1 = (p.y + 0.5) * cell + d.y * 3.8 + d.x * 3.4;
+                const ex2 = (p.x + 0.5) * cell + d.x * 3.8 + d.y * 3.4;
+                const ey2 = (p.y + 0.5) * cell + d.y * 3.8 - d.x * 3.4;
+                ctx.beginPath();
+                ctx.arc(ex1, ey1, 1.8, 0, Math.PI * 2);
+                ctx.arc(ex2, ey2, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    function resetSnakeArcade() {
+        if (state.snk.loop) { clearInterval(state.snk.loop); state.snk.loop = null; }
+        state.snk.body = [{ x: 6, y: 6 }, { x: 5, y: 6 }, { x: 4, y: 6 }];
+        state.snk.dir = { x: 1, y: 0 };
+        state.snk.queue = [];
+        state.snk.score = 0;
+        state.snk.phase = 'idle';
+        state.snk.food = spawnSnakeFood();
+        const btn = $('snk-start-btn');
+        if (btn) btn.classList.remove('hidden');
+        const replay = $('play-ai-new-round-btn');
+        if (replay && state.game === 'snk') replay.classList.remove('is-pulse');
+        setStatus('Play', '');
+        updateScoresUI();
+        drawSnake();
+    }
+
+    function queueSnakeDir(dx, dy) {
+        const s = state.snk;
+        const last = s.queue.length ? s.queue[s.queue.length - 1] : s.dir;
+        if (last.x === -dx && last.y === -dy) return;
+        if (last.x === dx && last.y === dy) return;
+        if (s.queue.length < 2) s.queue.push({ x: dx, y: dy });
+        if (s.phase === 'idle') startSnakeGame();
+    }
+
+    function stepSnake() {
+        const s = state.snk;
+        if (s.phase !== 'playing') return;
+        // Auto-pause silently if user navigated away from Play AI so Snake never crashes in the background
+        const rls = $('room-list-screen');
+        const panel = $('play-ai-panel');
+        if (!rls || rls.classList.contains('hidden') || !panel || panel.classList.contains('hidden') || state.game !== 'snk') {
+            if (s.loop) { clearInterval(s.loop); s.loop = null; }
+            s.phase = 'idle';
+            const btn = $('snk-start-btn');
+            if (btn) btn.classList.remove('hidden');
+            return;
+        }
+        if (s.queue.length) s.dir = s.queue.shift();
+        let nx = s.body[0].x + s.dir.x;
+        let ny = s.body[0].y + s.dir.y;
+
+        if (state.difficulty === 'easy') {
+            nx = (nx + SNK_SIZE) % SNK_SIZE;
+            ny = (ny + SNK_SIZE) % SNK_SIZE;
+        } else if (nx < 0 || nx >= SNK_SIZE || ny < 0 || ny >= SNK_SIZE) {
+            endSnakeGame();
+            return;
+        }
+
+        const ate = nx === s.food.x && ny === s.food.y;
+        const checkLen = ate ? s.body.length : s.body.length - 1;
+        for (let i = 0; i < checkLen; i++) {
+            if (s.body[i].x === nx && s.body[i].y === ny) {
+                endSnakeGame();
+                return;
+            }
+        }
+        s.body.unshift({ x: nx, y: ny });
+        if (ate) {
+            s.score++;
+            if (s.score > s.best) {
+                s.best = s.score;
+                saveBest(BEST_SNK_KEY, s.best);
+            }
+            s.food = spawnSnakeFood();
+            try { playUiSound('pop'); hapticFeedback('light'); } catch (e) { }
+            updateScoresUI();
+        } else {
+            s.body.pop();
+        }
+        drawSnake();
+    }
+
+    function endSnakeGame() {
+        const s = state.snk;
+        if (s.loop) { clearInterval(s.loop); s.loop = null; }
+        s.phase = 'over';
+        const btn = $('snk-start-btn');
+        if (btn) btn.classList.remove('hidden');
+        const replay = $('play-ai-new-round-btn');
+        if (replay && state.game === 'snk') replay.classList.add('is-pulse');
+        setStatus('Over', 'loss');
+        try { hapticFeedback('heavy'); } catch (e) { }
+        showToast(`Score ${s.score}`, { type: 'game' });
+        updateScoresUI();
+    }
+
+    function startSnakeGame() {
+        resetSnakeArcade();
+        state.snk.phase = 'playing';
+        const btn = $('snk-start-btn');
+        if (btn) btn.classList.add('hidden');
+        setStatus('Go', 'win');
+        const tickMs = state.difficulty === 'easy' ? 195 : (state.difficulty === 'hard' ? 95 : 140);
+        state.snk.loop = setInterval(stepSnake, tickMs);
+    }
+
+    // ==========================================
+    // 8. MINES (Clean 7x7 Minimal Minesweeper)
+    // ==========================================
+    function minNeighbors(idx) {
+        const r = Math.floor(idx / MIN_SIZE), c = idx % MIN_SIZE;
+        const out = [];
+        for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+                if (!dr && !dc) continue;
+                const nr = r + dr, nc = c + dc;
+                if (nr >= 0 && nr < MIN_SIZE && nc >= 0 && nc < MIN_SIZE) out.push(nr * MIN_SIZE + nc);
+            }
+        }
+        return out;
+    }
+
+    function minesTargetCount() {
+        return state.difficulty === 'easy' ? 6 : (state.difficulty === 'hard' ? 13 : 9);
+    }
+
+    function placeMines(safeIdx) {
+        const m = state.min;
+        const banned = new Set([safeIdx, ...minNeighbors(safeIdx)]);
+        const pool = [];
+        for (let i = 0; i < MIN_SIZE * MIN_SIZE; i++) if (!banned.has(i)) pool.push(i);
+        const shuffled = shuffleArr(pool);
+        m.mines = new Set(shuffled.slice(0, m.total));
+        m.counts = Array(MIN_SIZE * MIN_SIZE).fill(0);
+        for (let i = 0; i < MIN_SIZE * MIN_SIZE; i++) {
+            if (m.mines.has(i)) continue;
+            m.counts[i] = minNeighbors(i).filter(n => m.mines.has(n)).length;
+        }
+    }
+
+    function resetMinesArcade() {
+        const m = state.min;
+        if (m.timer) { clearInterval(m.timer); m.timer = null; }
+        m.mines = new Set();
+        m.open = new Set();
+        m.flags = new Set();
+        m.counts = Array(MIN_SIZE * MIN_SIZE).fill(0);
+        m.total = minesTargetCount();
+        m.flagMode = false;
+        m.started = false;
+        m.phase = 'idle';
+        m.secs = 0;
+        m.boomIdx = -1;
+        const flagBtn = $('play-ai-flag-btn');
+        if (flagBtn) flagBtn.classList.remove('is-active');
+        const replay = $('play-ai-new-round-btn');
+        if (replay && state.game === 'min') replay.classList.remove('is-pulse');
+        renderMinesArcade();
+    }
+
+    function renderMinesArcade() {
+        const grid = $('arcade-min-grid');
+        if (!grid) return;
+        const m = state.min;
+        const flagSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>';
+        const mineSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.8" fill="currentColor"/><line x1="12" y1="3" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="3" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21" y2="12"/></svg>';
+
+        let html = '';
+        for (let i = 0; i < MIN_SIZE * MIN_SIZE; i++) {
+            const isOpen = m.open.has(i);
+            const isFlag = m.flags.has(i);
+            const isMine = m.mines.has(i);
+            const cls = ['min-cell'];
+            let inner = '';
+            if (isOpen) {
+                cls.push('is-open');
+                if (isMine) { cls.push('is-boom'); inner = mineSvg; }
+                else if (m.counts[i] > 0) { cls.push(`min-n${m.counts[i]}`); inner = String(m.counts[i]); }
+            } else if (m.phase === 'lost' && isMine) {
+                cls.push('is-open');
+                if (i === m.boomIdx) cls.push('is-boom');
+                inner = mineSvg;
+            } else if (isFlag) {
+                cls.push('is-flag');
+                inner = flagSvg;
+            }
+            const dis = (m.phase === 'won' || m.phase === 'lost' || isOpen);
+            html += `<button class="${cls.join(' ')}" data-idx="${i}" type="button" ${dis ? 'disabled' : ''} aria-label="Cell ${i + 1}">${inner}</button>`;
+        }
+        grid.innerHTML = html;
+
+        const left = m.total - m.flags.size;
+        if (m.phase === 'won') setStatus('Win', 'win');
+        else if (m.phase === 'lost') setStatus('Over', 'loss');
+        else setStatus(String(left), m.flagMode ? 'ai' : '');
+
+        const replay = $('play-ai-new-round-btn');
+        if (replay && state.game === 'min') replay.classList.toggle('is-pulse', m.phase === 'won' || m.phase === 'lost');
+        updateScoresUI();
+    }
+
+    function revealMinCell(idx) {
+        const m = state.min;
+        if (m.phase === 'won' || m.phase === 'lost' || m.open.has(idx) || m.flags.has(idx)) return;
+        if (!m.started) {
+            m.started = true;
+            m.phase = 'playing';
+            placeMines(idx);
+            m.timer = setInterval(() => {
+                if (state.min.phase !== 'playing') return;
+                state.min.secs++;
+                if (state.game === 'min') updateScoresUI();
+            }, 1000);
+        }
+        if (m.mines.has(idx)) {
+            m.phase = 'lost';
+            m.boomIdx = idx;
+            m.open.add(idx);
+            if (m.timer) { clearInterval(m.timer); m.timer = null; }
+            try { hapticFeedback('heavy'); } catch (e) { }
+            showToast('Boom', { type: 'error' });
+            renderMinesArcade();
+            return;
+        }
+        // BFS flood fill for zeros
+        const stack = [idx];
+        while (stack.length) {
+            const cur = stack.pop();
+            if (m.open.has(cur) || m.flags.has(cur)) continue;
+            m.open.add(cur);
+            if (m.counts[cur] === 0) {
+                minNeighbors(cur).forEach(n => {
+                    if (!m.open.has(n) && !m.mines.has(n)) stack.push(n);
+                });
+            }
+        }
+        try { playUiSound('tap'); hapticFeedback('light'); } catch (e) { }
+        if (m.open.size === MIN_SIZE * MIN_SIZE - m.total) {
+            m.phase = 'won';
+            if (m.timer) { clearInterval(m.timer); m.timer = null; }
+            const t = Math.max(1, m.secs);
+            if (m.best === 0 || t < m.best) {
+                m.best = t;
+                saveBest(BEST_MIN_KEY, t);
+            }
+            try { playUiSound('celebrate'); } catch (e) { }
+            showToast(`Cleared in ${t}s`, { type: 'success' });
+        }
+        renderMinesArcade();
+    }
+
+    function toggleMinFlag(idx) {
+        const m = state.min;
+        if (m.phase === 'won' || m.phase === 'lost' || m.open.has(idx)) return;
+        if (m.flags.has(idx)) m.flags.delete(idx);
+        else m.flags.add(idx);
+        try { hapticFeedback('light'); } catch (e) { }
+        renderMinesArcade();
+    }
+
+    // --- CURVED CROWN DIAL ENGINE (Infinite Rotary Wheel — 8 Games) ---
+    const DIAL_GAMES = ['xox', 'c4', 'rps', 'mem', '2048', 'sim', 'snk', 'min'];
     const DIAL_STEP_PX = 66;
     let dialPos = 0;
     let dialSuppressClick = false;
@@ -8633,23 +9380,27 @@ if (lightboxCloseBtn) {
             rps: $('arcade-rps-view'),
             mem: $('arcade-mem-view'),
             '2048': $('arcade-2048-view'),
-            sim: $('arcade-sim-view')
+            sim: $('arcade-sim-view'),
+            snk: $('arcade-snk-view'),
+            min: $('arcade-min-view')
         };
         Object.keys(views).forEach(k => { if (views[k]) views[k].classList.toggle('hidden', k !== gameKey); });
 
         const diffWrap = document.querySelector('.play-ai-diff-pills');
         const starterBtn = $('play-ai-starter-btn');
         const undoBtn = $('play-ai-undo-btn');
+        const flagBtn = $('play-ai-flag-btn');
         const replay = $('play-ai-new-round-btn');
         if (replay) replay.classList.remove('is-pulse');
 
         if (diffWrap) diffWrap.classList.toggle('invisible-slot', gameKey === '2048');
         if (starterBtn) {
             const showStarter = gameKey === 'xox' || gameKey === 'c4' || gameKey === 'mem';
-            starterBtn.classList.toggle('hidden', gameKey === '2048');
+            starterBtn.classList.toggle('hidden', gameKey === '2048' || gameKey === 'min');
             starterBtn.classList.toggle('invisible-slot', !showStarter);
         }
         if (undoBtn) undoBtn.classList.toggle('hidden', gameKey !== '2048');
+        if (flagBtn) flagBtn.classList.toggle('hidden', gameKey !== 'min');
 
         updateScoresUI();
         if (gameKey === 'xox') {
@@ -8690,6 +9441,23 @@ if (lightboxCloseBtn) {
         } else if (gameKey === 'sim') {
             renderSimUI();
             if (state.sim.phase === 'playing' && state.sim.seq.length) playSimSequence();
+        } else if (gameKey === 'snk') {
+            if (state.snk.phase === 'playing') {
+                state.snk.phase = 'idle';
+                const btn = $('snk-start-btn');
+                if (btn) btn.classList.remove('hidden');
+            }
+            setStatus(state.snk.phase === 'over' ? 'Over' : 'Play', state.snk.phase === 'over' ? 'loss' : '');
+            drawSnake();
+        } else if (gameKey === 'min') {
+            renderMinesArcade();
+            if (state.min.phase === 'playing' && !state.min.timer) {
+                state.min.timer = setInterval(() => {
+                    if (state.min.phase !== 'playing') return;
+                    state.min.secs++;
+                    if (state.game === 'min') updateScoresUI();
+                }, 1000);
+            }
         }
     }
 
@@ -8799,6 +9567,48 @@ if (lightboxCloseBtn) {
         const undoBtn = $('play-ai-undo-btn');
         if (undoBtn) undoBtn.addEventListener('click', () => undo2048());
 
+        const flagBtn = $('play-ai-flag-btn');
+        if (flagBtn) {
+            flagBtn.addEventListener('click', () => {
+                hapticFeedback('light');
+                state.min.flagMode = !state.min.flagMode;
+                flagBtn.classList.toggle('is-active', state.min.flagMode);
+                renderMinesArcade();
+            });
+        }
+
+        const shareBtn = $('play-ai-share-btn');
+        if (shareBtn) {
+            shareBtn.addEventListener('click', () => {
+                let text = '';
+                if (state.game === '2048') text = `2048 best: ${state.g2048.best}`;
+                else if (state.game === 'sim') text = `Pulse best: Lv ${state.sim.best}`;
+                else if (state.game === 'snk') text = `Snake best: ${state.snk.best}`;
+                else if (state.game === 'min') text = `Mines best: ${state.min.best}s`;
+                else text = `KittBot score: ${state.scores.you} - ${state.scores.ai}`;
+                if (!activeRoomId) {
+                    showToast('Open a chat first', { type: 'warning' });
+                    return;
+                }
+                const targetRoom = activeRoomId;
+                if (!socket || !currentUser || !currentUser.name) {
+                    showToast('Sign in first', { type: 'error' });
+                    return;
+                }
+                socket.emit('chat message', {
+                    id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                    roomId: targetRoom,
+                    user: currentUser.name,
+                    avatar: currentUser.avatar || '',
+                    userId: currentUser.id || currentUser.userId || currentUser.name,
+                    time: formatTo12HourTime(new Date()),
+                    text
+                });
+                hapticFeedback('light');
+                showToast('Shared', { type: 'success' });
+            });
+        }
+
         const newRoundBtn = $('play-ai-new-round-btn');
         if (newRoundBtn) {
             newRoundBtn.addEventListener('click', () => {
@@ -8809,6 +9619,8 @@ if (lightboxCloseBtn) {
                 else if (state.game === 'mem') resetMemArcade(true);
                 else if (state.game === '2048') reset2048Arcade();
                 else if (state.game === 'sim') startSimGame();
+                else if (state.game === 'snk') startSnakeGame();
+                else if (state.game === 'min') resetMinesArcade();
             });
         }
 
@@ -8824,6 +9636,14 @@ if (lightboxCloseBtn) {
                     state.sim.best = 0;
                     saveBest(BEST_SIM_KEY, 0);
                     resetSimArcade();
+                } else if (state.game === 'snk') {
+                    state.snk.best = 0;
+                    saveBest(BEST_SNK_KEY, 0);
+                    resetSnakeArcade();
+                } else if (state.game === 'min') {
+                    state.min.best = 0;
+                    saveBest(BEST_MIN_KEY, 0);
+                    resetMinesArcade();
                 } else {
                     clearPendingAi();
                     state.scores = { you: 0, draws: 0, ai: 0 };
@@ -8921,6 +9741,83 @@ if (lightboxCloseBtn) {
                 if (state.sim.phase === 'idle' || state.sim.phase === 'over') startSimGame();
             });
         }
+
+        // 7. Snake start button + swipe + keyboard
+        const snkStart = $('snk-start-btn');
+        if (snkStart) snkStart.addEventListener('click', () => startSnakeGame());
+        const snkCanvas = $('arcade-snk-canvas');
+        if (snkCanvas) {
+            let sx = 0, sy = 0, tracking = false;
+            snkCanvas.addEventListener('pointerdown', (e) => {
+                sx = e.clientX; sy = e.clientY; tracking = true;
+                try { snkCanvas.setPointerCapture(e.pointerId); } catch (err) { }
+            });
+            snkCanvas.addEventListener('pointerup', (e) => {
+                if (!tracking) return;
+                tracking = false;
+                const dx = e.clientX - sx, dy = e.clientY - sy;
+                if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+                if (Math.abs(dx) > Math.abs(dy)) queueSnakeDir(dx > 0 ? 1 : -1, 0);
+                else queueSnakeDir(0, dy > 0 ? 1 : -1);
+            });
+            snkCanvas.addEventListener('pointercancel', () => { tracking = false; });
+        }
+        document.addEventListener('keydown', (e) => {
+            if (state.game !== 'snk') return;
+            const rls = $('room-list-screen');
+            if (!rls || rls.classList.contains('hidden')) return;
+            const panel = $('play-ai-panel');
+            if (!panel || panel.classList.contains('hidden')) return;
+            const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            const map = { ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0], ArrowRight: [1, 0], d: [1, 0], D: [1, 0], ArrowUp: [0, -1], w: [0, -1], W: [0, -1], ArrowDown: [0, 1], s: [0, 1], S: [0, 1] };
+            const dir = map[e.key];
+            if (dir) { e.preventDefault(); queueSnakeDir(dir[0], dir[1]); }
+        });
+
+        // 8. Mines tap / right-click / long-press flag
+        const minGrid = $('arcade-min-grid');
+        if (minGrid) {
+            let lpTimer = null, lpFired = false;
+            minGrid.addEventListener('contextmenu', (e) => {
+                const cell = e.target.closest('.min-cell');
+                if (!cell) return;
+                e.preventDefault();
+                const idx = parseInt(cell.dataset.idx, 10);
+                if (!isNaN(idx)) toggleMinFlag(idx);
+            });
+            minGrid.addEventListener('pointerdown', (e) => {
+                if (e.button === 2) return;
+                const cell = e.target.closest('.min-cell');
+                if (!cell) return;
+                lpFired = false;
+                const idx = parseInt(cell.dataset.idx, 10);
+                clearTimeout(lpTimer);
+                lpTimer = setTimeout(() => {
+                    lpFired = true;
+                    if (!isNaN(idx)) toggleMinFlag(idx);
+                }, 420);
+            });
+            const clearLp = () => { clearTimeout(lpTimer); lpTimer = null; };
+            minGrid.addEventListener('pointerup', clearLp);
+            minGrid.addEventListener('pointercancel', clearLp);
+            minGrid.addEventListener('click', (e) => {
+                if (lpFired) { lpFired = false; return; }
+                const cell = e.target.closest('.min-cell');
+                if (!cell) return;
+                const idx = parseInt(cell.dataset.idx, 10);
+                if (isNaN(idx)) return;
+                if (state.min.flagMode) toggleMinFlag(idx);
+                else revealMinCell(idx);
+            });
+        }
+
+        // Also re-reset Mines total when difficulty changes while idle
+        document.querySelectorAll('.play-ai-diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (state.game === 'min' && !state.min.started) resetMinesArcade();
+            });
+        });
 
         updateScoresUI();
         renderXoxArcade();
