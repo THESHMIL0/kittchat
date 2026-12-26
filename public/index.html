@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=4.9">
+    <link rel="stylesheet" href="style.css?v=5.0">
     <link rel="manifest" href="manifest.json">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -316,13 +316,23 @@
                 <span id="dm-tab-badge" class="lobby-tab-badge hidden">0</span>
             </button>
             <button id="tab-lobby-games" class="lobby-tab-btn" role="tab" aria-selected="false" type="button">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="6" width="20" height="12" rx="6"></rect>
-                    <line x1="6" y1="12" x2="10" y2="12"></line>
-                    <line x1="8" y1="10" x2="8" y2="14"></line>
-                    <circle cx="15.5" cy="10.5" r="1" fill="currentColor"></circle>
-                    <circle cx="17.5" cy="13.5" r="1" fill="currentColor"></circle>
+                <svg class="cat-pad-svg" width="19" height="19" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="catPadGrad" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" class="cat-pad-stop-1" />
+                            <stop offset="100%" class="cat-pad-stop-2" />
+                        </linearGradient>
+                    </defs>
+                    <circle cx="24" cy="26" r="18.5" class="cat-pad-halo" />
+                    <path d="M11.5 21 L10.2 9.5 Q10.6 7 13.2 8.6 L20.2 14.5 Z" class="cat-pad-body" />
+                    <path d="M36.5 21 L37.8 9.5 Q37.4 7 34.8 8.6 L27.8 14.5 Z" class="cat-pad-body" />
+                    <path d="M13.2 17 L12.8 11.8 L17.2 14.8 Z" class="cat-pad-ear-inner" />
+                    <path d="M34.8 17 L35.2 11.8 L30.8 14.8 Z" class="cat-pad-ear-inner" />
+                    <rect x="6" y="16" width="36" height="22" rx="11" class="cat-pad-body" />
+                    <rect x="14.5" y="22.8" width="3.4" height="8.4" rx="1.4" class="cat-pad-cutout" />
+                    <rect x="12" y="25.3" width="8.4" height="3.4" rx="1.4" class="cat-pad-cutout" />
+                    <circle cx="30.2" cy="25" r="2.1" class="cat-pad-cutout" />
+                    <circle cx="34.5" cy="28.8" r="2.1" class="cat-pad-cutout" />
                 </svg>
                 <span>Play AI</span>
             </button>
