@@ -7389,7 +7389,12 @@ if (lightboxCloseBtn) {
     const C4_ROWS = 6;
     const C4_COLS = 7;
     const C4_ORDER = [3, 2, 4, 1, 5, 0, 6];
-    const RPS_EMOJI = { rock: '✊', paper: '✋', scissors: '✌️' };
+    const RPS_SVG = {
+        rock: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="7 4 17 4 21 10 17 20 7 20 3 10" fill="currentColor" fill-opacity="0.12"/><path d="M7 4l3 6 7-6M3 10h7l2 10M10 10h11"/></svg>`,
+        paper: `<svg width="35" height="35" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z" fill="currentColor" fill-opacity="0.12"/><polyline points="14 2 14 7 19 7"/><line x1="9" y1="13" x2="15" y2="13" opacity="0.5"/><line x1="9" y1="17" x2="13" y2="17" opacity="0.5"/></svg>`,
+        scissors: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="7" r="2.7" fill="currentColor" fill-opacity="0.14"/><circle cx="6.5" cy="17" r="2.7" fill="currentColor" fill-opacity="0.14"/><line x1="8.7" y1="8.7" x2="19.5" y2="18.5"/><line x1="8.7" y1="15.3" x2="19.5" y2="5.5"/></svg>`
+    };
+    const RPS_EMOJI = { rock: 'rock', paper: 'paper', scissors: 'scissors' };
     const RPS_BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
     const RPS_COUNTER = { rock: 'paper', paper: 'scissors', scissors: 'rock' };
 
@@ -7404,7 +7409,7 @@ if (lightboxCloseBtn) {
         scores: { you: 0, draws: 0, ai: 0 },
         xox: { board: Array(9).fill(''), turn: 'X', status: 'in_progress', winner: null, winLine: [], lastIdx: -1 },
         c4: { board: Array(C4_ROWS * C4_COLS).fill(0), turn: 1, status: 'in_progress', winner: 0, winCells: [], lastIdx: -1 },
-        rps: { you: 0, ai: 0, ties: 0, round: 1, matchOver: false, history: [], youPick: '❔', aiPick: '🤖', resultText: 'Choose Rock, Paper, or Scissors!', resultTone: '' }
+        rps: { you: 0, ai: 0, ties: 0, round: 1, matchOver: false, history: [], youPick: '', aiPick: '', resultText: '', resultTone: '', pulse: 0 }
     };
 
     const $ = (id) => document.getElementById(id);
@@ -7843,18 +7848,37 @@ if (lightboxCloseBtn) {
         const youEl = $('rps-you-pick');
         const aiEl = $('rps-ai-pick');
         const resEl = $('rps-round-result');
-        if (header) header.textContent = `${g.you} — ${g.ai}`;
-        if (youEl) youEl.textContent = g.youPick;
+        if (header) {
+            const youDots = [0, 1, 2].map(i => `<i class="${i < g.you ? 'on' : ''}"></i>`).join('');
+            const aiDots = [0, 1, 2].map(i => `<i class="${i < g.ai ? 'on' : ''}"></i>`).join('');
+            header.innerHTML = `<span class="rps-pip-group rps-pips-you">${youDots}</span><span class="rps-pip-sep" aria-hidden="true">·</span><span class="rps-pip-group rps-pips-ai">${aiDots}</span>`;
+        }
+        const tone = g.resultTone || '';
+        if (youEl) {
+            youEl.className = 'rps-pick-orb rps-orb-you' + (g.youPick ? '' : ' is-idle') + (tone === 'win' ? ' is-win' : (tone === 'lose' ? ' is-lose' : (tone === 'draw' ? ' is-draw' : '')));
+            youEl.innerHTML = g.youPick && RPS_SVG[g.youPick] ? RPS_SVG[g.youPick] : `<span class="rps-idle-dot" aria-hidden="true"></span>`;
+            if (g.pulse) {
+                youEl.classList.remove('rps-pop');
+                void youEl.offsetWidth;
+                youEl.classList.add('rps-pop');
+            }
+        }
         if (aiEl) {
-            if (g.aiPick === '🤖') aiEl.innerHTML = `<img src="/ai-icon.svg" alt="KittBot" class="rps-bot-avatar">`;
-            else aiEl.textContent = g.aiPick;
+            aiEl.className = 'rps-pick-orb rps-orb-ai' + (g.aiPick ? '' : ' is-idle') + (tone === 'lose' ? ' is-win' : (tone === 'win' ? ' is-lose' : (tone === 'draw' ? ' is-draw' : '')));
+            aiEl.innerHTML = g.aiPick && RPS_SVG[g.aiPick] ? RPS_SVG[g.aiPick] : `<img src="/ai-icon.svg" alt="KittBot" class="rps-bot-avatar">`;
+            if (g.pulse) {
+                aiEl.classList.remove('rps-pop');
+                void aiEl.offsetWidth;
+                aiEl.classList.add('rps-pop');
+            }
         }
         if (resEl) {
             resEl.textContent = g.resultText;
-            resEl.className = 'rps-round-result' + (g.resultTone ? ` tone-${g.resultTone}` : '');
+            resEl.className = 'rps-round-result' + (tone ? ` tone-${tone}` : '');
         }
         document.querySelectorAll('.rps-choice-btn').forEach(btn => {
             btn.disabled = g.matchOver;
+            btn.classList.toggle('is-picked', !!(g.youPick && btn.dataset.move === g.youPick));
         });
         if (g.matchOver) {
             setStatus(g.you > g.ai ? 'Win' : 'AI Win', g.you > g.ai ? 'win' : 'lose');
@@ -7867,8 +7891,8 @@ if (lightboxCloseBtn) {
         const oldHist = keepHistory ? state.rps.history.slice(-20) : [];
         state.rps = {
             you: 0, ai: 0, ties: 0, round: 1, matchOver: false,
-            history: oldHist, youPick: '•', aiPick: '🤖',
-            resultText: '', resultTone: ''
+            history: oldHist, youPick: '', aiPick: '',
+            resultText: '', resultTone: '', pulse: 0
         };
         renderRpsArcade();
     }
@@ -7879,8 +7903,9 @@ if (lightboxCloseBtn) {
         hapticFeedback('medium');
         const aiMove = pickRpsAiMove(state.difficulty);
         g.history.push(move);
-        g.youPick = RPS_EMOJI[move];
-        g.aiPick = RPS_EMOJI[aiMove];
+        g.youPick = move;
+        g.aiPick = aiMove;
+        g.pulse = Date.now();
 
         if (move === aiMove) {
             g.ties++;

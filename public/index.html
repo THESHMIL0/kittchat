@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.5">
+    <link rel="stylesheet" href="style.css?v=6.6">
     <link rel="manifest" href="manifest.json">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -472,16 +472,22 @@
                             <div id="arcade-c4-grid" class="arcade-c4-grid" role="grid" aria-label="Connect 4 Board"></div>
                         </div>
 
-                        <!-- 3. Rock Paper Scissors -->
+                        <!-- 3. Rock Paper Scissors — Bespoke Minimal Vector Arena -->
                         <div id="arcade-rps-view" class="arcade-game-view hidden">
-                            <div id="rps-match-header" class="rps-match-header" aria-label="Match score">0 — 0</div>
+                            <div id="rps-match-header" class="rps-pips-row" aria-label="Match score">
+                                <span class="rps-pip-group rps-pips-you"><i></i><i></i><i></i></span>
+                                <span class="rps-pip-sep" aria-hidden="true">·</span>
+                                <span class="rps-pip-group rps-pips-ai"><i></i><i></i><i></i></span>
+                            </div>
                             <div class="rps-arena">
                                 <div class="rps-fighter-box">
-                                    <div id="rps-you-pick" class="rps-pick-orb">•</div>
+                                    <div id="rps-you-pick" class="rps-pick-orb rps-orb-you is-idle">
+                                        <span class="rps-idle-dot" aria-hidden="true"></span>
+                                    </div>
                                 </div>
                                 <div class="rps-vs-badge" aria-hidden="true">×</div>
                                 <div class="rps-fighter-box">
-                                    <div id="rps-ai-pick" class="rps-pick-orb">
+                                    <div id="rps-ai-pick" class="rps-pick-orb rps-orb-ai is-idle">
                                         <img src="/ai-icon.svg" alt="KittBot" class="rps-bot-avatar">
                                     </div>
                                 </div>
@@ -489,13 +495,26 @@
                             <div id="rps-round-result" class="rps-round-result"></div>
                             <div class="rps-choices-row">
                                 <button class="rps-choice-btn" data-move="rock" type="button" title="Rock" aria-label="Choose Rock">
-                                    <span class="rps-emoji">✊</span>
+                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polygon points="7 4 17 4 21 10 17 20 7 20 3 10" fill="currentColor" fill-opacity="0.1"/>
+                                        <path d="M7 4l3 6 7-6M3 10h7l2 10M10 10h11"/>
+                                    </svg>
                                 </button>
                                 <button class="rps-choice-btn" data-move="paper" type="button" title="Paper" aria-label="Choose Paper">
-                                    <span class="rps-emoji">✋</span>
+                                    <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z" fill="currentColor" fill-opacity="0.1"/>
+                                        <polyline points="14 2 14 7 19 7"/>
+                                        <line x1="9" y1="13" x2="15" y2="13" opacity="0.5"/>
+                                        <line x1="9" y1="17" x2="13" y2="17" opacity="0.5"/>
+                                    </svg>
                                 </button>
                                 <button class="rps-choice-btn" data-move="scissors" type="button" title="Scissors" aria-label="Choose Scissors">
-                                    <span class="rps-emoji">✌️</span>
+                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="6.5" cy="7" r="2.7" fill="currentColor" fill-opacity="0.12"/>
+                                        <circle cx="6.5" cy="17" r="2.7" fill="currentColor" fill-opacity="0.12"/>
+                                        <line x1="8.7" y1="8.7" x2="19.5" y2="18.5"/>
+                                        <line x1="8.7" y1="15.3" x2="19.5" y2="5.5"/>
+                                    </svg>
                                 </button>
                             </div>
                         </div>
@@ -2418,7 +2437,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=5.4" defer></script>
+    <script src="script.js?v=5.5" defer></script>
 </body>
 
 </html>
