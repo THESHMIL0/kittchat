@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.21">
+    <link rel="stylesheet" href="style.css?v=6.25">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -1069,11 +1069,6 @@
                 <div class="header-nav-spacer"></div>
             </div>
 
-            <div class="profile-header-mesh">
-                <div class="mesh-orb orb-1"></div>
-                <div class="mesh-orb orb-2"></div>
-            </div>
-
             <div class="profile-content-body">
                 <!-- Avatar Hero Area -->
                 <div class="profile-avatar-hero">
@@ -1745,6 +1740,13 @@
             <div id="invite-room-label" class="invite-room-label"></div>
             <div class="invite-link-row">
                 <input id="invite-link-input" class="invite-link-input" type="text" readonly aria-label="Invite link">
+                <button id="save-invite-qr-btn" class="secondary-btn invite-save-btn" type="button" title="Save QR as PNG" aria-label="Save QR as PNG">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                </button>
                 <button id="copy-invite-link-btn" class="primary-btn invite-copy-btn" type="button">Copy</button>
             </div>
         </div>
@@ -2730,7 +2732,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=7.1" defer></script>
+    <script src="script.js?v=7.2" defer></script>
 </body>
 
 </html>

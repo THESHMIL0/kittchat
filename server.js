@@ -59,8 +59,12 @@ if (ALLOW_IFRAME_PREVIEW) {
     });
 }
 
+// Durable storage directory (set DATA_DIR=/var/data on Render Persistent Disk)
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : __dirname;
+try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) { console.error('DATA_DIR mkdir error:', e.message); }
+
 // Setup Web Push VAPID keys with persistence
-const VAPID_KEY_FILE = path.join(__dirname, 'vapid-keys.json');
+const VAPID_KEY_FILE = path.join(DATA_DIR, 'vapid-keys.json');
 let vapidKeys = {
     publicKey: process.env.VAPID_PUBLIC_KEY,
     privateKey: process.env.VAPID_PRIVATE_KEY
@@ -224,29 +228,43 @@ function sanitizeSafeExternalUrl(val) {
 
 function atomicWriteJson(filePath, dataObj) {
     const tmpPath = `${filePath}.${process.pid}.tmp`;
+    const bakPath = `${filePath}.bak`;
     fs.writeFileSync(tmpPath, JSON.stringify(dataObj, null, 2), 'utf8');
+    if (fs.existsSync(filePath)) {
+        try { fs.copyFileSync(filePath, bakPath); } catch (e) { }
+    }
     fs.renameSync(tmpPath, filePath);
 }
 
+function readJsonWithBackup(filePath) {
+    for (const candidate of [filePath, `${filePath}.bak`]) {
+        if (!fs.existsSync(candidate)) continue;
+        try {
+            const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+            if (candidate !== filePath) {
+                console.warn(`Recovered ${path.basename(filePath)} from backup copy.`);
+            }
+            return parsed;
+        } catch (e) {
+            console.error(`Error reading ${path.basename(candidate)}:`, e.message);
+        }
+    }
+    return null;
+}
+
 // Push subscriptions with bounded in-memory cache & file persistence
-const SUB_FILE = path.join(__dirname, 'push-subscriptions.json');
+const SUB_FILE = path.join(DATA_DIR, 'push-subscriptions.json');
 const pushSubscriptions = new Map(); // endpoint -> { userName, userId, subscription }
 
 function loadPushSubscriptions() {
-    if (fs.existsSync(SUB_FILE)) {
-        try {
-            const data = JSON.parse(fs.readFileSync(SUB_FILE, 'utf8'));
-            if (Array.isArray(data)) {
-                data.forEach(item => {
-                    if (item && item.subscription && typeof item.subscription.endpoint === 'string' && item.subscription.endpoint.startsWith('https://')) {
-                        pushSubscriptions.set(item.subscription.endpoint, item);
-                    }
-                });
-                console.log(`Loaded ${pushSubscriptions.size} push subscriptions.`);
+    const data = readJsonWithBackup(SUB_FILE);
+    if (Array.isArray(data)) {
+        data.forEach(item => {
+            if (item && item.subscription && typeof item.subscription.endpoint === 'string' && item.subscription.endpoint.startsWith('https://')) {
+                pushSubscriptions.set(item.subscription.endpoint, item);
             }
-        } catch (e) {
-            console.error('Error loading push subscriptions:', e);
-        }
+        });
+        console.log(`Loaded ${pushSubscriptions.size} push subscriptions.`);
     }
 }
 
@@ -889,7 +907,7 @@ function verifyUserToken(userId, authToken) {
 // ==========================================
 // 💾 Data Storage with Auto-Save Persistence
 // ==========================================
-const DATA_FILE = path.join(__dirname, 'chat-data.json');
+const DATA_FILE = path.join(DATA_DIR, 'chat-data.json');
 
 const rooms = new Map([
     ['lobby', { id: 'lobby', name: 'Lobby', logo: '/icon.svg', isPrivate: 0, password: '', pinnedMessage: null, createdBy: 'system' }]
@@ -1186,9 +1204,9 @@ function clearSocketTyping(socket, roomId) {
 }
 
 function loadChatData() {
-    if (fs.existsSync(DATA_FILE)) {
+    const raw = readJsonWithBackup(DATA_FILE);
+    if (raw && typeof raw === 'object') {
         try {
-            const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
             if (Array.isArray(raw.rooms)) {
                 raw.rooms.forEach(([id, room]) => {
                     if (!id || !room || typeof room !== 'object' || id === 'ai_lounge') return;

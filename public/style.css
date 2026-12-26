@@ -14060,3 +14060,186 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 .vp-stat-chip svg {
     color: var(--accent);
 }
+
+
+/* =====================================================================
+   KITTCHAT v7.2 — RECORDER BAR, MODALS, PROFILE & SAVE QR POLISH
+   ===================================================================== */
+
+/* Save QR PNG button */
+.invite-save-btn {
+    flex: 0 0 auto;
+    width: 42px !important;
+    height: 42px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 50% !important;
+    background: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.invite-save-btn:active {
+    transform: scale(0.92);
+}
+
+/* Voice Recorder Bar matching Floating Circles composer */
+#recording-overlay.recording-bar-overlay {
+    position: absolute;
+    inset: 4px 10px;
+    width: auto !important;
+    box-sizing: border-box;
+    z-index: 30;
+    border-radius: 999px;
+    background: var(--bg-screen);
+    border: none;
+    box-shadow: 0 6px 20px var(--shadow-color);
+    padding: 5px 6px;
+    gap: 8px;
+    display: flex;
+    align-items: center;
+}
+
+#recording-overlay .rec-action-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+#recording-overlay .rec-cancel-btn {
+    background: var(--input-bg);
+    color: var(--danger);
+}
+
+#recording-overlay .rec-pause-btn {
+    background: var(--input-bg);
+    color: var(--text-primary);
+}
+
+#recording-overlay .rec-send-btn {
+    background: var(--accent);
+    color: var(--text-inverse);
+}
+
+#recording-overlay .rec-wave-bar {
+    border-radius: 999px;
+    background: var(--accent);
+}
+
+/* Minimal Create Room & Password Bottom Sheets */
+#create-room-modal .minimal-sheet,
+#password-modal .minimal-sheet {
+    background: var(--bg-screen);
+    border-radius: 26px 26px 0 0;
+    padding: 16px 22px 26px;
+    gap: 12px;
+    box-shadow: var(--shadow-lg);
+}
+
+#create-room-modal .minimal-sheet h3,
+#password-modal .minimal-sheet h3 {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+}
+
+#create-room-modal .premium-input,
+#password-modal .premium-input {
+    border: none !important;
+    border-radius: 999px !important;
+    background: var(--input-bg) !important;
+    height: 46px !important;
+    padding: 0 18px !important;
+    font-size: 14.5px;
+}
+
+#create-room-modal .minimal-lock-row {
+    background: var(--input-bg);
+    border: none;
+    border-radius: 18px;
+    padding: 10px 14px;
+}
+
+#create-room-modal #create-room-submit,
+#password-modal #join-room-submit {
+    border-radius: 999px !important;
+    height: 46px !important;
+    font-weight: 800;
+    margin-top: 2px;
+}
+
+/* Profile Screen clean cardless polish */
+#profile-screen {
+    background: var(--bg-screen);
+}
+
+#profile-screen .profile-top-navbar {
+    background: transparent;
+    border-bottom: none;
+    box-shadow: none;
+}
+
+#profile-screen .profile-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 4px 2px !important;
+    gap: 14px;
+}
+
+#profile-screen .profile-divider {
+    display: none;
+}
+
+#profile-screen .input-with-icon {
+    border: none !important;
+    border-radius: 999px !important;
+    background: var(--input-bg) !important;
+    height: 46px;
+    padding: 0 14px;
+}
+
+#profile-screen .profile-mood-picker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    padding: 2px 0;
+}
+
+#profile-screen .mood-pick-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: var(--input-bg);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+}
+
+#profile-screen .mood-pick-btn.active {
+    background: var(--accent);
+    color: var(--text-inverse);
+    transform: scale(1.06);
+}
+
+#profile-screen .save-profile-btn {
+    border-radius: 999px !important;
+    height: 48px !important;
+    font-weight: 800;
+}

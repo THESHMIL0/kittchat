@@ -10874,3 +10874,111 @@ if (lightboxCloseBtn) {
         }
     } catch (e) { }
 })();
+
+// ==========================================
+// ✨ KittChat v7.2: Swipe-Down Bottom Sheets + Save QR PNG
+// ==========================================
+(function initSheetsAndQrSave() {
+    'use strict';
+
+    // 1. Save Invite QR as crisp 512x512 PNG
+    const saveQrBtn = document.getElementById('save-invite-qr-btn');
+    if (saveQrBtn) {
+        saveQrBtn.addEventListener('click', () => {
+            const svgEl = document.querySelector('#invite-qr-box svg');
+            if (!svgEl) return showToast('Open invite first', { type: 'error' });
+            try {
+                const xml = new XMLSerializer().serializeToString(svgEl);
+                const svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+                const blobUrl = URL.createObjectURL(svgBlob);
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 512;
+                    canvas.height = 512;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, 512, 512);
+                    ctx.imageSmoothingEnabled = false;
+                    ctx.drawImage(img, 32, 32, 448, 448);
+                    URL.revokeObjectURL(blobUrl);
+                    const pngUrl = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    const rawRoom = (document.getElementById('invite-room-label')?.textContent || 'room')
+                        .replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'room';
+                    a.href = pngUrl;
+                    a.download = `kittchat-qr-${rawRoom}.png`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    showToast('QR saved');
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(blobUrl);
+                    showToast('Could not save QR', { type: 'error' });
+                };
+                img.src = blobUrl;
+            } catch (e) {
+                showToast('Could not save QR', { type: 'error' });
+            }
+        });
+    }
+
+    // 2. Native-feeling swipe-down to dismiss bottom sheet modals
+    document.querySelectorAll('.modal').forEach((modal) => {
+        const sheet = modal.querySelector('.modal-content');
+        if (!sheet || !sheet.querySelector('.modal-drag-pill')) return;
+
+        let startY = 0;
+        let currentDy = 0;
+        let dragging = false;
+
+        const onStart = (e) => {
+            if (modal.classList.contains('hidden')) return;
+            const touch = e.touches ? e.touches[0] : e;
+            const onPill = !!e.target.closest('.modal-drag-pill, .modal-header-between, .pv-header-between, .poll-header-between');
+            const scrollable = e.target.closest('.pv-list-scroll, .starred-messages-scroll, .poll-modal-body, .vault-body, #room-banned-list');
+            if (!onPill && (e.target.closest('input, textarea, select, canvas') || (scrollable && scrollable.scrollTop > 0))) return;
+            startY = touch.clientY;
+            currentDy = 0;
+            dragging = true;
+            sheet.style.transition = 'none';
+        };
+        const onMove = (e) => {
+            if (!dragging) return;
+            const touch = e.touches ? e.touches[0] : e;
+            const dy = touch.clientY - startY;
+            if (dy <= 0) {
+                currentDy = 0;
+                sheet.style.transform = '';
+                return;
+            }
+            currentDy = dy;
+            sheet.style.transform = `translateY(${Math.min(dy, 420)}px)`;
+            if (e.cancelable && dy > 8) e.preventDefault();
+        };
+        const onEnd = () => {
+            if (!dragging) return;
+            dragging = false;
+            sheet.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+            if (currentDy >= 88) {
+                sheet.style.transform = 'translateY(105%)';
+                setTimeout(() => {
+                    sheet.style.transform = '';
+                    sheet.style.transition = '';
+                    if (typeof closeModalAnimated === 'function') closeModalAnimated(modal);
+                    else modal.classList.add('hidden');
+                }, 160);
+            } else {
+                sheet.style.transform = '';
+                setTimeout(() => { sheet.style.transition = ''; }, 240);
+            }
+            currentDy = 0;
+        };
+
+        sheet.addEventListener('touchstart', onStart, { passive: true });
+        sheet.addEventListener('touchmove', onMove, { passive: false });
+        sheet.addEventListener('touchend', onEnd, { passive: true });
+        sheet.addEventListener('touchcancel', onEnd, { passive: true });
+    });
+})();

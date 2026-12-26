@@ -1,16 +1,82 @@
-// Service Worker for PWA and Web Push Notifications
+// Service Worker for KittChat PWA: Offline App Shell + Web Push Notifications
+const CACHE_NAME = 'kittchat-shell-v1';
+const PRECACHE_URLS = [
+    '/',
+    '/manifest.json?v=5.1',
+    '/icon.svg?v=5.0',
+    '/icon-192.png?v=5.0',
+    '/icon-512.png?v=5.0',
+    '/ai-icon.svg',
+    '/stickers/cat-bonk.png',
+    '/stickers/cat-cool.png',
+    '/stickers/cat-huh.png',
+    '/stickers/cat-laugh.png',
+    '/stickers/cat-love.png',
+    '/stickers/cat-scream.png',
+    '/stickers/cat-shock.png',
+    '/stickers/cat-sideeye.png',
+    '/stickers/cat-sip.png',
+    '/stickers/cat-sleep.png',
+    '/stickers/cat-thumbsup.png',
+    '/stickers/cat-vibe.png'
+];
+
 self.addEventListener('install', (e) => {
-    console.log('[Service Worker] Install');
-    self.skipWaiting();
+    e.waitUntil(
+        caches.open(CACHE_NAME)
+            .then((cache) => Promise.allSettled(PRECACHE_URLS.map((u) => cache.add(u))))
+            .then(() => self.skipWaiting())
+    );
 });
 
 self.addEventListener('activate', (e) => {
-    console.log('[Service Worker] Activate');
-    e.waitUntil(self.clients.claim());
+    e.waitUntil(
+        caches.keys()
+            .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+            .then(() => self.clients.claim())
+    );
 });
 
-self.addEventListener('fetch', (e) => {
-    // Standard network fetching
+self.addEventListener('fetch', (event) => {
+    const req = event.request;
+    if (req.method !== 'GET') return;
+
+    let url;
+    try { url = new URL(req.url); } catch (e) { return; }
+    if (url.origin !== self.location.origin) return;
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/')) return;
+
+    // Navigation requests: network-first, fall back to cached shell when offline
+    if (req.mode === 'navigate') {
+        event.respondWith(
+            fetch(req)
+                .then((res) => {
+                    if (res && res.ok) {
+                        const copy = res.clone();
+                        caches.open(CACHE_NAME).then((c) => c.put('/', copy)).catch(() => { });
+                    }
+                    return res;
+                })
+                .catch(() => caches.match('/'))
+        );
+        return;
+    }
+
+    // Static assets (CSS/JS/PNG/SVG/manifest): stale-while-revalidate
+    if (/\.(css|js|png|svg|webp|woff2?|json)$/i.test(url.pathname)) {
+        event.respondWith(
+            caches.match(req).then((cached) => {
+                const netFetch = fetch(req).then((res) => {
+                    if (res && res.ok && res.type === 'basic') {
+                        const copy = res.clone();
+                        caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => { });
+                    }
+                    return res;
+                }).catch(() => cached);
+                return cached || netFetch;
+            })
+        );
+    }
 });
 
 // Handle Background Web Push Notifications even when browser/tab is closed
@@ -40,13 +106,9 @@ self.addEventListener('push', (event) => {
     }
 
     const showNotificationPromise = clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-        // If the user has an active tab focused on screen, skip OS push banner
         const isClientFocused = clientList.some(client => client.focused);
-        if (isClientFocused) {
-            return;
-        }
+        if (isClientFocused) return;
 
-        // Ensure icon uses safe local PNG format for Android / Mobile NotificationManager compatibility
         let notifIcon = '/icon-192.png?v=5.0';
         if (data.icon && typeof data.icon === 'string' && data.icon.startsWith('/') && !data.icon.startsWith('//') && !data.icon.endsWith('.svg') && !data.icon.includes('/svg')) {
             notifIcon = data.icon;
@@ -59,17 +121,12 @@ self.addEventListener('push', (event) => {
             body: String(data.body || 'You have a new message!').slice(0, 200),
             icon: notifIcon,
             badge: '/icon-192.png?v=5.0',
-            data: {
-                url: safeUrl,
-                roomId: safeRoomId
-            },
+            data: { url: safeUrl, roomId: safeRoomId },
             tag: 'chitchat-msg-' + safeRoomId,
             renotify: true,
             requireInteraction: false,
             vibrate: [100, 50, 100],
-            actions: [
-                { action: 'open', title: 'Open Chat' }
-            ]
+            actions: [{ action: 'open', title: 'Open Chat' }]
         };
 
         return self.registration.showNotification(String(data.title || 'KittChat Notification').slice(0, 80), options);
