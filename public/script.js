@@ -7966,7 +7966,9 @@ if (lightboxCloseBtn) {
             state.sim.timers.forEach(t => clearTimeout(t));
             state.sim.timers = [];
         }
+        document.querySelectorAll('.sim-pad.is-lit').forEach(p => p.classList.remove('is-lit'));
         if (state.snk && state.snk.loop) {
+            clearTimeout(state.snk.loop);
             clearInterval(state.snk.loop);
             state.snk.loop = null;
         }
@@ -8916,6 +8918,16 @@ if (lightboxCloseBtn) {
             saveBest(BEST_2048_KEY, g.best);
         if (typeof window.__submitArcadeScore === 'function') window.__submitArcadeScore('2048', g.best);
         }
+        if (gained > 0) {
+            const scoreEl = $('pai-solo-score');
+            if (scoreEl && scoreEl.parentElement) {
+                const pop = document.createElement('span');
+                pop.className = 'pai-score-delta';
+                pop.textContent = `+${gained}`;
+                scoreEl.parentElement.appendChild(pop);
+                setTimeout(() => pop.remove(), 620);
+            }
+        }
         g.newIdx = spawn2048Tile(g);
         try {
             if (gained > 0) playUiSound('pop');
@@ -9060,8 +9072,9 @@ if (lightboxCloseBtn) {
         s.inputIdx = 0;
         renderSimUI();
         const gen = state.generation;
-        const litMs = state.difficulty === 'easy' ? 540 : (state.difficulty === 'hard' ? 270 : 400);
-        const gapMs = state.difficulty === 'easy' ? 210 : (state.difficulty === 'hard' ? 110 : 155);
+        const lvlBoost = Math.max(0, s.level - 3);
+        const litMs = Math.max(200, (state.difficulty === 'easy' ? 540 : (state.difficulty === 'hard' ? 270 : 400)) - lvlBoost * 10);
+        const gapMs = Math.max(85, (state.difficulty === 'easy' ? 210 : (state.difficulty === 'hard' ? 110 : 155)) - lvlBoost * 6);
         const step = litMs + gapMs;
 
         s.seq.forEach((pad, i) => {
@@ -9157,10 +9170,12 @@ if (lightboxCloseBtn) {
         const styles = getComputedStyle(document.documentElement);
         const accent = (styles.getPropertyValue('--accent') || '#10b981').trim() || '#10b981';
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const isPink = document.documentElement.getAttribute('data-theme') === 'pink';
         const headColor = isDark ? '#ffffff' : accent;
         const bodyColor = isDark ? 'rgba(255,255,255,0.72)' : accent;
         const dotColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
-        const foodColor = isDark ? '#34d399' : '#f43f5e';
+        const foodColor = isDark ? '#34d399' : (isPink ? '#10b981' : '#f43f5e');
+        const foodHalo = isDark ? 'rgba(52,211,153,0.2)' : (isPink ? 'rgba(16,185,129,0.2)' : 'rgba(244,63,94,0.18)');
         const cell = size / SNK_SIZE;
 
         // Subtle recessed guide dots
@@ -9177,7 +9192,7 @@ if (lightboxCloseBtn) {
         const f = state.snk.food;
         const fx = (f.x + 0.5) * cell;
         const fy = (f.y + 0.5) * cell;
-        ctx.fillStyle = isDark ? 'rgba(52,211,153,0.2)' : 'rgba(244,63,94,0.18)';
+        ctx.fillStyle = foodHalo;
         ctx.beginPath();
         ctx.arc(fx, fy, cell * 0.44, 0, Math.PI * 2);
         ctx.fill();
@@ -9185,6 +9200,36 @@ if (lightboxCloseBtn) {
         ctx.beginPath();
         ctx.arc(fx, fy, cell * 0.28, 0, Math.PI * 2);
         ctx.fill();
+
+        // Optional golden bonus berry (+3 pts)
+        const bn = state.snk.bonus;
+        if (bn && bn.expiresAt > Date.now()) {
+            const bx = (bn.x + 0.5) * cell;
+            const by = (bn.y + 0.5) * cell;
+            const pulse = 0.4 + 0.1 * Math.sin(Date.now() / 110);
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.26)';
+            ctx.beginPath();
+            ctx.arc(bx, by, cell * pulse, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(bx, by, cell * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Subtle eat-pop ripple
+        if (state.snk.pop && state.snk.pop.alpha > 0.04) {
+            const pop = state.snk.pop;
+            ctx.strokeStyle = pop.color || foodColor;
+            ctx.globalAlpha = pop.alpha;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc((pop.x + 0.5) * cell, (pop.y + 0.5) * cell, pop.r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            pop.r += 3.2;
+            pop.alpha *= 0.68;
+        }
 
         // Body segments (taper slightly toward tail)
         const b = state.snk.body;
@@ -9222,12 +9267,14 @@ if (lightboxCloseBtn) {
     }
 
     function resetSnakeArcade() {
-        if (state.snk.loop) { clearInterval(state.snk.loop); state.snk.loop = null; }
+        if (state.snk.loop) { clearTimeout(state.snk.loop); clearInterval(state.snk.loop); state.snk.loop = null; }
         state.snk.body = [{ x: 6, y: 6 }, { x: 5, y: 6 }, { x: 4, y: 6 }];
         state.snk.dir = { x: 1, y: 0 };
         state.snk.queue = [];
         state.snk.score = 0;
         state.snk.phase = 'idle';
+        state.snk.bonus = null;
+        state.snk.pop = null;
         state.snk.food = spawnSnakeFood();
         const btn = $('snk-start-btn');
         if (btn) btn.classList.remove('hidden');
@@ -9236,6 +9283,16 @@ if (lightboxCloseBtn) {
         setStatus('Play', '');
         updateScoresUI();
         drawSnake();
+    }
+
+    function scheduleNextSnakeTick() {
+        const s = state.snk;
+        if (s.loop) { clearTimeout(s.loop); s.loop = null; }
+        if (s.phase !== 'playing') return;
+        const base = state.difficulty === 'easy' ? 195 : (state.difficulty === 'hard' ? 95 : 140);
+        const speedBoost = Math.min(48, Math.floor(s.score / 4) * 7);
+        const delay = Math.max(68, base - speedBoost);
+        s.loop = setTimeout(stepSnake, delay);
     }
 
     function queueSnakeDir(dx, dy) {
@@ -9254,12 +9311,13 @@ if (lightboxCloseBtn) {
         const rls = $('room-list-screen');
         const panel = $('play-ai-panel');
         if (!rls || rls.classList.contains('hidden') || !panel || panel.classList.contains('hidden') || state.game !== 'snk') {
-            if (s.loop) { clearInterval(s.loop); s.loop = null; }
+            if (s.loop) { clearTimeout(s.loop); clearInterval(s.loop); s.loop = null; }
             s.phase = 'idle';
             const btn = $('snk-start-btn');
             if (btn) btn.classList.remove('hidden');
             return;
         }
+        if (s.bonus && s.bonus.expiresAt <= Date.now()) s.bonus = null;
         if (s.queue.length) s.dir = s.queue.shift();
         let nx = s.body[0].x + s.dir.x;
         let ny = s.body[0].y + s.dir.y;
@@ -9273,7 +9331,8 @@ if (lightboxCloseBtn) {
         }
 
         const ate = nx === s.food.x && ny === s.food.y;
-        const checkLen = ate ? s.body.length : s.body.length - 1;
+        const ateBonus = !!(s.bonus && s.bonus.expiresAt > Date.now() && nx === s.bonus.x && ny === s.bonus.y);
+        const checkLen = (ate || ateBonus) ? s.body.length : s.body.length - 1;
         for (let i = 0; i < checkLen; i++) {
             if (s.body[i].x === nx && s.body[i].y === ny) {
                 endSnakeGame();
@@ -9281,33 +9340,49 @@ if (lightboxCloseBtn) {
             }
         }
         s.body.unshift({ x: nx, y: ny });
-        if (ate) {
-            s.score++;
+        if (ate || ateBonus) {
+            s.score += ateBonus ? 3 : 1;
+            s.pop = { x: nx, y: ny, r: 8, alpha: 0.9, color: ateBonus ? '#f59e0b' : '' };
+            if (ateBonus) s.bonus = null;
             if (s.score > s.best) {
                 s.best = s.score;
                 saveBest(BEST_SNK_KEY, s.best);
-        if (typeof window.__submitArcadeScore === 'function') window.__submitArcadeScore('snk', s.best);
+                if (typeof window.__submitArcadeScore === 'function') window.__submitArcadeScore('snk', s.best);
             }
-            s.food = spawnSnakeFood();
-            try { playUiSound('pop'); hapticFeedback('light'); } catch (e) { }
+            if (s.body.length >= SNK_SIZE * SNK_SIZE) {
+                drawSnake();
+                endSnakeGame(true);
+                return;
+            }
+            if (ate) {
+                s.food = spawnSnakeFood();
+                if (!s.bonus && s.score >= 4 && Math.random() < 0.25) {
+                    const bf = spawnSnakeFood();
+                    if (bf.x !== s.food.x || bf.y !== s.food.y) {
+                        s.bonus = { x: bf.x, y: bf.y, expiresAt: Date.now() + 6000 };
+                    }
+                }
+            }
+            try { playUiSound(ateBonus ? 'celebrate' : 'pop'); hapticFeedback(ateBonus ? 'medium' : 'light'); } catch (e) { }
             updateScoresUI();
         } else {
             s.body.pop();
         }
         drawSnake();
+        scheduleNextSnakeTick();
     }
 
-    function endSnakeGame() {
+    function endSnakeGame(won = false) {
         const s = state.snk;
-        if (s.loop) { clearInterval(s.loop); s.loop = null; }
-        s.phase = 'over';
+        if (s.loop) { clearTimeout(s.loop); clearInterval(s.loop); s.loop = null; }
+        s.phase = won ? 'won' : 'over';
         const btn = $('snk-start-btn');
         if (btn) btn.classList.remove('hidden');
         const replay = $('play-ai-new-round-btn');
         if (replay && state.game === 'snk') replay.classList.add('is-pulse');
-        setStatus('Over', 'loss');
-        try { hapticFeedback('heavy'); } catch (e) { }
-        showToast(`Score ${s.score}`, { type: 'game' });
+        setStatus(won ? 'Win' : 'Over', won ? 'win' : 'loss');
+        try { if (won) playUiSound('celebrate'); hapticFeedback('heavy'); } catch (e) { }
+        showToast(won ? `Perfect ${s.score}!` : `Score ${s.score}`, { type: won ? 'success' : 'game' });
         updateScoresUI();
     }
 
@@ -9317,8 +9392,7 @@ if (lightboxCloseBtn) {
         const btn = $('snk-start-btn');
         if (btn) btn.classList.add('hidden');
         setStatus('Go', 'win');
-        const tickMs = state.difficulty === 'easy' ? 195 : (state.difficulty === 'hard' ? 95 : 140);
-        state.snk.loop = setInterval(stepSnake, tickMs);
+        scheduleNextSnakeTick();
     }
 
     // ==========================================
@@ -9393,15 +9467,17 @@ if (lightboxCloseBtn) {
                 cls.push('is-open');
                 if (isMine) { cls.push('is-boom'); inner = mineSvg; }
                 else if (m.counts[i] > 0) { cls.push(`min-n${m.counts[i]}`); inner = String(m.counts[i]); }
+                if (m.phase === 'won' && !isMine) cls.push('is-win-glow');
             } else if (m.phase === 'lost' && isMine) {
                 cls.push('is-open');
                 if (i === m.boomIdx) cls.push('is-boom');
                 inner = mineSvg;
-            } else if (isFlag) {
+            } else if (isFlag || (m.phase === 'won' && isMine)) {
                 cls.push('is-flag');
+                if (m.phase === 'won') cls.push('is-win-flag');
                 inner = flagSvg;
             }
-            const dis = (m.phase === 'won' || m.phase === 'lost' || isOpen);
+            const dis = (m.phase === 'won' || m.phase === 'lost' || (isOpen && m.counts[i] === 0));
             html += `<button class="${cls.join(' ')}" data-idx="${i}" type="button" ${dis ? 'disabled' : ''} aria-label="Cell ${i + 1}">${inner}</button>`;
         }
         grid.innerHTML = html;
@@ -9465,6 +9541,17 @@ if (lightboxCloseBtn) {
             showToast(`Cleared in ${t}s`, { type: 'success' });
         }
         renderMinesArcade();
+    }
+
+    function chordMinCell(idx) {
+        const m = state.min;
+        if (m.phase !== 'playing' || !m.open.has(idx) || m.counts[idx] <= 0) return;
+        const neigh = minNeighbors(idx);
+        const flagged = neigh.filter(n => m.flags.has(n)).length;
+        if (flagged !== m.counts[idx]) return;
+        neigh.forEach(n => {
+            if (!m.open.has(n) && !m.flags.has(n) && m.phase === 'playing') revealMinCell(n);
+        });
     }
 
     function toggleMinFlag(idx) {
@@ -9876,6 +9963,8 @@ if (lightboxCloseBtn) {
             if (!panel || panel.classList.contains('hidden')) return;
             const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
             if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undo2048(); return; }
+            if (e.key === 'r' || e.key === 'R') { e.preventDefault(); reset2048Arcade(); return; }
             const map = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' };
             const dir = map[e.key];
             if (dir) { e.preventDefault(); move2048(dir); }
@@ -9897,6 +9986,16 @@ if (lightboxCloseBtn) {
                 if (state.sim.phase === 'idle' || state.sim.phase === 'over') startSimGame();
             });
         }
+        document.addEventListener('keydown', (e) => {
+            if (state.game !== 'sim') return;
+            const rls = $('room-list-screen');
+            const panel = $('play-ai-panel');
+            if (!rls || rls.classList.contains('hidden') || !panel || panel.classList.contains('hidden')) return;
+            const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            const padMap = { '1': 0, q: 0, Q: 0, '2': 1, w: 1, W: 1, '3': 2, a: 2, A: 2, '4': 3, s: 3, S: 3 };
+            if (e.key in padMap) { e.preventDefault(); handleSimPadTap(padMap[e.key]); }
+        });
 
         // 7. Snake start button + swipe + keyboard
         const snkStart = $('snk-start-btn');
@@ -9926,6 +10025,10 @@ if (lightboxCloseBtn) {
             if (!panel || panel.classList.contains('hidden')) return;
             const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
             if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            if (e.key === ' ' || e.key === 'Enter') {
+                if (state.snk.phase !== 'playing') { e.preventDefault(); startSnakeGame(); }
+                return;
+            }
             const map = { ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0], ArrowRight: [1, 0], d: [1, 0], D: [1, 0], ArrowUp: [0, -1], w: [0, -1], W: [0, -1], ArrowDown: [0, 1], s: [0, 1], S: [0, 1] };
             const dir = map[e.key];
             if (dir) { e.preventDefault(); queueSnakeDir(dir[0], dir[1]); }
@@ -9963,10 +10066,29 @@ if (lightboxCloseBtn) {
                 if (!cell) return;
                 const idx = parseInt(cell.dataset.idx, 10);
                 if (isNaN(idx)) return;
-                if (state.min.flagMode) toggleMinFlag(idx);
+                if (state.min.open.has(idx)) chordMinCell(idx);
+                else if (state.min.flagMode) toggleMinFlag(idx);
                 else revealMinCell(idx);
             });
         }
+        document.addEventListener('keydown', (e) => {
+            if (state.game !== 'min') return;
+            const rls = $('room-list-screen');
+            const panel = $('play-ai-panel');
+            if (!rls || rls.classList.contains('hidden') || !panel || panel.classList.contains('hidden')) return;
+            const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            if (e.key === 'f' || e.key === 'F') {
+                e.preventDefault();
+                state.min.flagMode = !state.min.flagMode;
+                const fb = $('play-ai-flag-btn');
+                if (fb) fb.classList.toggle('is-active', state.min.flagMode);
+                renderMinesArcade();
+            } else if (e.key === 'r' || e.key === 'R') {
+                e.preventDefault();
+                resetMinesArcade();
+            }
+        });
 
         // Also re-reset Mines total when difficulty changes while idle
         document.querySelectorAll('.play-ai-diff-btn').forEach(btn => {

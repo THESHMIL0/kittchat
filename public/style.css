@@ -14358,6 +14358,32 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 /* 4. Lobby Room Search */
 .lobby-room-search-wrap {
     margin: 0 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    height: 42px;
+    border-radius: 999px;
+    background: var(--input-bg);
+}
+
+#lobby-search-input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    padding: 0 0 0 26px !important;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+#lobby-search-input::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.72;
 }
 
 /* 5. Media Preview Caption Input */
@@ -14554,3 +14580,41 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     border: 2px solid var(--border-color);
     border-radius: 50%;
 }
+
+/* 9. Game Juice Polish (2048 delta pop, Mines win glow) */
+.pai-solo-cur {
+    position: relative;
+}
+
+.pai-score-delta {
+    position: absolute;
+    top: -12px;
+    right: -4px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--accent);
+    pointer-events: none;
+    animation: scoreDeltaRise 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes scoreDeltaRise {
+    0% { opacity: 0; transform: translateY(4px) scale(0.8); }
+    28% { opacity: 1; transform: translateY(-4px) scale(1.08); }
+    100% { opacity: 0; transform: translateY(-18px) scale(0.95); }
+}
+
+.min-cell.is-open.min-n1,
+.min-cell.is-open.min-n2,
+.min-cell.is-open.min-n3,
+.min-cell.is-open.min-n4 {
+    cursor: pointer;
+}
+
+.min-cell.is-win-glow {
+    background: color-mix(in srgb, var(--accent) 12%, transparent) !important;
+}
+
+.min-cell.is-win-flag {
+    color: var(--accent) !important;
+}
+
