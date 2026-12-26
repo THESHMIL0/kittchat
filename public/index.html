@@ -1689,12 +1689,21 @@
                         <div class="clean-theme-segmented" role="group" aria-label="Theme">
                             <button class="theme-card-btn clean-theme-pill" data-theme-val="emerald" title="Green"
                                 type="button" aria-label="Green">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <defs>
+                                        <linearGradient id="settingsLeafGrad" x1="2" y1="2" x2="22" y2="22"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#34d399" />
+                                            <stop offset="50%" stop-color="#10b981" />
+                                            <stop offset="100%" stop-color="#059669" />
+                                        </linearGradient>
+                                    </defs>
                                     <path
-                                        d="M12 2C6.5 2 2 6.5 2 12C2 17.5 6.5 22 12 22C12 17 16 13 21 12C21 6.5 17.5 2 12 2Z"
-                                        fill="#10b981" />
-                                    <path d="M2 12C7 12 11 16 12 21" stroke="#047857" stroke-width="2"
+                                        d="M20.5 3.5C20.5 3.5 13.5 3 8 8.5C3.8 12.7 3.5 18.5 3.5 18.5C3.5 18.5 9.3 18.2 13.5 14C19 8.5 20.5 3.5 20.5 3.5Z"
+                                        fill="url(#settingsLeafGrad)" />
+                                    <path d="M3.5 18.5C7.5 14.5 11.5 11 16.5 7.5" stroke="#047857" stroke-width="2"
                                         stroke-linecap="round" />
+                                    <circle cx="17" cy="7" r="1.2" fill="#ecfdf5" />
                                 </svg>
                             </button>
                             <button class="theme-card-btn clean-theme-pill" data-theme-val="light" title="Light"
