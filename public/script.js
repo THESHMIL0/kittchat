@@ -7387,6 +7387,26 @@ if (lightboxCloseBtn) {
     const RPS_BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
     const RPS_COUNTER = { rock: 'paper', paper: 'scissors', scissors: 'rock' };
 
+    const MEM_STICKERS = [
+        '/stickers/cat-bonk.png',
+        '/stickers/cat-cool.png',
+        '/stickers/cat-huh.png',
+        '/stickers/cat-laugh.png',
+        '/stickers/cat-love.png',
+        '/stickers/cat-scream.png',
+        '/stickers/cat-shock.png',
+        '/stickers/cat-sideeye.png',
+        '/stickers/cat-sip.png',
+        '/stickers/cat-sleep.png',
+        '/stickers/cat-thumbsup.png',
+        '/stickers/cat-vibe.png'
+    ];
+    const SIM_FREQS = [523.25, 659.25, 783.99, 987.77]; // C5, E5, G5, B5
+    const BEST_2048_KEY = 'kittchat_2048_best';
+    const BEST_SIM_KEY = 'kittchat_pulse_best';
+    const readBest = (k) => { try { return Math.max(0, parseInt(localStorage.getItem(k) || '0', 10) || 0); } catch (e) { return 0; } };
+    const saveBest = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) { } };
+
     const state = {
         initialized: false,
         game: 'xox',
@@ -7398,7 +7418,10 @@ if (lightboxCloseBtn) {
         scores: { you: 0, draws: 0, ai: 0 },
         xox: { board: Array(9).fill(''), turn: 'X', status: 'in_progress', winner: null, winLine: [], lastIdx: -1 },
         c4: { board: Array(C4_ROWS * C4_COLS).fill(0), turn: 1, status: 'in_progress', winner: 0, winCells: [], lastIdx: -1 },
-        rps: { you: 0, ai: 0, ties: 0, round: 1, matchOver: false, history: [], youPick: '', aiPick: '', resultText: '', resultTone: '', pulse: 0 }
+        rps: { you: 0, ai: 0, ties: 0, round: 1, matchOver: false, history: [], youPick: '', aiPick: '', resultText: '', resultTone: '', pulse: 0 },
+        mem: { deck: [], flipped: [], matched: {}, known: {}, turn: 'you', you: 0, ai: 0, locked: false, status: 'in_progress', timers: [] },
+        g2048: { board: Array(16).fill(0), score: 0, best: readBest(BEST_2048_KEY), prevBoard: null, prevScore: 0, newIdx: -1, mergedSet: new Set(), wonShown: false, over: false },
+        sim: { seq: [], inputIdx: 0, level: 0, best: readBest(BEST_SIM_KEY), phase: 'idle', timers: [] }
     };
 
     const $ = (id) => document.getElementById(id);
@@ -7408,6 +7431,15 @@ if (lightboxCloseBtn) {
             clearTimeout(state.aiTimer);
             state.aiTimer = null;
         }
+        if (state.mem && state.mem.timers.length) {
+            state.mem.timers.forEach(t => clearTimeout(t));
+            state.mem.timers = [];
+        }
+        if (state.sim && state.sim.timers.length) {
+            state.sim.timers.forEach(t => clearTimeout(t));
+            state.sim.timers = [];
+        }
+        if (state.mem) state.mem.locked = false;
         state.aiThinking = false;
         state.generation++;
     }
@@ -7419,6 +7451,25 @@ if (lightboxCloseBtn) {
         if (y) y.textContent = String(state.scores.you);
         if (d) d.textContent = String(state.scores.draws);
         if (a) a.textContent = String(state.scores.ai);
+        const duo = $('pai-duo-score-group');
+        const solo = $('pai-solo-score-group');
+        const isSolo = state.game === '2048' || state.game === 'sim';
+        if (duo) duo.classList.toggle('hidden', isSolo);
+        if (solo) solo.classList.toggle('hidden', !isSolo);
+        if (isSolo) {
+            const lbl = $('pai-solo-label');
+            const cur = $('pai-solo-score');
+            const bst = $('pai-solo-best');
+            if (state.game === '2048') {
+                if (lbl) lbl.textContent = 'SCORE';
+                if (cur) cur.textContent = String(state.g2048.score);
+                if (bst) bst.textContent = String(state.g2048.best);
+            } else {
+                if (lbl) lbl.textContent = 'LVL';
+                if (cur) cur.textContent = String(state.sim.level);
+                if (bst) bst.textContent = String(state.sim.best);
+            }
+        }
     }
 
     function setStatus(text, tone = '') {
@@ -7992,6 +8043,501 @@ if (lightboxCloseBtn) {
         }, 320);
     }
 
+    // ==========================================
+    // 4. KITTMATCH (4x4 Cat Sticker Memory Duel)
+    // ==========================================
+    function shuffleArr(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+    function rememberMemCard(idx) {
+        const prob = state.difficulty === 'easy' ? 0.25 : (state.difficulty === 'hard' ? 0.95 : 0.58);
+        if (Math.random() > prob) return;
+        const val = state.mem.deck[idx];
+        if (!val) return;
+        if (!state.mem.known[val]) state.mem.known[val] = [];
+        if (!state.mem.known[val].includes(idx)) state.mem.known[val].push(idx);
+    }
+
+    function resetMemArcade() {
+        clearPendingAi();
+        const chosen = shuffleArr(MEM_STICKERS).slice(0, 8);
+        state.mem = {
+            deck: shuffleArr([...chosen, ...chosen]),
+            flipped: [],
+            matched: {},
+            known: {},
+            turn: state.humanFirst ? 'you' : 'ai',
+            you: 0,
+            ai: 0,
+            locked: false,
+            status: 'in_progress',
+            timers: []
+        };
+        const replay = $('play-ai-new-round-btn');
+        if (replay) replay.classList.remove('is-pulse');
+        renderMemArcade();
+        if (state.mem.turn === 'ai') scheduleMemAi();
+    }
+
+    function renderMemArcade() {
+        const grid = $('arcade-mem-grid');
+        if (!grid) return;
+        if (!state.mem.deck.length) { resetMemArcade(); return; }
+        const py = $('mem-pairs-you');
+        const pa = $('mem-pairs-ai');
+        if (py) py.textContent = String(state.mem.you);
+        if (pa) pa.textContent = String(state.mem.ai);
+
+        const m = state.mem;
+        if (m.status === 'over') {
+            if (m.you > m.ai) setStatus('Win', 'win');
+            else if (m.ai > m.you) setStatus('Bot', 'loss');
+            else setStatus('Draw', 'draw');
+        } else {
+            setStatus(m.turn === 'you' ? 'You' : 'Bot', m.turn === 'you' ? '' : 'ai');
+        }
+
+        const catBackSvg = '<svg width="24" height="24" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M12.5 21 L11 11.5 Q11.4 9.8 13.1 11 L19.2 15.8 Z" fill="currentColor"/><path d="M35.5 21 L37 11.5 Q36.6 9.8 34.9 11 L28.8 15.8 Z" fill="currentColor"/><rect x="9" y="16" width="30" height="22" rx="10" fill="currentColor"/></svg>';
+        const deckKey = m.deck.join('|');
+        if (grid.dataset.deckKey !== deckKey || grid.children.length !== m.deck.length) {
+            grid.dataset.deckKey = deckKey;
+            grid.innerHTML = m.deck.map((src, idx) => {
+                const label = src.replace(/^.*\//, '').replace('.png', '').replace('cat-', '');
+                return `<button class="mem-card" data-idx="${idx}" type="button" aria-label="Card ${idx + 1}"><span class="mem-card-face mem-card-back">${catBackSvg}</span><span class="mem-card-face mem-card-front"><img src="${src}" alt="${label}" loading="eager" draggable="false"></span></button>`;
+            }).join('');
+        }
+        // In-place class updates so 3D rotateY flips animate smoothly without flicker or DOM thrashing
+        Array.from(grid.children).forEach((btn, idx) => {
+            const owner = m.matched[idx] || '';
+            const isFlipped = m.flipped.includes(idx);
+            const label = m.deck[idx].replace(/^.*\//, '').replace('.png', '').replace('cat-', '');
+            btn.classList.toggle('is-flipped', isFlipped);
+            btn.classList.toggle('is-matched', !!owner);
+            btn.classList.toggle('matched-you', owner === 'you');
+            btn.classList.toggle('matched-ai', owner === 'ai');
+            btn.setAttribute('aria-label', owner || isFlipped ? label : `Card ${idx + 1}`);
+        });
+    }
+
+    function resolveMemPair() {
+        const m = state.mem;
+        const [a, b] = m.flipped;
+        if (a === undefined || b === undefined) return;
+        const isMatch = m.deck[a] === m.deck[b];
+        const gen = state.generation;
+        if (isMatch) {
+            m.matched[a] = m.turn;
+            m.matched[b] = m.turn;
+            if (m.turn === 'you') m.you++;
+            else m.ai++;
+            m.flipped = [];
+            try { playUiSound('pop'); hapticFeedback('light'); } catch (e) { }
+            const done = Object.keys(m.matched).length === m.deck.length;
+            if (done) {
+                m.status = 'over';
+                m.locked = false;
+                if (m.you > m.ai) { state.scores.you++; try { playUiSound('celebrate'); } catch (e) { } showToast('You won', { type: 'success' }); }
+                else if (m.ai > m.you) { state.scores.ai++; showToast('KittBot won', { type: 'game' }); }
+                else { state.scores.draws++; showToast('Draw', { type: 'game' }); }
+                updateScoresUI();
+                const replay = $('play-ai-new-round-btn');
+                if (replay) replay.classList.add('is-pulse');
+                renderMemArcade();
+                return;
+            }
+            m.locked = false;
+            renderMemArcade();
+            if (m.turn === 'ai') scheduleMemAi();
+        } else {
+            m.locked = true;
+            renderMemArcade();
+            const t = setTimeout(() => {
+                if (gen !== state.generation) return;
+                m.flipped = [];
+                m.turn = m.turn === 'you' ? 'ai' : 'you';
+                m.locked = false;
+                renderMemArcade();
+                if (m.turn === 'ai') scheduleMemAi();
+            }, 720);
+            m.timers.push(t);
+        }
+    }
+
+    function handleMemTap(idx) {
+        const m = state.mem;
+        if (m.status !== 'in_progress' || m.locked || m.turn !== 'you') return;
+        if (m.matched[idx] || m.flipped.includes(idx)) return;
+        try { playUiSound('tap'); hapticFeedback('light'); } catch (e) { }
+        m.flipped.push(idx);
+        rememberMemCard(idx);
+        if (m.flipped.length === 2) {
+            m.locked = true;
+            renderMemArcade();
+            const gen = state.generation;
+            const t = setTimeout(() => {
+                if (gen !== state.generation) return;
+                resolveMemPair();
+            }, 260);
+            m.timers.push(t);
+        } else {
+            renderMemArcade();
+        }
+    }
+
+    function scheduleMemAi() {
+        const m = state.mem;
+        if (m.status !== 'in_progress' || m.turn !== 'ai') return;
+        m.locked = true;
+        const gen = state.generation;
+        const avail = [];
+        for (let i = 0; i < m.deck.length; i++) if (!m.matched[i]) avail.push(i);
+        if (avail.length < 2) { m.locked = false; return; }
+
+        let pick1 = -1, pick2 = -1;
+        // 1. Check known unmatched pair
+        for (const val of Object.keys(m.known)) {
+            const idxs = (m.known[val] || []).filter(i => !m.matched[i]);
+            if (idxs.length >= 2) { pick1 = idxs[0]; pick2 = idxs[1]; break; }
+        }
+        // 2. Otherwise pick unknown card first
+        if (pick1 === -1) {
+            const unknown = avail.filter(i => !(m.known[m.deck[i]] || []).includes(i));
+            const pool = unknown.length ? unknown : avail;
+            pick1 = pool[Math.floor(Math.random() * pool.length)];
+        }
+        const t1 = setTimeout(() => {
+            if (gen !== state.generation) return;
+            m.flipped = [pick1];
+            rememberMemCard(pick1);
+            renderMemArcade();
+            if (pick2 === -1) {
+                const twins = (m.known[m.deck[pick1]] || []).filter(i => i !== pick1 && !m.matched[i]);
+                if (twins.length) pick2 = twins[0];
+                else {
+                    const rest = avail.filter(i => i !== pick1);
+                    pick2 = rest[Math.floor(Math.random() * rest.length)];
+                }
+            }
+            const t2 = setTimeout(() => {
+                if (gen !== state.generation) return;
+                m.flipped.push(pick2);
+                rememberMemCard(pick2);
+                renderMemArcade();
+                const t3 = setTimeout(() => {
+                    if (gen !== state.generation) return;
+                    resolveMemPair();
+                }, 420);
+                m.timers.push(t3);
+            }, 460);
+            m.timers.push(t2);
+        }, 420);
+        m.timers.push(t1);
+    }
+
+    // ==========================================
+    // 5. 2048 (Zen Theme-Matched Slide Puzzle)
+    // ==========================================
+    function spawn2048Tile(g) {
+        const empties = [];
+        for (let i = 0; i < 16; i++) if (g.board[i] === 0) empties.push(i);
+        if (!empties.length) return -1;
+        const idx = empties[Math.floor(Math.random() * empties.length)];
+        g.board[idx] = Math.random() < 0.9 ? 2 : 4;
+        return idx;
+    }
+
+    function has2048Moves(b) {
+        for (let i = 0; i < 16; i++) {
+            if (b[i] === 0) return true;
+            const r = Math.floor(i / 4), c = i % 4;
+            if (c < 3 && b[i] === b[i + 1]) return true;
+            if (r < 3 && b[i] === b[i + 4]) return true;
+        }
+        return false;
+    }
+
+    function reset2048Arcade() {
+        const g = state.g2048;
+        g.board = Array(16).fill(0);
+        g.score = 0;
+        g.prevBoard = null;
+        g.prevScore = 0;
+        g.mergedSet = new Set();
+        g.wonShown = false;
+        g.over = false;
+        spawn2048Tile(g);
+        g.newIdx = spawn2048Tile(g);
+        const replay = $('play-ai-new-round-btn');
+        if (replay) replay.classList.remove('is-pulse');
+        render2048Arcade();
+    }
+
+    function slide2048Line(line) {
+        const vals = line.filter(v => v !== 0);
+        const out = [];
+        const mergedPos = [];
+        let gained = 0;
+        for (let i = 0; i < vals.length; i++) {
+            if (i + 1 < vals.length && vals[i] === vals[i + 1]) {
+                const v = vals[i] * 2;
+                out.push(v);
+                mergedPos.push(out.length - 1);
+                gained += v;
+                i++;
+            } else {
+                out.push(vals[i]);
+            }
+        }
+        while (out.length < 4) out.push(0);
+        return { out, mergedPos, gained };
+    }
+
+    function move2048(dir) {
+        const g = state.g2048;
+        if (g.over) return;
+        const before = g.board.slice();
+        const prevScore = g.score;
+        const next = g.board.slice();
+        const mergedSet = new Set();
+        let gained = 0;
+        let changed = false;
+
+        for (let i = 0; i < 4; i++) {
+            let idxs;
+            if (dir === 'left') idxs = [i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 3];
+            else if (dir === 'right') idxs = [i * 4 + 3, i * 4 + 2, i * 4 + 1, i * 4];
+            else if (dir === 'up') idxs = [i, i + 4, i + 8, i + 12];
+            else idxs = [i + 12, i + 8, i + 4, i];
+
+            const line = idxs.map(k => before[k]);
+            const res = slide2048Line(line);
+            gained += res.gained;
+            res.mergedPos.forEach(p => mergedSet.add(idxs[p]));
+            for (let k = 0; k < 4; k++) {
+                if (next[idxs[k]] !== res.out[k]) changed = true;
+                next[idxs[k]] = res.out[k];
+            }
+        }
+        if (!changed) return;
+
+        g.prevBoard = before;
+        g.prevScore = prevScore;
+        g.board = next;
+        g.score += gained;
+        g.mergedSet = mergedSet;
+        if (g.score > g.best) {
+            g.best = g.score;
+            saveBest(BEST_2048_KEY, g.best);
+        }
+        g.newIdx = spawn2048Tile(g);
+        try {
+            if (gained > 0) playUiSound('pop');
+            hapticFeedback('light');
+        } catch (e) { }
+
+        if (!g.wonShown && g.board.some(v => v >= 2048)) {
+            g.wonShown = true;
+            try { playUiSound('celebrate'); } catch (e) { }
+            showToast('2048!', { type: 'success' });
+        }
+        if (!has2048Moves(g.board)) {
+            g.over = true;
+            const replay = $('play-ai-new-round-btn');
+            if (replay) replay.classList.add('is-pulse');
+            showToast('Game over', { type: 'game' });
+        }
+        render2048Arcade();
+    }
+
+    function undo2048() {
+        const g = state.g2048;
+        if (!g.prevBoard) return;
+        g.board = g.prevBoard;
+        g.score = g.prevScore;
+        g.prevBoard = null;
+        g.over = false;
+        g.newIdx = -1;
+        g.mergedSet = new Set();
+        const replay = $('play-ai-new-round-btn');
+        if (replay) replay.classList.remove('is-pulse');
+        try { playUiSound('tap'); hapticFeedback('light'); } catch (e) { }
+        render2048Arcade();
+    }
+
+    function render2048Arcade() {
+        const grid = $('arcade-2048-grid');
+        if (!grid) return;
+        const g = state.g2048;
+        if (g.board.every(v => v === 0)) { reset2048Arcade(); return; }
+        const undoBtn = $('play-ai-undo-btn');
+        if (undoBtn) undoBtn.disabled = !g.prevBoard;
+        setStatus(g.over ? 'Over' : '2048', g.over ? 'loss' : '');
+        updateScoresUI();
+
+        grid.innerHTML = g.board.map((v, idx) => {
+            if (!v) return '<div class="g2048-cell"></div>';
+            const cls = ['g2048-cell', v >= 2048 ? 'g2048-vhi' : `g2048-v${v}`];
+            if (v >= 10000) cls.push('len-5');
+            else if (v >= 1000) cls.push('len-4');
+            else if (v >= 100) cls.push('len-3');
+            if (idx === g.newIdx) cls.push('is-new');
+            else if (g.mergedSet && g.mergedSet.has(idx)) cls.push('is-merged');
+            return `<div class="${cls.join(' ')}">${v}</div>`;
+        }).join('');
+    }
+
+    // ==========================================
+    // 6. PULSE (Harmonic 4-Pad Sequence Memory)
+    // ==========================================
+    function playSimTone(padIdx, durationMs = 280, isError = false) {
+        if (toggleSoundEffects && !toggleSoundEffects.checked) return;
+        try {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) audioCtx = new AudioContextClass();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = isError ? 'sawtooth' : 'triangle';
+            osc.frequency.setValueAtTime(isError ? 175 : (SIM_FREQS[padIdx] || 523.25), now);
+            const dur = durationMs / 1000;
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(isError ? 0.1 : 0.14, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+        } catch (e) { }
+    }
+
+    function flashSimPad(padIdx, ms = 260) {
+        const pad = document.querySelector(`.sim-pad[data-pad="${padIdx}"]`);
+        if (!pad) return;
+        pad.classList.add('is-lit');
+        playSimTone(padIdx, ms);
+        const t = setTimeout(() => pad.classList.remove('is-lit'), ms);
+        state.sim.timers.push(t);
+    }
+
+    function renderSimUI() {
+        const s = state.sim;
+        const playIcon = $('sim-play-icon');
+        const badge = $('sim-level-badge');
+        const showPlay = s.phase === 'idle' || s.phase === 'over';
+        if (playIcon) playIcon.classList.toggle('hidden', !showPlay);
+        if (badge) {
+            badge.classList.toggle('hidden', showPlay);
+            badge.textContent = String(Math.max(1, s.level));
+        }
+        if (s.phase === 'idle') setStatus('Play', '');
+        else if (s.phase === 'playing') setStatus('Watch', 'ai');
+        else if (s.phase === 'input') setStatus('Go', 'win');
+        else setStatus('Over', 'loss');
+        updateScoresUI();
+    }
+
+    function resetSimArcade() {
+        clearPendingAi();
+        state.sim.seq = [];
+        state.sim.inputIdx = 0;
+        state.sim.level = 0;
+        state.sim.phase = 'idle';
+        document.querySelectorAll('.sim-pad').forEach(p => p.classList.remove('is-lit'));
+        const grid = $('arcade-sim-grid');
+        if (grid) grid.classList.remove('is-error');
+        const replay = $('play-ai-new-round-btn');
+        if (replay) replay.classList.remove('is-pulse');
+        renderSimUI();
+    }
+
+    function startSimGame() {
+        resetSimArcade();
+        state.sim.level = 1;
+        state.sim.seq = [Math.floor(Math.random() * 4)];
+        playSimSequence();
+    }
+
+    function playSimSequence() {
+        const s = state.sim;
+        s.phase = 'playing';
+        s.inputIdx = 0;
+        renderSimUI();
+        const gen = state.generation;
+        const litMs = state.difficulty === 'easy' ? 540 : (state.difficulty === 'hard' ? 270 : 400);
+        const gapMs = state.difficulty === 'easy' ? 210 : (state.difficulty === 'hard' ? 110 : 155);
+        const step = litMs + gapMs;
+
+        s.seq.forEach((pad, i) => {
+            const t = setTimeout(() => {
+                if (gen !== state.generation) return;
+                flashSimPad(pad, litMs);
+            }, 260 + i * step);
+            s.timers.push(t);
+        });
+        const doneT = setTimeout(() => {
+            if (gen !== state.generation) return;
+            s.phase = 'input';
+            renderSimUI();
+        }, 260 + s.seq.length * step + 80);
+        s.timers.push(doneT);
+    }
+
+    function handleSimPadTap(padIdx) {
+        const s = state.sim;
+        if (s.phase === 'idle' || s.phase === 'over') {
+            startSimGame();
+            return;
+        }
+        if (s.phase !== 'input') return;
+        flashSimPad(padIdx, 200);
+        try { hapticFeedback('light'); } catch (e) { }
+
+        if (padIdx !== s.seq[s.inputIdx]) {
+            s.phase = 'over';
+            playSimTone(padIdx, 360, true);
+            const grid = $('arcade-sim-grid');
+            if (grid) {
+                grid.classList.remove('is-error');
+                void grid.offsetWidth;
+                grid.classList.add('is-error');
+            }
+            const replay = $('play-ai-new-round-btn');
+            if (replay) replay.classList.add('is-pulse');
+            try { hapticFeedback('heavy'); } catch (e) { }
+            showToast(`Level ${s.level}`, { type: 'game' });
+            renderSimUI();
+            return;
+        }
+
+        s.inputIdx++;
+        if (s.inputIdx >= s.seq.length) {
+            if (s.level > s.best) {
+                s.best = s.level;
+                saveBest(BEST_SIM_KEY, s.best);
+            }
+            s.level++;
+            s.seq.push(Math.floor(Math.random() * 4));
+            s.phase = 'playing';
+            renderSimUI();
+            const gen = state.generation;
+            const t = setTimeout(() => {
+                if (gen !== state.generation) return;
+                playSimSequence();
+            }, 560);
+            s.timers.push(t);
+        }
+    }
+
     function switchArcadeGame(gameKey) {
         clearPendingAi();
         state.game = gameKey;
@@ -8000,21 +8546,37 @@ if (lightboxCloseBtn) {
             btn.classList.toggle('active', active);
             btn.setAttribute('aria-selected', active ? 'true' : 'false');
         });
-        const xView = $('arcade-xox-view');
-        const c4View = $('arcade-c4-view');
-        const rpsView = $('arcade-rps-view');
-        const starterBtn = $('play-ai-starter-btn');
-        if (xView) xView.classList.toggle('hidden', gameKey !== 'xox');
-        if (c4View) c4View.classList.toggle('hidden', gameKey !== 'c4');
-        if (rpsView) rpsView.classList.toggle('hidden', gameKey !== 'rps');
-        if (starterBtn) {
-            starterBtn.classList.remove('hidden');
-            starterBtn.classList.toggle('invisible-slot', gameKey === 'rps');
-        }
+        const views = {
+            xox: $('arcade-xox-view'),
+            c4: $('arcade-c4-view'),
+            rps: $('arcade-rps-view'),
+            mem: $('arcade-mem-view'),
+            '2048': $('arcade-2048-view'),
+            sim: $('arcade-sim-view')
+        };
+        Object.keys(views).forEach(k => { if (views[k]) views[k].classList.toggle('hidden', k !== gameKey); });
 
+        const diffWrap = document.querySelector('.play-ai-diff-pills');
+        const starterBtn = $('play-ai-starter-btn');
+        const undoBtn = $('play-ai-undo-btn');
+        const replay = $('play-ai-new-round-btn');
+        if (replay) replay.classList.remove('is-pulse');
+
+        if (diffWrap) diffWrap.classList.toggle('invisible-slot', gameKey === '2048');
+        if (starterBtn) {
+            const showStarter = gameKey === 'xox' || gameKey === 'c4' || gameKey === 'mem';
+            starterBtn.classList.toggle('hidden', gameKey === '2048');
+            starterBtn.classList.toggle('invisible-slot', !showStarter);
+        }
+        if (undoBtn) undoBtn.classList.toggle('hidden', gameKey !== '2048');
+
+        updateScoresUI();
         if (gameKey === 'xox') renderXoxArcade();
         else if (gameKey === 'c4') renderC4Arcade();
-        else renderRpsArcade();
+        else if (gameKey === 'rps') renderRpsArcade();
+        else if (gameKey === 'mem') renderMemArcade();
+        else if (gameKey === '2048') render2048Arcade();
+        else if (gameKey === 'sim') renderSimUI();
     }
 
     window.initPlayWithAiArcade = function initPlayWithAiArcade() {
@@ -8049,8 +8611,12 @@ if (lightboxCloseBtn) {
                 starterBtn.classList.toggle('ai-first', !state.humanFirst);
                 if (state.game === 'xox') resetXoxArcade();
                 else if (state.game === 'c4') resetC4Arcade();
+                else if (state.game === 'mem') resetMemArcade();
             });
         }
+
+        const undoBtn = $('play-ai-undo-btn');
+        if (undoBtn) undoBtn.addEventListener('click', () => undo2048());
 
         const newRoundBtn = $('play-ai-new-round-btn');
         if (newRoundBtn) {
@@ -8058,7 +8624,10 @@ if (lightboxCloseBtn) {
                 hapticFeedback('light');
                 if (state.game === 'xox') resetXoxArcade();
                 else if (state.game === 'c4') resetC4Arcade();
-                else resetRpsArcade(true);
+                else if (state.game === 'rps') resetRpsArcade(true);
+                else if (state.game === 'mem') resetMemArcade();
+                else if (state.game === '2048') reset2048Arcade();
+                else if (state.game === 'sim') startSimGame();
             });
         }
 
@@ -8066,11 +8635,22 @@ if (lightboxCloseBtn) {
         if (resetScoresBtn) {
             resetScoresBtn.addEventListener('click', () => {
                 hapticFeedback('medium');
-                state.scores = { you: 0, draws: 0, ai: 0 };
+                if (state.game === '2048') {
+                    state.g2048.best = 0;
+                    saveBest(BEST_2048_KEY, 0);
+                    reset2048Arcade();
+                } else if (state.game === 'sim') {
+                    state.sim.best = 0;
+                    saveBest(BEST_SIM_KEY, 0);
+                    resetSimArcade();
+                } else {
+                    state.scores = { you: 0, draws: 0, ai: 0 };
+                    resetXoxArcade();
+                    resetC4Arcade();
+                    resetRpsArcade(false);
+                    resetMemArcade();
+                }
                 updateScoresUI();
-                resetXoxArcade();
-                resetC4Arcade();
-                resetRpsArcade(false);
                 switchArcadeGame(state.game);
                 showToast('Reset', { type: 'game' });
             });
@@ -8099,6 +8679,63 @@ if (lightboxCloseBtn) {
         document.querySelectorAll('.rps-choice-btn').forEach(btn => {
             btn.addEventListener('click', () => handleRpsChoice(btn.dataset.move));
         });
+
+        // 4. KittMatch card taps
+        const memGrid = $('arcade-mem-grid');
+        if (memGrid) {
+            memGrid.addEventListener('click', (e) => {
+                const card = e.target.closest('.mem-card');
+                if (!card) return;
+                const idx = parseInt(card.dataset.idx, 10);
+                if (!isNaN(idx)) handleMemTap(idx);
+            });
+        }
+
+        // 5. 2048 pointer swipe + keyboard arrows/WASD
+        const g2048Grid = $('arcade-2048-grid');
+        if (g2048Grid) {
+            let sx = 0, sy = 0, tracking = false;
+            g2048Grid.addEventListener('pointerdown', (e) => {
+                sx = e.clientX; sy = e.clientY; tracking = true;
+            });
+            const endSwipe = (e) => {
+                if (!tracking) return;
+                tracking = false;
+                const dx = e.clientX - sx, dy = e.clientY - sy;
+                if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+                if (Math.abs(dx) > Math.abs(dy)) move2048(dx > 0 ? 'right' : 'left');
+                else move2048(dy > 0 ? 'down' : 'up');
+            };
+            g2048Grid.addEventListener('pointerup', endSwipe);
+            g2048Grid.addEventListener('pointercancel', () => { tracking = false; });
+        }
+        document.addEventListener('keydown', (e) => {
+            if (state.game !== '2048') return;
+            const panel = $('play-ai-panel');
+            if (!panel || panel.classList.contains('hidden')) return;
+            const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            const map = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' };
+            const dir = map[e.key];
+            if (dir) { e.preventDefault(); move2048(dir); }
+        });
+
+        // 6. Pulse pads + center start orb
+        const simGrid = $('arcade-sim-grid');
+        if (simGrid) {
+            simGrid.addEventListener('click', (e) => {
+                const pad = e.target.closest('.sim-pad');
+                if (!pad) return;
+                const idx = parseInt(pad.dataset.pad, 10);
+                if (!isNaN(idx)) handleSimPadTap(idx);
+            });
+        }
+        const simCenter = $('sim-center-btn');
+        if (simCenter) {
+            simCenter.addEventListener('click', () => {
+                if (state.sim.phase === 'idle' || state.sim.phase === 'over') startSimGame();
+            });
+        }
 
         updateScoresUI();
         renderXoxArcade();

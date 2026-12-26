@@ -11776,3 +11776,373 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     box-shadow: none !important;
 }
 
+/* ====================================
+   6-GAME ARCADE: KITTMATCH, 2048 & PULSE
+==================================== */
+.play-ai-game-tabs {
+    gap: 8px !important;
+    flex-wrap: nowrap !important;
+    max-width: 100% !important;
+}
+
+.play-ai-game-pill {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 15px !important;
+}
+
+.play-ai-micro-bar .pai-ghost-icon-btn {
+    justify-self: end;
+}
+
+.pai-micro-lbl {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    opacity: 0.55;
+    color: var(--text-secondary);
+}
+
+#play-ai-undo-btn:disabled {
+    opacity: 0.28;
+    cursor: default;
+}
+
+/* 4. KittMatch (4x4 Cat Sticker Memory Duel) */
+.mem-score-pips {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.mem-side {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mem-side-you { color: #059669; }
+.mem-side-ai { color: #f43f5e; }
+[data-theme="dark"] .mem-side-you { color: #34d399; }
+[data-theme="dark"] .mem-side-ai { color: #fb7185; }
+
+.mem-ai-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #f43f5e;
+    box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.18);
+    display: inline-block;
+}
+
+.arcade-mem-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 9px;
+    width: 296px;
+    height: 296px;
+    margin: 0 auto;
+    perspective: 720px;
+}
+
+.mem-card {
+    position: relative;
+    border: none;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 0.34s cubic-bezier(0.34, 1.4, 0.64, 1);
+    border-radius: 16px;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.mem-card:active:not(.is-flipped):not(.is-matched) {
+    transform: scale(0.92);
+}
+
+.mem-card.is-flipped,
+.mem-card.is-matched {
+    transform: rotateY(180deg);
+}
+
+.mem-card-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.mem-card-back {
+    background: var(--input-bg);
+    color: var(--text-secondary);
+    transition: background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mem-card-back svg {
+    opacity: 0.22;
+}
+
+.mem-card:hover:not(.is-flipped):not(.is-matched) .mem-card-back {
+    box-shadow: inset 0 0 0 1.5px var(--border-color);
+}
+
+.mem-card-front {
+    transform: rotateY(180deg);
+    background: var(--header-card-bg);
+    padding: 7px;
+    box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="dark"] .mem-card-front {
+    background: #18181b;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.mem-card-front img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+}
+
+.mem-card.matched-you .mem-card-front {
+    box-shadow: inset 0 0 0 2.5px #10b981;
+}
+
+.mem-card.matched-ai .mem-card-front {
+    box-shadow: inset 0 0 0 2.5px #f43f5e;
+}
+
+/* 5. 2048 (Zen Theme-Matched Slide Puzzle) */
+.arcade-2048-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: 9px;
+    width: 296px;
+    height: 296px;
+    padding: 10px;
+    margin: 0 auto;
+    border-radius: 24px;
+    background: var(--input-bg);
+    touch-action: none;
+    user-select: none;
+    outline: none;
+}
+
+.g2048-cell {
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    font-size: 22px;
+    background: rgba(128, 128, 128, 0.08);
+    color: transparent;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+[data-theme="dark"] .g2048-cell {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.g2048-cell.is-new {
+    animation: g2048Pop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.g2048-cell.is-merged {
+    animation: g2048Merge 0.22s cubic-bezier(0.34, 1.6, 0.64, 1);
+}
+
+.g2048-cell.len-3 { font-size: 19px; }
+.g2048-cell.len-4 { font-size: 16px; }
+.g2048-cell.len-5 { font-size: 13.5px; }
+
+@keyframes g2048Pop {
+    0% { transform: scale(0.45); opacity: 0.4; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes g2048Merge {
+    0% { transform: scale(0.92); }
+    55% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+
+/* Theme-harmonized 2048 tile palettes */
+/* Emerald (default) */
+[data-theme="emerald"] .g2048-v2    { background: #dcfce7; color: #064e3b; }
+[data-theme="emerald"] .g2048-v4    { background: #bbf7d0; color: #064e3b; }
+[data-theme="emerald"] .g2048-v8    { background: #6ee7b7; color: #064e3b; }
+[data-theme="emerald"] .g2048-v16   { background: #34d399; color: #052e16; }
+[data-theme="emerald"] .g2048-v32   { background: #10b981; color: #ffffff; }
+[data-theme="emerald"] .g2048-v64   { background: #059669; color: #ffffff; }
+[data-theme="emerald"] .g2048-v128  { background: #047857; color: #ffffff; }
+[data-theme="emerald"] .g2048-v256  { background: #065f46; color: #ecfdf5; }
+[data-theme="emerald"] .g2048-v512  { background: #064e3b; color: #6ee7b7; }
+[data-theme="emerald"] .g2048-v1024 { background: #0f766e; color: #ffffff; }
+[data-theme="emerald"] .g2048-v2048,
+[data-theme="emerald"] .g2048-vhi   { background: #09090b; color: #34d399; }
+
+/* Light (no data-theme) */
+.g2048-v2    { background: #e2e8f0; color: #0f172a; }
+.g2048-v4    { background: #cbd5e1; color: #0f172a; }
+.g2048-v8    { background: #bae6fd; color: #0c4a6e; }
+.g2048-v16   { background: #7dd3fc; color: #0c4a6e; }
+.g2048-v32   { background: #38bdf8; color: #ffffff; }
+.g2048-v64   { background: #0ea5e9; color: #ffffff; }
+.g2048-v128  { background: #2563eb; color: #ffffff; }
+.g2048-v256  { background: #4f46e5; color: #ffffff; }
+.g2048-v512  { background: #4338ca; color: #ffffff; }
+.g2048-v1024 { background: #312e81; color: #e0e7ff; }
+.g2048-v2048,
+.g2048-vhi   { background: #0f172a; color: #38bdf8; }
+
+/* Dark */
+[data-theme="dark"] .g2048-v2    { background: #27272a; color: #e4e4e7; }
+[data-theme="dark"] .g2048-v4    { background: #3f3f46; color: #fafafa; }
+[data-theme="dark"] .g2048-v8    { background: #134e4a; color: #99f6e4; }
+[data-theme="dark"] .g2048-v16   { background: #065f46; color: #d1fae5; }
+[data-theme="dark"] .g2048-v32   { background: #047857; color: #ffffff; }
+[data-theme="dark"] .g2048-v64   { background: #059669; color: #ffffff; }
+[data-theme="dark"] .g2048-v128  { background: #10b981; color: #052e16; }
+[data-theme="dark"] .g2048-v256  { background: #34d399; color: #052e16; }
+[data-theme="dark"] .g2048-v512  { background: #6ee7b7; color: #064e3b; }
+[data-theme="dark"] .g2048-v1024 { background: #e4e4e7; color: #09090b; }
+[data-theme="dark"] .g2048-v2048,
+[data-theme="dark"] .g2048-vhi   { background: #ffffff; color: #09090b; }
+
+/* Pink */
+[data-theme="pink"] .g2048-v2    { background: #ffd3e1; color: #881337; }
+[data-theme="pink"] .g2048-v4    { background: #fecdd3; color: #881337; }
+[data-theme="pink"] .g2048-v8    { background: #fda4af; color: #881337; }
+[data-theme="pink"] .g2048-v16   { background: #fb7185; color: #ffffff; }
+[data-theme="pink"] .g2048-v32   { background: #f43f5e; color: #ffffff; }
+[data-theme="pink"] .g2048-v64   { background: #e11d48; color: #ffffff; }
+[data-theme="pink"] .g2048-v128  { background: #be123c; color: #ffffff; }
+[data-theme="pink"] .g2048-v256  { background: #9f1239; color: #ffe4e6; }
+[data-theme="pink"] .g2048-v512  { background: #881337; color: #fda4af; }
+[data-theme="pink"] .g2048-v1024 { background: #500724; color: #fda4af; }
+[data-theme="pink"] .g2048-v2048,
+[data-theme="pink"] .g2048-vhi   { background: #1f0a14; color: #fb7185; }
+
+/* 6. Pulse (Sculptural 4-Pad Sequence Memory) */
+.arcade-sim-wrap {
+    position: relative;
+    width: 268px;
+    height: 268px;
+    margin: 12px auto 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.arcade-sim-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 12px;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.25s ease;
+}
+
+.arcade-sim-grid.is-error {
+    animation: simShake 0.34s ease;
+}
+
+@keyframes simShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-7px); }
+    55% { transform: translateX(7px); }
+    80% { transform: translateX(-4px); }
+}
+
+.sim-pad {
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    opacity: 0.38;
+    transition: opacity 0.14s ease, transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.sim-pad-0 { border-radius: 128px 24px 24px 24px; background: #10b981; }
+.sim-pad-1 { border-radius: 24px 128px 24px 24px; background: #f43f5e; }
+.sim-pad-2 { border-radius: 24px 24px 24px 128px; background: #f59e0b; }
+.sim-pad-3 { border-radius: 24px 24px 128px 24px; background: #6366f1; }
+
+.sim-pad.is-lit,
+.sim-pad:active:not(:disabled) {
+    opacity: 1;
+    transform: scale(0.96);
+}
+
+.sim-pad-0.is-lit { box-shadow: 0 0 30px rgba(16, 185, 129, 0.68); }
+.sim-pad-1.is-lit { box-shadow: 0 0 30px rgba(244, 63, 94, 0.68); }
+.sim-pad-2.is-lit { box-shadow: 0 0 30px rgba(245, 158, 11, 0.68); }
+.sim-pad-3.is-lit { box-shadow: 0 0 30px rgba(99, 102, 241, 0.68); }
+
+.sim-center-btn {
+    position: absolute;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 6px solid var(--bg-screen);
+    background: var(--header-card-bg);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, color 0.18s ease;
+}
+
+[data-theme="dark"] .sim-center-btn {
+    background: #18181b;
+    color: #ffffff;
+}
+
+.sim-center-btn:hover {
+    transform: scale(1.06);
+}
+
+.sim-center-btn:active {
+    transform: scale(0.92);
+}
+
+.sim-center-btn svg {
+    margin-left: 2px;
+}
+
+.sim-level-badge {
+    font-size: 22px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+}
+
+.play-ai-replay-orb.is-pulse {
+    animation: replayPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes replayPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.09); }
+}
+

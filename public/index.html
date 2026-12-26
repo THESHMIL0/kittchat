@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.14">
+    <link rel="stylesheet" href="style.css?v=6.15">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -337,9 +337,9 @@
 
             <!-- Play with AI — Clean Minimal Icon-First Arcade -->
             <div id="play-ai-panel" class="lobby-tab-panel play-ai-panel hidden">
-                <!-- Floating Minimal Scoreline (No Cards) -->
+                <!-- Floating Minimal Scoreline (Positioned neatly below board) -->
                 <div class="play-ai-scorebar" aria-label="Game Scoreboard">
-                    <div class="pai-score-group" title="You vs KittBot">
+                    <div id="pai-duo-score-group" class="pai-score-group" title="You vs KittBot">
                         <span class="pai-score-item pai-you" title="You">
                             <span class="pai-dot dot-you"></span>
                             <span id="play-ai-score-you" class="pai-num">0</span>
@@ -367,6 +367,19 @@
                             <span id="play-ai-score-ai" class="pai-num">0</span>
                         </span>
                     </div>
+                    <div id="pai-solo-score-group" class="pai-score-group hidden" aria-label="Score and Best">
+                        <span class="pai-score-item pai-solo-cur" title="Score">
+                            <span id="pai-solo-label" class="pai-micro-lbl">SCORE</span>
+                            <span id="pai-solo-score" class="pai-num">0</span>
+                        </span>
+                        <span class="pai-sep" aria-hidden="true">·</span>
+                        <span class="pai-score-item pai-solo-best" title="Best">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                            </svg>
+                            <span id="pai-solo-best" class="pai-num">0</span>
+                        </span>
+                    </div>
                     <button id="play-ai-reset-scores-btn" class="pai-ghost-icon-btn" type="button"
                         title="Reset scores" aria-label="Reset scores">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -376,10 +389,10 @@
                     </button>
                 </div>
 
-                <!-- Icon-Only Game Switcher (Pure Custom Logos) -->
+                <!-- Icon-Only Game Switcher (Pure Custom Logos — 6 Games) -->
                 <div class="play-ai-game-tabs" role="tablist" aria-label="Choose AI Game">
                     <button class="play-ai-game-pill active" data-game="xox" type="button" role="tab" aria-selected="true" title="Tic-Tac-Toe" aria-label="Tic-Tac-Toe">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <line x1="9" y1="4" x2="9" y2="20"></line>
                             <line x1="15" y1="4" x2="15" y2="20"></line>
                             <line x1="4" y1="9" x2="20" y2="9"></line>
@@ -387,24 +400,47 @@
                         </svg>
                     </button>
                     <button class="play-ai-game-pill" data-game="c4" type="button" role="tab" aria-selected="false" title="Connect 4" aria-label="Connect 4">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <circle cx="6.5" cy="7" r="2.6" stroke="currentColor" stroke-width="2"></circle>
-                            <circle cx="12" cy="7" r="2.6" stroke="currentColor" stroke-width="2"></circle>
-                            <circle cx="17.5" cy="7" r="2.6" fill="currentColor" opacity="0.4"></circle>
-                            <circle cx="6.5" cy="12.5" r="2.6" fill="currentColor" opacity="0.4"></circle>
-                            <circle cx="12" cy="12.5" r="2.6" fill="currentColor"></circle>
-                            <circle cx="17.5" cy="12.5" r="2.6" stroke="currentColor" stroke-width="2"></circle>
-                            <circle cx="6.5" cy="18" r="2.6" fill="currentColor"></circle>
-                            <circle cx="12" cy="18" r="2.6" fill="currentColor" opacity="0.4"></circle>
-                            <circle cx="17.5" cy="18" r="2.6" fill="currentColor"></circle>
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="6.5" cy="7" r="2.5" stroke="currentColor" stroke-width="2"></circle>
+                            <circle cx="12" cy="7" r="2.5" stroke="currentColor" stroke-width="2"></circle>
+                            <circle cx="17.5" cy="7" r="2.5" fill="currentColor" opacity="0.4"></circle>
+                            <circle cx="6.5" cy="12.5" r="2.5" fill="currentColor" opacity="0.4"></circle>
+                            <circle cx="12" cy="12.5" r="2.5" fill="currentColor"></circle>
+                            <circle cx="17.5" cy="12.5" r="2.5" stroke="currentColor" stroke-width="2"></circle>
+                            <circle cx="6.5" cy="18" r="2.5" fill="currentColor"></circle>
+                            <circle cx="12" cy="18" r="2.5" fill="currentColor" opacity="0.4"></circle>
+                            <circle cx="17.5" cy="18" r="2.5" fill="currentColor"></circle>
                         </svg>
                     </button>
                     <button class="play-ai-game-pill" data-game="rps" type="button" role="tab" aria-selected="false" title="Rock Paper Scissors" aria-label="Rock Paper Scissors">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="6.5" cy="7" r="2.5"></circle>
                             <circle cx="6.5" cy="17" r="2.5"></circle>
                             <line x1="8.6" y1="8.6" x2="19.5" y2="18.5"></line>
                             <line x1="8.6" y1="15.4" x2="19.5" y2="5.5"></line>
+                        </svg>
+                    </button>
+                    <button class="play-ai-game-pill" data-game="mem" type="button" role="tab" aria-selected="false" title="KittMatch" aria-label="KittMatch Memory">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="4" y="5" width="11" height="14" rx="2.5"></rect>
+                            <path d="M9 5V4.5A2 2 0 0 1 11 2.5h6.5a2.5 2.5 0 0 1 2.5 2.5v11a2 2 0 0 1-2 2H15" opacity="0.65"></path>
+                            <circle cx="9.5" cy="12" r="1.4" fill="currentColor" stroke="none"></circle>
+                        </svg>
+                    </button>
+                    <button class="play-ai-game-pill" data-game="2048" type="button" role="tab" aria-selected="false" title="2048" aria-label="2048 Slide">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2" fill="currentColor" opacity="0.35"></rect>
+                            <rect x="13" y="3.5" width="7.5" height="7.5" rx="2.2" fill="currentColor"></rect>
+                            <rect x="3.5" y="13" width="7.5" height="7.5" rx="2.2" fill="currentColor" opacity="0.72"></rect>
+                            <rect x="13" y="13" width="7.5" height="7.5" rx="2.2" stroke="currentColor" stroke-width="1.9"></rect>
+                        </svg>
+                    </button>
+                    <button class="play-ai-game-pill" data-game="sim" type="button" role="tab" aria-selected="false" title="Pulse" aria-label="Pulse Sequence">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M11 4a7 7 0 0 0-7 7h5.2a1.8 1.8 0 0 1 1.8-1.8V4Z" fill="currentColor"></path>
+                            <path d="M13 4v5.2a1.8 1.8 0 0 1 1.8 1.8H20a7 7 0 0 0-7-7Z" fill="currentColor" opacity="0.45"></path>
+                            <path d="M4 13a7 7 0 0 0 7 7v-5.2A1.8 1.8 0 0 1 9.2 13H4Z" fill="currentColor" opacity="0.65"></path>
+                            <path d="M14.8 13A1.8 1.8 0 0 1 13 14.8V20a7 7 0 0 0 7-7h-5.2Z" fill="currentColor"></path>
                         </svg>
                     </button>
                 </div>
@@ -433,6 +469,13 @@
                                 <path d="M3 11v-1a4 4 0 0 1 4-4h14"></path>
                                 <polyline points="7 22 3 18 7 14"></polyline>
                                 <path d="M21 13v1a4 4 0 0 1-4 4H3"></path>
+                            </svg>
+                        </button>
+                        <button id="play-ai-undo-btn" class="pai-ghost-icon-btn hidden" type="button"
+                            title="Undo" aria-label="Undo last move" disabled>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 7v6h6"></path>
+                                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
                             </svg>
                         </button>
                     </div>
@@ -498,6 +541,45 @@
                                         <line x1="8.7" y1="8.7" x2="19.5" y2="18.5"/>
                                         <line x1="8.7" y1="15.3" x2="19.5" y2="5.5"/>
                                     </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 4. KittMatch — 4x4 Cat Sticker Memory Duel vs KittBot -->
+                        <div id="arcade-mem-view" class="arcade-game-view hidden">
+                            <div class="mem-score-pips" aria-label="Pairs score">
+                                <span class="mem-side mem-side-you">
+                                    <span class="pai-dot dot-you"></span>
+                                    <span id="mem-pairs-you">0</span>
+                                </span>
+                                <span class="rps-pip-sep" aria-hidden="true">·</span>
+                                <span class="mem-side mem-side-ai">
+                                    <span id="mem-pairs-ai">0</span>
+                                    <span class="mem-ai-dot"></span>
+                                </span>
+                            </div>
+                            <div id="arcade-mem-grid" class="arcade-mem-grid" role="grid" aria-label="Memory Match Board"></div>
+                        </div>
+
+                        <!-- 5. 2048 — Zen Theme-Matched Slide Puzzle -->
+                        <div id="arcade-2048-view" class="arcade-game-view hidden">
+                            <div id="arcade-2048-grid" class="arcade-2048-grid" role="grid" aria-label="2048 Board" tabindex="0"></div>
+                        </div>
+
+                        <!-- 6. Pulse — Harmonic 4-Pad Sequence Memory -->
+                        <div id="arcade-sim-view" class="arcade-game-view hidden">
+                            <div class="arcade-sim-wrap">
+                                <div id="arcade-sim-grid" class="arcade-sim-grid" role="group" aria-label="Pulse Pads">
+                                    <button class="sim-pad sim-pad-0" data-pad="0" type="button" aria-label="Pad 1"></button>
+                                    <button class="sim-pad sim-pad-1" data-pad="1" type="button" aria-label="Pad 2"></button>
+                                    <button class="sim-pad sim-pad-2" data-pad="2" type="button" aria-label="Pad 3"></button>
+                                    <button class="sim-pad sim-pad-3" data-pad="3" type="button" aria-label="Pad 4"></button>
+                                </div>
+                                <button id="sim-center-btn" class="sim-center-btn" type="button" title="Start" aria-label="Start Pulse">
+                                    <svg id="sim-play-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                        <polygon points="7 4 20 12 7 20 7 4"></polygon>
+                                    </svg>
+                                    <span id="sim-level-badge" class="sim-level-badge hidden">1</span>
                                 </button>
                             </div>
                         </div>
@@ -2433,7 +2515,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=6.3" defer></script>
+    <script src="script.js?v=6.4" defer></script>
 </body>
 
 </html>
