@@ -5053,6 +5053,20 @@ function getMessageInnerHTML(data, isMe, isStacked) {
             ? data.poll.totalVoters
             : (isAnonymous ? Math.max(uniqueVoters.size, maxVotes) : uniqueVoters.size);
 
+        const renderVoterDots = (arr, isOnFill = false) => {
+            if (isAnonymous || !arr.length) return '';
+            const previewVoters = arr.slice(0, 2);
+            const extraCount = arr.length - 2;
+            return `
+                <div class="poll-opt-voters-avatars${isOnFill ? ' on-fill' : ''}">
+                    ${previewVoters.map((vName, vIdx) => `<span class="poll-voter-dot v-tone-${vIdx % 3}" title="${escapeHTML(vName)}">${escapeHTML(String(vName).charAt(0).toUpperCase())}</span>`).join('')}
+                    ${extraCount > 0 ? `<span class="poll-voter-more">+${extraCount}</span>` : ''}
+                </div>
+            `;
+        };
+
+        const checkSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
         let pollOptsHTML = data.poll.options.map((opt, idx) => {
             const optVotesArr = Array.isArray(opt.votes) ? opt.votes : [];
             const voteCount = (typeof opt.voteCount === 'number') ? opt.voteCount : optVotesArr.length;
@@ -5062,86 +5076,89 @@ function getMessageInnerHTML(data, isMe, isStacked) {
                 : optVotesArr.includes(currentUser.name);
             const isWinning = totalVotesCast > 0 && voteCount > 0 && voteCount === maxVotes;
 
-            let icon = '';
-            if (isMultiple) {
-                icon = isSelected
-                    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="6" fill="var(--accent)"/><path d="m7 12 3.5 3.5 7-7" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-                    : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="6"/></svg>`;
-            } else {
-                icon = isSelected
-                    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" stroke="var(--accent)" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="var(--accent)"/></svg>`
-                    : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2"><circle cx="12" cy="12" r="9.5"/></svg>`;
-            }
+            const leftCheckBase = isSelected
+                ? `<span class="poll-chk-badge">${checkSvg}</span>`
+                : (isMultiple ? `<span class="poll-multi-ring"></span>` : '');
+            const leftCheckOverlay = `<span class="poll-chk-badge on-fill">${checkSvg}</span>`;
 
-            // Voter avatars preview for public polls
-            let voterAvatarsHTML = '';
-            if (!isAnonymous && optVotesArr.length > 0) {
-                const previewVoters = optVotesArr.slice(0, 3);
-                const extraCount = optVotesArr.length - 3;
-                voterAvatarsHTML = `
-                    <div class="poll-opt-voters-avatars">
-                        ${previewVoters.map(vName => `<span class="poll-voter-dot" title="${escapeHTML(vName)}">${escapeHTML(String(vName).charAt(0).toUpperCase())}</span>`).join('')}
-                        ${extraCount > 0 ? `<span class="poll-voter-more">+${extraCount}</span>` : ''}
+            const safeOptText = escapeHTML(opt.text);
+            const basePctText = `${percent}%`;
+            const baseRowHTML = `
+                <div class="poll-text-row">
+                    <div class="poll-opt-left">
+                        ${leftCheckBase}
+                        <span class="poll-opt-text">${safeOptText}</span>
                     </div>
-                `;
-            }
+                    <div class="poll-opt-right">
+                        ${renderVoterDots(optVotesArr, false)}
+                        <span class="poll-opt-count">${basePctText}</span>
+                    </div>
+                </div>
+            `;
 
-            return `
-                <button class="poll-option-btn ${isSelected ? 'selected-option' : ''} ${isWinning ? 'winning-option' : ''} ${isClosed ? 'disabled-option' : ''}" 
-                        data-msgid="${safeMsgId}" data-optidx="${idx}" ${isClosed ? 'disabled' : ''}>
-                    <div class="poll-bar" style="width: ${percent}%;"></div>
+            const activeOverlayHTML = isSelected ? `
+                <div class="poll-pill-fill-active" style="clip-path: inset(0 ${Math.max(0, 100 - percent)}% 0 0 round 999px);" aria-hidden="true">
                     <div class="poll-text-row">
                         <div class="poll-opt-left">
-                            <span class="poll-radio-icon">${icon}</span>
-                            <span class="poll-opt-text">${escapeHTML(opt.text)}</span>
-                            ${isWinning ? `<span class="poll-crown-badge" title="Leading Option"><svg width="13" height="13" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.5"><path d="M2 20h20v-2H2v2zm1-3h18l-3-9-4 4-3-7-3 7-4-4-3 9z"/></svg></span>` : ''}
+                            ${leftCheckOverlay}
+                            <span class="poll-opt-text">${safeOptText}</span>
                         </div>
                         <div class="poll-opt-right">
-                            ${voterAvatarsHTML}
-                            <span class="poll-opt-count">${percent}% ${voteCount > 0 ? `(${voteCount})` : ''}</span>
+                            ${renderVoterDots(optVotesArr, true)}
+                            <span class="poll-opt-count">${basePctText}</span>
                         </div>
                     </div>
+                </div>
+            ` : '';
+
+            return `
+                <button type="button" class="poll-option-btn ${isSelected ? 'selected-option' : ''} ${isWinning ? 'winning-option' : ''} ${isClosed ? 'disabled-option' : ''}" 
+                        data-msgid="${safeMsgId}" data-optidx="${idx}" ${isClosed ? 'disabled' : ''}>
+                    ${!isSelected && percent > 0 ? `<div class="poll-bar" style="width: ${percent}%;"></div>` : ''}
+                    ${baseRowHTML}
+                    ${activeOverlayHTML}
                 </button>
             `;
         }).join('');
+
+        // Segmented ratio bar (Option 4)
+        const ratioSegsHTML = totalVotesCast > 0
+            ? data.poll.options.map((opt, idx) => {
+                const optVotesArr = Array.isArray(opt.votes) ? opt.votes : [];
+                const cnt = (typeof opt.voteCount === 'number') ? opt.voteCount : optVotesArr.length;
+                if (cnt <= 0) return '';
+                return `<span class="poll-ratio-seg poll-seg-${idx % 6}" style="flex: ${cnt};" title="${escapeHTML(opt.text)}: ${cnt}"></span>`;
+            }).join('')
+            : `<span class="poll-ratio-empty"></span>`;
 
         const isCreator = checkIsMe(data);
 
         content = `
             <div class="poll-card ${isClosed ? 'poll-card-closed' : ''}" data-msgid="${safeMsgId}">
-                <div class="poll-header">
-                    <div class="poll-badge-row">
-                        <span class="poll-badge">POLL</span>
-                        <span class="poll-type-tag">
-                            ${isMultiple
-                ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m9 12 2 2 4-4"/></svg> Multi-choice`
-                : `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg> Single-choice`}
-                        </span>
-                        ${isAnonymous ? `
-                            <span class="poll-anon-tag">
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Anonymous
-                            </span>` : ''}
-                        ${isClosed ? `
-                            <span class="poll-closed-tag">
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Closed
-                            </span>` : ''}
-                    </div>
+                <div class="poll-top-row">
                     <div class="poll-question">${escapeHTML(data.poll.question)}</div>
+                    <span class="poll-total-votes" title="${totalVotersCount} ${totalVotersCount === 1 ? 'voter' : 'voters'}">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8.5" r="3.2"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.4-3.3"/><path d="M15.8 5.4a3.2 3.2 0 0 1 0 6.2"/></svg>
+                        <span>${totalVotersCount}</span>
+                    </span>
                 </div>
+                <div class="poll-ratio-bar" aria-hidden="true">${ratioSegsHTML}</div>
                 <div class="poll-options-list">${pollOptsHTML}</div>
                 <div class="poll-footer">
-                    <span class="poll-total-votes">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                        ${totalVotersCount} ${totalVotersCount === 1 ? 'voter' : 'voters'}
-                    </span>
                     <div class="poll-footer-actions">
-                        <button class="btn-view-poll-votes" data-msgid="${safeMsgId}" title="View Voter Breakdown" type="button">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Results
+                        <button class="btn-view-poll-votes" data-msgid="${safeMsgId}" title="Results" aria-label="View voter breakdown" type="button">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="20" x2="6" y2="14"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="18" y1="20" x2="18" y2="10"/></svg>
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                         </button>
                         ${isCreator && !isClosed ? `
-                            <button class="btn-close-poll" data-msgid="${safeMsgId}" title="End voting for this poll" type="button">
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> End
+                            <button class="btn-close-poll" data-msgid="${safeMsgId}" title="End poll" aria-label="End voting for this poll" type="button">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>
                             </button>` : ''}
+                    </div>
+                    <div class="poll-footer-flags">
+                        ${isMultiple ? `<span class="poll-flag" title="Multiple choice"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8 12 2.5 2.5 5.5-5.5"/></svg></span>` : ''}
+                        ${isAnonymous ? `<span class="poll-flag" title="Anonymous"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Anon</span></span>` : ''}
+                        ${isClosed ? `<span class="poll-flag poll-flag-closed" title="Closed"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg><span>Closed</span></span>` : ''}
                     </div>
                 </div>
             </div>
