@@ -924,7 +924,7 @@ const userSecrets = new Map(); // userId -> sha256(authToken)
 const roomMembers = new Map(); // roomId -> Set<userId> (authorized members for private rooms)
 
 const userSafety = new Map(); // userId -> { blocked: [], mutedUsers: [], mutedRooms: [], dmPrivacy: 'everyone'|'requests', approvedDmPeers: [] }
-const REPORTS_FILE = path.join(__dirname, 'safety-reports.json');
+const REPORTS_FILE = path.join(DATA_DIR, 'safety-reports.json');
 const reportsStore = [];
 const lastUserMsgMap = new Map(); // `${userId}:${roomId}` -> { text, count, lastTs, lastSentAt }
 
@@ -1050,13 +1050,11 @@ function saveReportsNow() {
 }
 
 function loadReports() {
-    if (fs.existsSync(REPORTS_FILE)) {
-        try {
-            const raw = JSON.parse(fs.readFileSync(REPORTS_FILE, 'utf8'));
-            if (Array.isArray(raw)) reportsStore.push(...raw.slice(-MAX_REPORTS));
-        } catch (e) {
-            console.error('Error loading safety-reports.json:', e);
-        }
+    try {
+        const raw = readJsonWithBackup(REPORTS_FILE);
+        if (Array.isArray(raw)) reportsStore.push(...raw.slice(-MAX_REPORTS));
+    } catch (e) {
+        console.error('Error loading safety-reports.json:', e);
     }
 }
 loadReports();
@@ -3037,7 +3035,11 @@ io.on('connection', (socket) => {
                     '/stickers/cat-bonk.png', '/stickers/cat-cool.png', '/stickers/cat-huh.png',
                     '/stickers/cat-laugh.png', '/stickers/cat-love.png', '/stickers/cat-scream.png',
                     '/stickers/cat-shock.png', '/stickers/cat-sideeye.png', '/stickers/cat-sip.png',
-                    '/stickers/cat-sleep.png', '/stickers/cat-thumbsup.png', '/stickers/cat-vibe.png'
+                    '/stickers/cat-sleep.png', '/stickers/cat-thumbsup.png', '/stickers/cat-vibe.png',
+                    '/stickers/cat-sus.png', '/stickers/cat-cry.png', '/stickers/cat-angry.png',
+                    '/stickers/cat-blush.png', '/stickers/cat-gm.png', '/stickers/cat-gn.png',
+                    '/stickers/cat-ok.png', '/stickers/cat-no.png', '/stickers/cat-popcorn.png',
+                    '/stickers/cat-rip.png', '/stickers/cat-clap.png', '/stickers/cat-money.png'
                 ];
                 const shuffleMem = (arr) => {
                     const a = arr.slice();
@@ -3838,7 +3840,11 @@ io.on('connection', (socket) => {
                 '/stickers/cat-bonk.png', '/stickers/cat-cool.png', '/stickers/cat-huh.png',
                 '/stickers/cat-laugh.png', '/stickers/cat-love.png', '/stickers/cat-scream.png',
                 '/stickers/cat-shock.png', '/stickers/cat-sideeye.png', '/stickers/cat-sip.png',
-                '/stickers/cat-sleep.png', '/stickers/cat-thumbsup.png', '/stickers/cat-vibe.png'
+                '/stickers/cat-sleep.png', '/stickers/cat-thumbsup.png', '/stickers/cat-vibe.png',
+                '/stickers/cat-sus.png', '/stickers/cat-cry.png', '/stickers/cat-angry.png',
+                '/stickers/cat-blush.png', '/stickers/cat-gm.png', '/stickers/cat-gn.png',
+                '/stickers/cat-ok.png', '/stickers/cat-no.png', '/stickers/cat-popcorn.png',
+                '/stickers/cat-rip.png', '/stickers/cat-clap.png', '/stickers/cat-money.png'
             ];
             const sh = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
             const picked = sh(memPool).slice(0, 8);
@@ -4008,6 +4014,7 @@ io.on('connection', (socket) => {
                 return socket.emit('action error', 'Only the room creator can pin messages.');
             }
             const cleanMsg = {
+                id: sanitizeId(payload.msg.id || '', 64),
                 user: normalizeName(payload.msg.user || 'User').substring(0, 30),
                 text: String(payload.msg.text || 'Pinned Item').substring(0, 300)
             };

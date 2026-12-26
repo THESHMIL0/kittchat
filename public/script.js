@@ -4104,10 +4104,31 @@ if (input) {
 
 function sendMessage() {
     if (!input) return;
-    const text = input.value ? input.value.trim() : '';
+    let text = input.value ? input.value.trim() : '';
     if (!text && !editingMsgId) return;
 
     const targetRoomId = activeRoomId || 'lobby';
+
+    if (!editingMsgId && text.startsWith('/')) {
+        const lower = text.toLowerCase();
+        if (lower === '/poll') {
+            input.value = '';
+            try { input.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { }
+            setSendBtnState('mic');
+            if (pollBtn) pollBtn.click();
+            return;
+        }
+        const rollMatch = /^\/roll(?:\s+(\d{1,3}))?$/i.exec(text);
+        if (rollMatch) {
+            const sides = Math.min(100, Math.max(2, parseInt(rollMatch[1] || '6', 10) || 6));
+            const val = 1 + Math.floor(Math.random() * sides);
+            text = `Rolled ${val} (d${sides})`;
+        } else if (lower === '/flip') {
+            text = `Coin flip: ${Math.random() < 0.5 ? 'Heads' : 'Tails'}`;
+        } else if (lower === '/shrug') {
+            text = '¯\\_(ツ)_/¯';
+        }
+    }
 
     if (editingMsgId) {
         if (!text) {
@@ -4572,7 +4593,7 @@ const optDelete = document.getElementById('opt-delete');
 if (optDelete) optDelete.onclick = () => { if (socket) socket.emit('delete message', selectedMsgId); if (msgOptionsModal) msgOptionsModal.classList.add('hidden'); };
 
 const optPin = document.getElementById('opt-pin');
-if (optPin) optPin.onclick = () => { const li = document.getElementById(`msg-${selectedMsgId}`); if (li && socket) socket.emit('pin message', { msg: { user: li.dataset.sender, text: li.querySelector('.message-text')?.innerText || 'Attachment' } }); if (msgOptionsModal) msgOptionsModal.classList.add('hidden'); };
+if (optPin) optPin.onclick = () => { const li = document.getElementById(`msg-${selectedMsgId}`); if (li && socket) socket.emit('pin message', { msg: { id: selectedMsgId, user: li.dataset.sender, text: li.querySelector('.message-text')?.innerText || 'Attachment' } }); if (msgOptionsModal) msgOptionsModal.classList.add('hidden'); };
 
 const optStar = document.getElementById('opt-star');
 if (optStar) optStar.onclick = () => {
@@ -4734,9 +4755,26 @@ document.addEventListener('click', (e) => {
 socket.on('pinned updated', (pinnedMsg) => {
     const pinnedBanner = document.getElementById('pinned-banner');
     if (pinnedMsg) {
-        document.getElementById('pinned-user').textContent = pinnedMsg.user; document.getElementById('pinned-text').textContent = pinnedMsg.text; pinnedBanner.classList.remove('hidden');
-    } else { pinnedBanner.classList.add('hidden'); }
+        document.getElementById('pinned-user').textContent = pinnedMsg.user;
+        document.getElementById('pinned-text').textContent = pinnedMsg.text;
+        pinnedBanner.dataset.msgId = pinnedMsg.id || '';
+        const contentEl = pinnedBanner.querySelector('.pinned-content');
+        if (contentEl) contentEl.style.cursor = pinnedMsg.id ? 'pointer' : 'default';
+        pinnedBanner.classList.remove('hidden');
+    } else {
+        pinnedBanner.dataset.msgId = '';
+        pinnedBanner.classList.add('hidden');
+    }
 });
+
+const pinnedContentEl = document.querySelector('#pinned-banner .pinned-content');
+if (pinnedContentEl) {
+    pinnedContentEl.addEventListener('click', () => {
+        const pinnedBanner = document.getElementById('pinned-banner');
+        const pid = pinnedBanner ? pinnedBanner.dataset.msgId : '';
+        if (pid && window.scrollToQuoteMessage) window.scrollToQuoteMessage(pid);
+    });
+}
 
 socket.on('chat message', (data) => {
     if (data.roomId && data.roomId !== activeRoomId) return;
@@ -6436,6 +6474,18 @@ function sendSticker(stickerSrc, stickerLabel = 'Cat Sticker') {
     if (socket) {
         emitOrQueueMessage(msgPayload);
         playUiSound('pop');
+        const fxToggle = document.getElementById('toggle-reaction-fx');
+        if ((!fxToggle || fxToggle.checked) && typeof window.triggerVibeReactionBurst === 'function') {
+            const burstMap = {
+                '/stickers/cat-love.png': '❤️',
+                '/stickers/cat-blush.png': '✨',
+                '/stickers/cat-clap.png': '🎉',
+                '/stickers/cat-laugh.png': '😂',
+                '/stickers/cat-money.png': '✨'
+            };
+            const burstEmoji = burstMap[stickerSrc];
+            if (burstEmoji) window.triggerVibeReactionBurst(burstEmoji, window.innerWidth * 0.65, window.innerHeight * 0.72);
+        }
     }
     if (typeof window.__recordRecentSticker === 'function') window.__recordRecentSticker(stickerSrc);
     clearReply();
@@ -7921,7 +7971,19 @@ if (lightboxCloseBtn) {
         '/stickers/cat-sip.png',
         '/stickers/cat-sleep.png',
         '/stickers/cat-thumbsup.png',
-        '/stickers/cat-vibe.png'
+        '/stickers/cat-vibe.png',
+        '/stickers/cat-sus.png',
+        '/stickers/cat-cry.png',
+        '/stickers/cat-angry.png',
+        '/stickers/cat-blush.png',
+        '/stickers/cat-gm.png',
+        '/stickers/cat-gn.png',
+        '/stickers/cat-ok.png',
+        '/stickers/cat-no.png',
+        '/stickers/cat-popcorn.png',
+        '/stickers/cat-rip.png',
+        '/stickers/cat-clap.png',
+        '/stickers/cat-money.png'
     ];
     const SIM_FREQS = [523.25, 659.25, 783.99, 987.77]; // C5, E5, G5, B5
     const BEST_2048_KEY = 'kittchat_2048_best';
