@@ -10561,7 +10561,7 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     background: transparent !important;
     border-bottom: none !important;
     box-shadow: none !important;
-    padding: 14px 18px 6px !important;
+    padding: 16px 18px 14px !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
 }
@@ -10728,14 +10728,14 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 
 /* Frameless Seamless Room & DM Rows (No Card Boxes) */
 .rooms-container {
-    padding: 6px 12px 108px !important;
+    padding: 18px 10px 108px !important;
 }
 
 #rooms-ul,
 #dm-threads-ul {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
 }
 
 .room-card-item,
@@ -10744,7 +10744,7 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     border: none !important;
     box-shadow: none !important;
     border-radius: 16px !important;
-    padding: 11px 10px !important;
+    padding: 12px 8px !important;
     gap: 13px !important;
     transform: none !important;
     transition: background-color 0.16s ease !important;
