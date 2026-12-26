@@ -2365,6 +2365,8 @@ function renderDmInbox() {
             const prefix = (t.lastSenderId && currentUser && t.lastSenderId === currentUser.id) ? 'You: ' : '';
             const previewText = t.lastMessage ? `${prefix}${t.lastMessage}` : 'Tap to say hi!';
 
+            const isDmTyping = !!(window.__dmTypingRooms && window.__dmTypingRooms.has(t.roomId));
+            li.dataset.roomId = t.roomId || '';
             li.innerHTML = `
                 <div class="room-avatar-box dm-avatar-box">
                     <img src="${escapeHTML(safeAvatar)}" data-fallback-name="${escapeHTML(t.peerName || 'Friend')}" alt="${escapeHTML(t.peerName || 'Friend')}" class="room-avatar-img">
@@ -2376,7 +2378,7 @@ function renderDmInbox() {
                         ${timeLabel ? `<span class="dm-thread-time">${escapeHTML(timeLabel)}</span>` : ''}
                     </div>
                     <div class="room-card-sub-row dm-thread-sub">
-                        <span class="room-card-subtitle dm-preview-text">${escapeHTML(previewText)}</span>
+                        <span class="room-card-subtitle dm-preview-text">${isDmTyping ? '<span class="lobby-typing-inline"><span class="lt-dot"></span><span class="lt-dot"></span><span class="lt-dot"></span>typing</span>' : escapeHTML(previewText)}</span>
                     </div>
                 </div>
                 <div class="room-card-right">
@@ -2431,12 +2433,16 @@ function renderRoomList() {
             const badgeHTML = unreadCount > 0 ? `<span class="unread-badge-pill">${unreadCount}</span>` : '';
 
             const isMutedRoom = Array.isArray(window.__kittSafety?.mutedRooms) && window.__kittSafety.mutedRooms.includes(room.id);
+            const act = (window.__roomActivityCache && window.__roomActivityCache[room.id]) || null;
+            const onlineN = act ? Number(act.onlineCount || 0) : 0;
+            const typingN = act ? Number(act.typingCount || 0) : 0;
             const subtitleParts = [];
             subtitleParts.push(room.isPrivate ? 'Private' : 'Public');
             if (room.isLocked) subtitleParts.push('Locked');
             if (room.slowModeSec > 0) subtitleParts.push(`${room.slowModeSec}s`);
             const subtitleText = subtitleParts.join(' · ');
 
+            li.dataset.roomId = room.id || '';
             li.innerHTML = `
                 <div class="room-avatar-box">
                     <img src="${escapeHTML(safeLogoUrl)}" data-fallback-name="${escapeHTML(room.name || 'Room')}" alt="Room Avatar" class="room-avatar-img">
@@ -2447,10 +2453,11 @@ function renderRoomList() {
                         <span class="room-card-name">${escapeHTML(room.name || 'Chat Room')}${isMutedRoom ? ' <span class="safety-inline-tag" title="Muted">Muted</span>' : ''}${room.isLocked ? ' <span class="safety-inline-tag locked" title="Locked">Locked</span>' : ''}</span>
                     </div>
                     <div class="room-card-sub-row">
-                        <span class="room-card-subtitle">${escapeHTML(subtitleText)}</span>
+                        <span class="room-card-subtitle room-live-sub">${typingN > 0 ? '<span class="lobby-typing-inline"><span class="lt-dot"></span><span class="lt-dot"></span><span class="lt-dot"></span>typing</span>' : escapeHTML(subtitleText)}</span>
                     </div>
                 </div>
                 <div class="room-card-right">
+                    ${(!room.isPrivate && onlineN > 0) ? `<span class="lobby-online-pill" title="${onlineN} online"><span class="lo-dot"></span>${onlineN}</span>` : ''}
                     ${badgeHTML}
                     <span class="room-chevron">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -2661,6 +2668,8 @@ socket.on('chat history', (data) => {
 
     if (isRoomSwitch || messages.querySelectorAll('li').length === 0) {
         messages.innerHTML = '';
+        window.__lastRenderedDateKey = '';
+        if (typeof window.__clearEditMode === 'function') window.__clearEditMode();
         data.history.forEach(msg => displayMessage(msg, true));
     } else if (Array.isArray(data.history)) {
         data.history.forEach(msg => {
@@ -4103,7 +4112,8 @@ function sendMessage() {
         clearTimeout(typingTimeout);
         typingSent = false;
         if (socket) socket.emit('edit message', { msgId: editingMsgId, newText: text, roomId: targetRoomId });
-        editingMsgId = null;
+        if (typeof window.__clearEditMode === 'function') window.__clearEditMode();
+        else editingMsgId = null;
     } else {
         if (socket) socket.emit('typing', false);
         clearTimeout(typingTimeout);
@@ -4322,7 +4332,7 @@ messages.addEventListener('touchstart', (e) => {
     const li = e.target.closest('li.my-message, li.other-message'); if (!li) return;
     pressTimer = setTimeout(() => {
         hapticFeedback('medium'); selectedMsgId = li.id.replace('msg-', '');
-        if (li.classList.contains('my-message') && li.querySelector('.message-text')) document.getElementById('opt-edit').classList.remove('hidden');
+        if (li.classList.contains('my-message') && li.querySelector('.message-text') && !li.querySelector('.poll-card, .xox-game-card, .chat-game-card, .view-once-card, .message-deleted')) document.getElementById('opt-edit').classList.remove('hidden');
         else document.getElementById('opt-edit').classList.add('hidden');
 
         if (li.classList.contains('my-message')) document.getElementById('opt-delete').classList.remove('hidden');
@@ -4349,7 +4359,7 @@ messages.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     hapticFeedback('medium');
     selectedMsgId = li.id.replace('msg-', '');
-    if (li.classList.contains('my-message') && li.querySelector('.message-text')) {
+    if (li.classList.contains('my-message') && li.querySelector('.message-text') && !li.querySelector('.poll-card, .xox-game-card, .chat-game-card, .view-once-card, .message-deleted')) {
         document.getElementById('opt-edit').classList.remove('hidden');
     } else {
         document.getElementById('opt-edit').classList.add('hidden');
@@ -4640,11 +4650,23 @@ if (scrollBottomBtn) {
 const optEdit = document.getElementById('opt-edit');
 if (optEdit) optEdit.onclick = () => {
     const li = document.getElementById(`msg-${selectedMsgId}`);
+    let cleanText = '';
     if (li && input) {
         const textEl = li.querySelector('.message-text');
-        if (textEl) input.value = textEl.innerText.replace('(edited)', '').trim();
+        if (textEl) {
+            const clone = textEl.cloneNode(true);
+            const tag = clone.querySelector('.edited-tag');
+            if (tag) tag.remove();
+            cleanText = (clone.textContent || '').trim();
+            input.value = cleanText;
+        }
     }
     editingMsgId = selectedMsgId;
+    const editBar = document.getElementById('edit-preview-bar');
+    const editText = document.getElementById('edit-preview-text');
+    if (editBar) editBar.classList.remove('hidden');
+    if (editText) editText.textContent = cleanText ? cleanText.slice(0, 60) : 'Editing message';
+    if (typeof clearReply === 'function') clearReply();
     setSendBtnState('check');
     if (input) input.focus();
     if (msgOptionsModal) closeModalAnimated(msgOptionsModal);
@@ -4793,16 +4815,24 @@ socket.on('update reactions', (data) => {
 socket.on('message edited', (data) => {
     const safeId = sanitizeId(data && data.id);
     if (!safeId) return;
+    if (data.roomId && activeRoomId && data.roomId !== activeRoomId) return;
     const el = document.getElementById(`msg-${safeId}`);
     if (el) {
         const textNode = el.querySelector('.message-text');
-        if (textNode) {
-            textNode.innerHTML = escapeHTML(data.newText) + `<span class="edited-tag">(edited)</span>`;
-        } else {
-            const bubble = el.querySelector('.msg-bubble');
-            if (bubble) {
-                bubble.innerHTML = `<span class="message-text">${escapeHTML(data.newText)} <span class="edited-tag">(edited)</span></span>`;
+        if (data.isDeleted || data.newText === '🚫 Message deleted') {
+            if (textNode) {
+                textNode.className = 'message-text message-deleted';
+                textNode.textContent = 'Message deleted';
+            } else {
+                const bubble = el.querySelector('.msg-bubble');
+                if (bubble) bubble.innerHTML = `<span class="message-text message-deleted">Message deleted</span>`;
             }
+            return;
+        }
+        const formatted = (typeof formatMentionsHTML === 'function') ? formatMentionsHTML(data.newText) : escapeHTML(data.newText);
+        if (textNode) {
+            textNode.classList.remove('message-deleted');
+            textNode.innerHTML = formatted + `<span class="edited-tag">(edited)</span>`;
         }
     }
     if (data && data.newText && typeof data.newText === 'string' && /theshmil|galliya/i.test(data.newText)) {
@@ -4919,7 +4949,13 @@ function renderPencilMark(symbol, isNew = false) {
 
 function getMessageInnerHTML(data, isMe, isStacked) {
     const safeMsgId = escapeHTML(sanitizeId(data && data.id));
-    let contentText = escapeHTML((data && data.text) || '');
+    if (data && data.isDeleted) {
+        const timeStr = escapeHTML(formatTo12HourTime(data.time));
+        return `<div class="msg-content-wrapper ${isMe ? 'my-wrapper' : 'other-wrapper'}"><div class="msg-bubble"><span class="message-text message-deleted">Message deleted</span><div class="msg-meta"><span class="msg-time">${timeStr}</span></div></div></div>`;
+    }
+    let contentText = (typeof formatMentionsHTML === 'function')
+        ? formatMentionsHTML((data && data.text) || '')
+        : escapeHTML((data && data.text) || '');
     if (data && data.isEdited) contentText += `<span class="edited-tag">(edited)</span>`;
 
     let content = '';
@@ -5334,40 +5370,55 @@ function openPollVotersModal(msgData) {
 
 function renderPollVotersList(poll) {
     if (!pollVotersList) return;
+    const opts = Array.isArray(poll.options) ? poll.options : [];
+    const totalVotes = opts.reduce((acc, o) => acc + ((Array.isArray(o.votes) ? o.votes.length : Number(o.voteCount || 0))), 0);
+
     if (poll.isAnonymous) {
         pollVotersList.innerHTML = `
-            <div style="text-align: center; padding: 24px 16px; color: var(--text-secondary); background: var(--input-bg); border-radius: 16px; border: 1px dashed var(--border-color);">
-                <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(139, 92, 246, 0.12); color: #8b5cf6; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px auto;">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r="0.5" fill="currentColor"/></svg>
-                </div>
-                <strong style="font-size: 15px; color: var(--text-primary); display: block;">Anonymous Poll</strong>
-                <p style="font-size: 12.5px; margin-top: 4px; color: var(--text-secondary);">Individual names and avatars are kept private for this poll.</p>
+            <div class="pv-anon-empty">
+                <span class="pv-anon-icon">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </span>
+                <strong>Anonymous</strong>
+                <p>Voter names are hidden</p>
             </div>
         `;
         return;
     }
 
-    pollVotersList.innerHTML = poll.options.map((opt, i) => {
-        const votes = opt.votes || [];
+    const ratioBar = totalVotes > 0
+        ? `<div class="poll-ratio-bar pv-ratio-bar" aria-hidden="true">${opts.map((o, idx) => {
+            const c = Array.isArray(o.votes) ? o.votes.length : Number(o.voteCount || 0);
+            if (c <= 0) return '';
+            return `<span class="poll-ratio-seg poll-seg-${idx % 6}" style="flex: ${c};"></span>`;
+        }).join('')}</div>`
+        : `<div class="poll-ratio-bar pv-ratio-bar" aria-hidden="true"><span class="poll-ratio-empty"></span></div>`;
+
+    const rowsHTML = opts.map((opt, idx) => {
+        const votes = Array.isArray(opt.votes) ? opt.votes : [];
+        const pct = totalVotes > 0 ? Math.round((votes.length / totalVotes) * 100) : 0;
         return `
-            <div style="background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 14px;">
-                    <span style="color: var(--text-primary);">${i + 1}. ${escapeHTML(opt.text)}</span>
-                    <span style="color: var(--accent); font-size: 13px; background: rgba(16, 185, 129, 0.12); padding: 2px 8px; border-radius: 10px;">${votes.length} ${votes.length === 1 ? 'vote' : 'votes'}</span>
+            <div class="pv-opt-block">
+                <div class="pv-opt-head">
+                    <span class="pv-opt-label"><span class="pv-opt-dot poll-seg-${idx % 6}"></span>${escapeHTML(opt.text)}</span>
+                    <span class="pv-opt-pct">${pct}% · ${votes.length}</span>
                 </div>
+                <div class="pv-opt-rail"><span class="pv-opt-fill poll-seg-${idx % 6}" style="width: ${pct}%;"></span></div>
                 ${votes.length > 0 ? `
-                    <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px;">
+                    <div class="pv-voter-chips">
                         ${votes.map(vName => `
-                            <div style="display: flex; align-items: center; gap: 6px; background: var(--bg-screen); border: 1px solid var(--border-color); padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; color: var(--text-primary);">
-                                <img class="poll-voter-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(vName)}" data-fallback-name="${escapeHTML(vName)}" style="width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border-color); object-fit: cover;">
+                            <span class="pv-voter-chip">
+                                <img class="poll-voter-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(vName)}" data-fallback-name="${escapeHTML(vName)}" alt="">
                                 <span>${escapeHTML(vName)}</span>
-                            </div>
+                            </span>
                         `).join('')}
                     </div>
-                ` : `<div style="font-size: 12px; color: var(--text-secondary); font-style: italic;">No votes yet for this option</div>`}
+                ` : `<span class="pv-no-votes">No votes</span>`}
             </div>
         `;
     }).join('');
+
+    pollVotersList.innerHTML = ratioBar + rowsHTML;
 }
 
 if (socket) {
@@ -5850,6 +5901,9 @@ function displayMessage(data, isHistory) {
         if (isHistory || wasNearBottom) messages.scrollTop = messages.scrollHeight;
         return;
     }
+    if (typeof window.__maybeInsertDateDivider === 'function') {
+        window.__maybeInsertDateDivider(data);
+    }
     // Hide messages from blocked users in group chats
     if (!checkIsMe(data) && data.userId && Array.isArray(window.__kittSafety?.blocked) && window.__kittSafety.blocked.some(b => b.userId === data.userId)) {
         return;
@@ -5896,7 +5950,14 @@ function displayMessage(data, isHistory) {
     }
 
     if (!isMe && !isHistory) {
-        playUiSound('receive');
+        const mentioned = typeof window.__isMentioningMe === 'function' && window.__isMentioningMe(rawMsgText);
+        if (mentioned) {
+            playUiSound('celebrate');
+            hapticFeedback('medium');
+            showToast(`${data.user || 'Someone'} mentioned you`, { type: 'info' });
+        } else {
+            playUiSound('receive');
+        }
     }
 
     if (data.isGhost && !isHistory) {
@@ -6126,6 +6187,19 @@ socket.on('user info result', (info) => {
         blockBtn.dataset.blocked = info.isBlocked ? '1' : '0';
         blockBtn.textContent = info.isBlocked ? 'Unblock' : 'Block';
     }
+    const statsEl = document.getElementById('view-profile-stats');
+    if (statsEl) {
+        const chips = [];
+        if (info.gameStats && (info.gameStats.wins + info.gameStats.losses + info.gameStats.draws) > 0) {
+            const g = info.gameStats;
+            chips.push(`<span class="vp-stat-chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> ${g.wins}W · ${g.losses}L${g.draws ? ` · ${g.draws}D` : ''}</span>`);
+        }
+        if (Number(info.dmStreakDays) > 0) {
+            chips.push(`<span class="vp-stat-chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> ${Number(info.dmStreakDays)}d streak</span>`);
+        }
+        statsEl.innerHTML = chips.join('');
+        statsEl.classList.toggle('hidden', chips.length === 0 || !canMessage);
+    }
     window.__viewedProfileName = safeName;
     openModalAnimated(modal);
 });
@@ -6290,6 +6364,7 @@ function sendChatGame(type) {
 if (socket) {
     socket.on('chat game updated', (data) => {
         if (!data || !data.id || !data.chatGame) return;
+        if (data.roomId && activeRoomId && data.roomId !== activeRoomId) return;
         const card = document.querySelector(`.chat-game-card[data-cg-card="${CSS.escape ? CSS.escape(data.id) : data.id}"]`);
         if (card) {
             const temp = document.createElement('div');
@@ -10341,3 +10416,459 @@ if (lightboxCloseBtn) {
 })();
 
 
+
+// ==========================================
+// ✨ KittChat v7: Date Dividers, Mentions, Edit Bar, Invite QR, Export, Lobby Live Signals
+// ==========================================
+(function initKittChatV7() {
+    'use strict';
+
+    window.__roomActivityCache = window.__roomActivityCache || {};
+    window.__dmTypingRooms = window.__dmTypingRooms || new Set();
+    window.__lastRenderedDateKey = '';
+
+    // --- 1. Edit Cancel Helper ---
+    const editPreviewBar = document.getElementById('edit-preview-bar');
+    const cancelEditBtn = document.getElementById('cancel-edit-btn');
+    function clearEditMode() {
+        editingMsgId = null;
+        if (editPreviewBar) editPreviewBar.classList.add('hidden');
+        if (input && !input.value.trim()) setSendBtnState('mic');
+    }
+    window.__clearEditMode = clearEditMode;
+    if (cancelEditBtn) {
+        cancelEditBtn.addEventListener('click', () => {
+            clearEditMode();
+            if (input) {
+                input.value = '';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        });
+    }
+
+    // --- 2. Date Dividers ---
+    function getMsgDateInfo(data) {
+        const rawTs = Number((data && (data.timestamp || data.createdAt)) || 0);
+        const dt = rawTs > 0 ? new Date(rawTs) : new Date();
+        if (isNaN(dt.getTime())) return null;
+        const key = `${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()}`;
+        const now = new Date();
+        const todayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+        const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+        const yestKey = `${yest.getFullYear()}-${yest.getMonth() + 1}-${yest.getDate()}`;
+        let label = '';
+        if (key === todayKey) label = 'Today';
+        else if (key === yestKey) label = 'Yesterday';
+        else {
+            const opts = { month: 'short', day: 'numeric' };
+            if (dt.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
+            label = dt.toLocaleDateString(undefined, opts);
+        }
+        return { key, label };
+    }
+    window.__maybeInsertDateDivider = function (data) {
+        if (!messages || !data || data.type === 'system') return;
+        const info = getMsgDateInfo(data);
+        if (!info || info.key === window.__lastRenderedDateKey) return;
+        window.__lastRenderedDateKey = info.key;
+        const li = document.createElement('li');
+        li.className = 'date-divider-row';
+        li.setAttribute('aria-hidden', 'true');
+        const span = document.createElement('span');
+        span.className = 'date-divider-pill';
+        span.textContent = info.label;
+        li.appendChild(span);
+        messages.appendChild(li);
+    };
+
+    // --- 3. Safe @mentions Formatter & Detector ---
+    function escapeRegex(s) {
+        return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+    window.formatMentionsHTML = function (rawText) {
+        const safe = escapeHTML(String(rawText || ''));
+        if (!safe || safe.indexOf('@') === -1) return safe;
+        const myName = (currentUser && currentUser.name) ? currentUser.name.trim() : '';
+        const myEsc = myName ? escapeHTML(myName).toLowerCase() : '';
+        return safe.replace(/(^|\s)@([A-Za-z0-9_.\-]{1,24})/g, (m, lead, handle) => {
+            const isMe = myEsc && handle.toLowerCase() === myEsc;
+            return `${lead}<span class="mention-chip${isMe ? ' mention-me' : ''}">@${handle}</span>`;
+        });
+    };
+    window.__isMentioningMe = function (rawText) {
+        if (!rawText || !currentUser || !currentUser.name) return false;
+        const myName = String(currentUser.name).trim();
+        if (!myName || myName.length > 30) return false;
+        const re = new RegExp(`(^|\\s)@${escapeRegex(myName)}(?=\\s|$|[.,!?;:])`, 'i');
+        return re.test(String(rawText));
+    };
+
+    // --- 4. @mention Autocomplete Popup ---
+    const mentionPopup = document.getElementById('mention-popup');
+    let mentionMatches = [];
+    let mentionStartIdx = -1;
+    function hideMentionPopup() {
+        mentionMatches = [];
+        mentionStartIdx = -1;
+        if (mentionPopup) mentionPopup.classList.add('hidden');
+    }
+    function applyMention(name) {
+        if (!input || mentionStartIdx < 0) return;
+        const val = input.value || '';
+        const caret = input.selectionStart || val.length;
+        const cleanHandle = String(name || '').trim().replace(/\s+/g, '');
+        const before = val.slice(0, mentionStartIdx);
+        const after = val.slice(caret);
+        input.value = `${before}@${cleanHandle} ${after}`;
+        const nextPos = before.length + cleanHandle.length + 2;
+        input.focus();
+        try { input.setSelectionRange(nextPos, nextPos); } catch (e) { }
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        hideMentionPopup();
+    }
+    function updateMentionPopup() {
+        if (!mentionPopup || !input || activeRoomIsDM) { hideMentionPopup(); return; }
+        const val = input.value || '';
+        const caret = input.selectionStart != null ? input.selectionStart : val.length;
+        const slice = val.slice(0, caret);
+        const m = slice.match(/(^|\s)@([A-Za-z0-9_.\-]{0,20})$/);
+        if (!m) { hideMentionPopup(); return; }
+        const q = (m[2] || '').toLowerCase();
+        mentionStartIdx = caret - m[2].length - 1;
+        const myName = (currentUser && currentUser.name) ? currentUser.name.toLowerCase() : '';
+        const pool = Array.isArray(currentRoomMembersCache) ? currentRoomMembersCache : [];
+        const seen = new Set();
+        mentionMatches = pool.filter(u => {
+            if (!u || !u.name) return false;
+            const ln = String(u.name).toLowerCase();
+            if (ln === myName || seen.has(ln)) return false;
+            seen.add(ln);
+            return !q || ln.includes(q);
+        }).slice(0, 5);
+        if (mentionMatches.length === 0) { hideMentionPopup(); return; }
+        mentionPopup.innerHTML = mentionMatches.map(u => {
+            const av = getSafeAvatarUrl(u.avatar, u.name);
+            return `<button type="button" class="mention-option" role="option" data-mention-name="${escapeHTML(u.name)}"><img src="${escapeHTML(av)}" data-fallback-name="${escapeHTML(u.name)}" alt=""><span>${escapeHTML(u.name)}</span></button>`;
+        }).join('');
+        mentionPopup.classList.remove('hidden');
+    }
+    if (mentionPopup) {
+        mentionPopup.addEventListener('click', (e) => {
+            const opt = e.target.closest('.mention-option');
+            if (opt && opt.dataset.mentionName) applyMention(opt.dataset.mentionName);
+        });
+    }
+    if (input) {
+        input.addEventListener('input', updateMentionPopup);
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (mentionPopup && !mentionPopup.classList.contains('hidden')) hideMentionPopup();
+                else if (editingMsgId) clearEditMode();
+            } else if ((e.key === 'Tab') && mentionMatches.length > 0 && mentionPopup && !mentionPopup.classList.contains('hidden')) {
+                e.preventDefault();
+                applyMention(mentionMatches[0].name);
+            }
+        });
+        input.addEventListener('blur', () => setTimeout(hideMentionPopup, 140));
+    }
+
+    // --- 5. Lobby Live Activity Signals ---
+    function updateRoomRowActivityInPlace(roomId) {
+        const row = document.querySelector(`#rooms-ul .room-card-item[data-room-id="${CSS.escape ? CSS.escape(roomId) : roomId}"]`);
+        if (!row) return;
+        const room = (globalRoomList || []).find(r => r && r.id === roomId);
+        if (!room || room.isPrivate) return;
+        const act = window.__roomActivityCache[roomId] || { onlineCount: 0, typingCount: 0 };
+        const sub = row.querySelector('.room-live-sub');
+        if (sub) {
+            if (act.typingCount > 0) {
+                sub.innerHTML = '<span class="lobby-typing-inline"><span class="lt-dot"></span><span class="lt-dot"></span><span class="lt-dot"></span>typing</span>';
+            } else {
+                const parts = [room.isPrivate ? 'Private' : 'Public'];
+                if (room.isLocked) parts.push('Locked');
+                if (room.slowModeSec > 0) parts.push(`${room.slowModeSec}s`);
+                sub.textContent = parts.join(' · ');
+            }
+        }
+        const right = row.querySelector('.room-card-right');
+        if (right) {
+            let pill = right.querySelector('.lobby-online-pill');
+            if (act.onlineCount > 0) {
+                if (!pill) {
+                    pill = document.createElement('span');
+                    pill.className = 'lobby-online-pill';
+                    right.insertBefore(pill, right.firstChild);
+                }
+                pill.title = `${act.onlineCount} online`;
+                pill.innerHTML = `<span class="lo-dot"></span>${act.onlineCount}`;
+            } else if (pill) {
+                pill.remove();
+            }
+        }
+    }
+
+    if (socket) {
+        socket.on('room activity', (snapshot) => {
+            if (!snapshot || typeof snapshot !== 'object') return;
+            window.__roomActivityCache = snapshot;
+            Object.keys(snapshot).forEach(updateRoomRowActivityInPlace);
+        });
+        socket.on('dm typing', (p) => {
+            if (!p || !p.roomId) return;
+            if (p.isTyping) window.__dmTypingRooms.add(p.roomId);
+            else window.__dmTypingRooms.delete(p.roomId);
+            const row = document.querySelector(`#dm-threads-list .dm-thread-item[data-room-id="${CSS.escape ? CSS.escape(p.roomId) : p.roomId}"]`);
+            if (!row) return;
+            const prev = row.querySelector('.dm-preview-text');
+            if (!prev) return;
+            if (p.isTyping) {
+                prev.innerHTML = '<span class="lobby-typing-inline"><span class="lt-dot"></span><span class="lt-dot"></span><span class="lt-dot"></span>typing</span>';
+            } else {
+                const t = (dmThreadsCache || []).find(x => x && x.roomId === p.roomId);
+                if (t) {
+                    const prefix = (t.lastSenderId && currentUser && t.lastSenderId === currentUser.id) ? 'You: ' : '';
+                    prev.textContent = t.lastMessage ? `${prefix}${t.lastMessage}` : 'Tap to say hi!';
+                }
+            }
+        });
+    }
+
+    // --- 6. Chat Export (.txt / .json) ---
+    function sanitizeFilename(s) {
+        return String(s || 'kittchat').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'kittchat';
+    }
+    function triggerExport(format) {
+        if (!socket || !activeRoomId) return showToast('Open a chat first', { type: 'error' });
+        socket.emit('export room history', { roomId: activeRoomId, format });
+    }
+    const exportTxtBtn = document.getElementById('btn-export-txt');
+    const exportJsonBtn = document.getElementById('btn-export-json');
+    if (exportTxtBtn) exportTxtBtn.addEventListener('click', () => triggerExport('txt'));
+    if (exportJsonBtn) exportJsonBtn.addEventListener('click', () => triggerExport('json'));
+    if (socket) {
+        socket.on('room history export', (payload) => {
+            if (!payload || !Array.isArray(payload.messages)) return;
+            const isJson = payload.format === 'json';
+            const content = isJson
+                ? JSON.stringify({ room: payload.roomName, exportedAt: payload.exportedAt, messages: payload.messages }, null, 2)
+                : `KittChat — ${payload.roomName}\nExported: ${payload.exportedAt}\n\n` + payload.messages.map(m => `[${m.time || ''}] ${m.user}: ${m.text}${m.edited ? ' (edited)' : ''}`).join('\n');
+            const blob = new Blob([content], { type: isJson ? 'application/json;charset=utf-8' : 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `kittchat-${sanitizeFilename(payload.roomName)}.${isJson ? 'json' : 'txt'}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            showToast(`Exported ${payload.messages.length} msgs`);
+        });
+    }
+
+    // --- 7. Minimal Self-Contained ISO/IEC 18004 QR Code SVG (Versions 1-6, Byte, EC-L) ---
+    function generateQrSvg(text) {
+        const bytes = new TextEncoder().encode(String(text || ''));
+        // Version capacities (Byte mode, EC level L): [ver, size, dataCodewords, ecPerBlock, blocks, alignPos[]]
+        const SPECS = [
+            [1, 21, 19, 7, 1, []],
+            [2, 25, 34, 10, 1, [6, 18]],
+            [3, 29, 55, 15, 1, [6, 22]],
+            [4, 33, 80, 20, 1, [6, 26]],
+            [5, 37, 108, 26, 1, [6, 30]],
+            [6, 41, 136, 18, 2, [6, 34]]
+        ];
+        const spec = SPECS.find(s => bytes.length + 2 <= s[2]);
+        if (!spec) return '';
+        const [ver, size, dataLen, ecLen, numBlocks, align] = spec;
+
+        // GF(256) exp/log tables
+        const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+        let x = 1;
+        for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x = (x << 1) ^ (x & 128 ? 0x11d : 0); }
+        for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+        const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+        function rsGen(deg) {
+            let poly = [1];
+            for (let i = 0; i < deg; i++) {
+                const next = new Array(poly.length + 1).fill(0);
+                for (let j = 0; j < poly.length; j++) {
+                    next[j] ^= poly[j];
+                    next[j + 1] ^= gfMul(poly[j], EXP[i]);
+                }
+                poly = next;
+            }
+            return poly;
+        }
+        function rsEncode(data, ecCount) {
+            const gen = rsGen(ecCount);
+            const buf = new Uint8Array(data.length + ecCount);
+            buf.set(data);
+            for (let i = 0; i < data.length; i++) {
+                const c = buf[i];
+                if (c !== 0) for (let j = 0; j < gen.length; j++) buf[i + j] ^= gfMul(gen[j], c);
+            }
+            return buf.slice(data.length);
+        }
+
+        // Bit buffer (Byte mode = 0100, 8-bit char count for v1-9)
+        const bits = [];
+        const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+        pushBits(4, 4);
+        pushBits(bytes.length, 8);
+        for (const b of bytes) pushBits(b, 8);
+        const maxBits = dataLen * 8;
+        pushBits(0, Math.min(4, maxBits - bits.length));
+        while (bits.length % 8 !== 0) bits.push(0);
+        const cw = [];
+        for (let i = 0; i < bits.length; i += 8) {
+            let v = 0;
+            for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+            cw.push(v);
+        }
+        const pads = [0xec, 0x11];
+        let pi = 0;
+        while (cw.length < dataLen) cw.push(pads[pi++ % 2]);
+
+        // Split into blocks & interleave
+        const blockSize = Math.floor(dataLen / numBlocks);
+        const dBlocks = [], eBlocks = [];
+        for (let b = 0; b < numBlocks; b++) {
+            const slice = cw.slice(b * blockSize, (b + 1) * blockSize);
+            dBlocks.push(slice);
+            eBlocks.push(rsEncode(slice, ecLen));
+        }
+        const finalCw = [];
+        for (let i = 0; i < blockSize; i++) for (let b = 0; b < numBlocks; b++) finalCw.push(dBlocks[b][i]);
+        for (let i = 0; i < ecLen; i++) for (let b = 0; b < numBlocks; b++) finalCw.push(eBlocks[b][i]);
+
+        // Build matrix
+        const mod = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+        const res = Array.from({ length: size }, () => new Uint8Array(size));
+        const setM = (r, c, v, isRes = true) => { if (r >= 0 && c >= 0 && r < size && c < size) { mod[r][c] = v ? 1 : 0; if (isRes) res[r][c] = 1; } };
+        const placeFinder = (tr, tc) => {
+            for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+                const inside = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+                const on = inside && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+                setM(tr + r, tc + c, on);
+            }
+        };
+        placeFinder(0, 0);
+        placeFinder(0, size - 7);
+        placeFinder(size - 7, 0);
+        for (let i = 8; i < size - 8; i++) { setM(6, i, i % 2 === 0); setM(i, 6, i % 2 === 0); }
+        setM(size - 8, 8, 1);
+        if (align.length) {
+            for (const r of align) for (const c of align) {
+                if (res[r][c]) continue;
+                for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+                    setM(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+                }
+            }
+        }
+        // Reserve format areas
+        for (let i = 0; i < 9; i++) { if (i !== 6) { res[8][i] = 1; res[i][8] = 1; } }
+        for (let i = 0; i < 8; i++) { res[8][size - 1 - i] = 1; res[size - 1 - i][8] = 1; }
+
+        // Place data bits (zigzag)
+        const stream = [];
+        for (const byte of finalCw) for (let i = 7; i >= 0; i--) stream.push((byte >> i) & 1);
+        let bi = 0, dir = -1;
+        for (let col = size - 1; col > 0; col -= 2) {
+            if (col === 6) col--;
+            for (let step = 0; step < size; step++) {
+                const r = dir === -1 ? size - 1 - step : step;
+                for (let dx = 0; dx < 2; dx++) {
+                    const c = col - dx;
+                    if (!res[r][c]) {
+                        const bit = bi < stream.length ? stream[bi++] : 0;
+                        // Mask pattern 0: (r + c) % 2 === 0
+                        mod[r][c] = bit ^ (((r + c) % 2 === 0) ? 1 : 0);
+                    }
+                }
+            }
+            dir = -dir;
+        }
+        // Format info for EC-L (01) + Mask 0 (000) -> BCH = 0x77c4 (bit 14 = MSB, bit 0 = LSB)
+        const fmt = 0x77c4;
+        // Copy A (top-left around finder pattern)
+        for (let i = 0; i < 6; i++) mod[i][8] = (fmt >> i) & 1;
+        mod[7][8] = (fmt >> 6) & 1;
+        mod[8][8] = (fmt >> 7) & 1;
+        mod[8][7] = (fmt >> 8) & 1;
+        for (let i = 0; i < 6; i++) mod[8][5 - i] = (fmt >> (9 + i)) & 1;
+        // Copy B (bottom-left vertical + top-right horizontal)
+        for (let i = 0; i < 7; i++) mod[size - 1 - i][8] = (fmt >> (14 - i)) & 1;
+        for (let i = 0; i < 8; i++) mod[8][size - 8 + i] = (fmt >> (7 - i)) & 1;
+        let rects = '';
+        for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+                if (mod[r][c] === 1) rects += `<rect x="${c + 2}" y="${r + 2}" width="1" height="1" rx="0.22"/>`;
+            }
+        }
+        const vb = size + 4;
+        return `<svg viewBox="0 0 ${vb} ${vb}" width="176" height="176" class="invite-qr-svg" role="img" aria-label="QR Code"><rect width="${vb}" height="${vb}" fill="#ffffff" rx="2"/><g fill="#111827">${rects}</g></svg>`;
+    }
+
+    // --- 8. Room Invite Link + Auto-Join ?room=... ---
+    const inviteBtn = document.getElementById('btn-share-room-invite');
+    const inviteModal = document.getElementById('room-invite-modal');
+    const closeInviteBtn = document.getElementById('close-invite-modal-btn');
+    const inviteQrBox = document.getElementById('invite-qr-box');
+    const inviteLinkInput = document.getElementById('invite-link-input');
+    const inviteRoomLabel = document.getElementById('invite-room-label');
+    const copyInviteBtn = document.getElementById('copy-invite-link-btn');
+
+    if (inviteBtn && inviteModal) {
+        inviteBtn.addEventListener('click', () => {
+            if (!activeRoomId || activeRoomIsDM) {
+                showToast('Invites work in rooms', { type: 'info' });
+                return;
+            }
+            const url = `${window.location.origin}/?room=${encodeURIComponent(activeRoomId)}`;
+            if (inviteLinkInput) inviteLinkInput.value = url;
+            if (inviteRoomLabel) {
+                const fromHeader = document.getElementById('current-room-name')?.textContent?.trim();
+                const fromSettings = document.getElementById('room-settings-title-display')?.textContent?.trim();
+                inviteRoomLabel.textContent = fromHeader || (fromSettings && fromSettings !== 'Room' ? fromSettings : activeRoomId);
+            }
+            if (inviteQrBox) inviteQrBox.innerHTML = generateQrSvg(url);
+            openModalAnimated(inviteModal);
+        });
+    }
+    if (closeInviteBtn && inviteModal) {
+        closeInviteBtn.addEventListener('click', () => closeModalAnimated(inviteModal));
+        inviteModal.addEventListener('click', (e) => { if (e.target === inviteModal) closeModalAnimated(inviteModal); });
+    }
+    if (copyInviteBtn && inviteLinkInput) {
+        copyInviteBtn.addEventListener('click', async () => {
+            const val = inviteLinkInput.value;
+            try {
+                await navigator.clipboard.writeText(val);
+                showToast('Link copied');
+            } catch (e) {
+                inviteLinkInput.select();
+                showToast('Select and copy link');
+            }
+        });
+    }
+
+    // Handle ?room=<id> deep link safely once signed in
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const pendingRoom = sanitizeId(params.get('room') || '');
+        if (pendingRoom) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+            let tries = 0;
+            const t = setInterval(() => {
+                tries++;
+                if (tries > 40) return clearInterval(t);
+                if (socket && socket.connected && currentUser && currentUser.name && roomListScreen && !roomListScreen.classList.contains('hidden')) {
+                    clearInterval(t);
+                    const found = (globalRoomList || []).find(r => r && r.id === pendingRoom);
+                    if (found) joinRoomPrompt(found);
+                    else joinRoom(pendingRoom, '', false);
+                }
+            }, 400);
+        }
+    } catch (e) { }
+})();

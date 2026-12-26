@@ -13244,3 +13244,819 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     50% { transform: scale(1.09); }
 }
 
+
+
+/* =====================================================================
+   KITTCHAT v7 — UNIFIED AESTHETIC POLISH & NEW FEATURES
+   Voice Notes, Poll Modals, Game Cards, Quotes, Links, Date Dividers,
+   Mentions, Edit Bar, Invite QR, Export, Lobby Activity, Profile Stats
+   ===================================================================== */
+
+/* --- 1. Voice Note Capsule Player --- */
+.custom-audio-player {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 212px;
+    max-width: 268px;
+    padding: 4px 2px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.cozy-play-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: var(--text-inverse);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    box-shadow: 0 3px 10px var(--shadow-color);
+    transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.cozy-play-btn:active {
+    transform: scale(0.92);
+}
+
+.cozy-audio-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.cozy-waveform-track {
+    display: flex;
+    align-items: center;
+    gap: 2.5px;
+    height: 24px;
+    cursor: pointer;
+}
+
+.cozy-waveform-track .wave-bar {
+    flex: 1;
+    min-width: 2.5px;
+    border-radius: 999px;
+    background: var(--text-secondary);
+    opacity: 0.28;
+    transition: opacity 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.cozy-waveform-track .wave-bar.played {
+    background: var(--accent);
+    opacity: 1;
+}
+
+.cozy-waveform-track .wave-bar.current-playing {
+    transform: scaleY(1.16);
+}
+
+.cozy-audio-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.audio-speed-btn {
+    border: none;
+    background: rgba(0, 0, 0, 0.06);
+    color: var(--text-primary);
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+[data-theme="dark"] .audio-speed-btn {
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text-primary);
+}
+
+.audio-type-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 10px;
+    opacity: 0.65;
+}
+
+/* --- 2. Reply Quote & Link Preview Polish --- */
+.replied-to {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    background: rgba(0, 0, 0, 0.045);
+    border-radius: 12px;
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    transition: opacity 0.14s ease;
+}
+
+[data-theme="dark"] .replied-to {
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.replied-to:active {
+    opacity: 0.72;
+}
+
+.replied-to-bar {
+    width: 3px;
+    border-radius: 999px;
+    background: var(--accent);
+    flex-shrink: 0;
+}
+
+.replied-to-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 1px;
+}
+
+.replied-to-user {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--accent-hover, var(--accent));
+}
+
+[data-theme="dark"] .replied-to-user {
+    color: #f4f4f5;
+}
+
+.replied-to-text {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.link-preview-card {
+    display: block;
+    margin-top: 7px;
+    border-radius: 14px;
+    overflow: hidden;
+    text-decoration: none;
+    background: rgba(255, 255, 255, 0.72);
+    border: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="dark"] .link-preview-card {
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: none;
+}
+
+.link-preview-content {
+    padding: 8px 11px;
+}
+
+.link-preview-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.3;
+}
+
+.link-preview-desc {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    line-height: 1.35;
+}
+
+/* --- 3. Poll Voters & Create Poll Modals (matching Option 4 + Pill Stack) --- */
+#create-poll-modal .poll-modal-content,
+#poll-voters-modal .pv-modal-content {
+    background: var(--bg-screen);
+    border-radius: 26px 26px 0 0;
+    box-shadow: var(--shadow-lg);
+}
+
+#create-poll-modal .poll-preset-chip {
+    border: none;
+    border-radius: 999px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 6px 12px;
+}
+
+#create-poll-modal .poll-opt-remove-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+#create-poll-modal .poll-opt-num {
+    background: var(--input-bg);
+    color: var(--text-secondary);
+    border-radius: 50%;
+    font-weight: 800;
+}
+
+#create-poll-modal .poll-settings-box {
+    border: none;
+    background: var(--input-bg);
+    border-radius: 18px;
+    padding: 4px 14px;
+}
+
+#create-poll-modal .poll-setting-row.border-top {
+    border-top: 1px solid var(--border-color);
+}
+
+.pv-ratio-bar {
+    height: 10px;
+    margin-bottom: 12px;
+}
+
+.pv-opt-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.pv-opt-block:last-child {
+    border-bottom: none;
+}
+
+.pv-opt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.pv-opt-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.edited-tag {
+    font-size: 10px;
+    opacity: 0.62;
+    margin-left: 5px;
+    font-weight: 600;
+}
+
+.pv-opt-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.pv-opt-pct {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+.pv-opt-rail {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--input-bg);
+    overflow: hidden;
+}
+
+.pv-opt-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pv-voter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+
+.pv-voter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px 3px 4px;
+    border-radius: 999px;
+    background: var(--input-bg);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.pv-voter-chip img {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.pv-no-votes {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    opacity: 0.7;
+}
+
+.pv-anon-empty {
+    text-align: center;
+    padding: 28px 16px;
+    color: var(--text-secondary);
+}
+
+.pv-anon-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--input-bg);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+}
+
+.pv-anon-empty strong {
+    display: block;
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+.pv-anon-empty p {
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+/* Reuse poll tonal shades inside Poll Voters modal */
+#poll-voters-modal .pv-modal-content {
+    --poll-seg-0: #0284c7; --poll-seg-1: #38bdf8; --poll-seg-2: #7dd3fc;
+    --poll-seg-3: #bae6fd; --poll-seg-4: #0369a1; --poll-seg-5: #0ea5e9;
+    --poll-track-bg: rgba(2, 132, 199, 0.14);
+}
+[data-theme="emerald"] #poll-voters-modal .pv-modal-content {
+    --poll-seg-0: #059669; --poll-seg-1: #34d399; --poll-seg-2: #6ee7b7;
+    --poll-seg-3: #a7f3d0; --poll-seg-4: #047857; --poll-seg-5: #10b981;
+    --poll-track-bg: rgba(6, 78, 59, 0.12);
+}
+[data-theme="dark"] #poll-voters-modal .pv-modal-content {
+    --poll-seg-0: #fafafa; --poll-seg-1: #a1a1aa; --poll-seg-2: #52525b;
+    --poll-seg-3: #3f3f46; --poll-seg-4: #d4d4d8; --poll-seg-5: #71717a;
+    --poll-track-bg: rgba(255, 255, 255, 0.10);
+}
+[data-theme="pink"] #poll-voters-modal .pv-modal-content {
+    --poll-seg-0: #e11d48; --poll-seg-1: #fb7185; --poll-seg-2: #fda4af;
+    --poll-seg-3: #fecdd3; --poll-seg-4: #be123c; --poll-seg-5: #f43f5e;
+    --poll-track-bg: rgba(255, 77, 109, 0.14);
+}
+
+/* --- 4. In-Chat Game Cards Polish (XOX, Connect 4, RPS, KittMatch) --- */
+.msg-bubble-xox {
+    background: var(--header-card-bg) !important;
+    border: none !important;
+    border-radius: 22px !important;
+    box-shadow: 0 3px 14px var(--shadow-color) !important;
+    padding: 12px 13px !important;
+}
+
+.chat-game-card {
+    width: 248px;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.cg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--text-secondary);
+}
+
+.cg-status {
+    color: var(--accent);
+    letter-spacing: 0.01em;
+    font-size: 11.5px;
+}
+
+.cg-c4-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+    padding: 8px;
+    border-radius: 16px;
+    background: var(--input-bg);
+}
+
+.cg-c4-cell {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: none;
+    background: var(--bg-screen);
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.14s ease, background 0.18s ease;
+}
+
+.cg-c4-cell:active:not(:disabled) { transform: scale(0.9); }
+.cg-c4-cell.p1 { background: var(--accent); }
+.cg-c4-cell.p2 { background: var(--text-primary); opacity: 0.78; }
+[data-theme="dark"] .cg-c4-cell.p2 { background: #71717a; opacity: 1; }
+.cg-c4-cell.win { box-shadow: 0 0 0 2.5px var(--bg-screen), 0 0 0 4.5px var(--accent); }
+
+.cg-rps-scores {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.cg-rps-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+
+.cg-rps-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: none;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.cg-rps-btn.picked {
+    background: var(--accent);
+    color: var(--text-inverse);
+    transform: scale(1.06);
+}
+
+.cg-mem-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+
+.cg-mem-cell {
+    aspect-ratio: 1;
+    border-radius: 12px;
+    border: none;
+    background: var(--input-bg);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 0;
+    cursor: pointer;
+}
+
+.cg-mem-cell img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cg-mem-cell.matched-P1 { box-shadow: inset 0 0 0 2px var(--accent); }
+.cg-mem-cell.matched-P2 { box-shadow: inset 0 0 0 2px var(--text-secondary); }
+
+.cg-reset-btn,
+.xox-btn-rematch {
+    align-self: center;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: none;
+    background: var(--accent);
+    color: var(--text-inverse);
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+}
+
+/* --- 5. Date Dividers --- */
+#messages li.date-divider-row {
+    display: flex;
+    justify-content: center;
+    align-self: center;
+    max-width: 100%;
+    margin: 10px 0 6px;
+    padding: 0;
+    background: transparent;
+}
+
+.date-divider-pill {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--text-secondary);
+    background: var(--system-msg);
+    padding: 4px 12px;
+    border-radius: 999px;
+    backdrop-filter: blur(8px);
+}
+
+/* --- 6. Safe @mentions + Autocomplete Popup --- */
+.mention-chip {
+    display: inline-block;
+    padding: 0 5px;
+    border-radius: 6px;
+    font-weight: 700;
+    background: rgba(0, 0, 0, 0.06);
+    color: var(--accent-hover, var(--accent));
+}
+
+[data-theme="dark"] .mention-chip {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+.mention-chip.mention-me {
+    background: var(--accent);
+    color: var(--text-inverse);
+}
+
+.mention-popup {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 14px 6px;
+    padding: 6px;
+    border-radius: 18px;
+    background: var(--header-card-bg);
+    box-shadow: var(--shadow-lg);
+    backdrop-filter: blur(16px);
+    max-height: 210px;
+    overflow-y: auto;
+    z-index: 40;
+}
+
+.mention-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 7px 10px;
+    border-radius: 12px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.mention-option:hover,
+.mention-option:active {
+    background: var(--input-bg);
+}
+
+.mention-option img {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+/* --- 7. Edit Preview Bar & Deleted Message --- */
+.edit-preview-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 14px 6px;
+    padding: 6px 10px 6px 12px;
+    border-radius: 999px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.edit-preview-icon {
+    color: var(--accent);
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.edit-preview-text {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.edit-cancel-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.message-text.message-deleted {
+    font-style: italic;
+    opacity: 0.58;
+    font-size: 13px;
+}
+
+/* --- 8. Lobby Live Activity Signals --- */
+.lobby-online-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+    background: var(--input-bg);
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-right: 4px;
+}
+
+.lo-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+.lobby-typing-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.lt-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: ltBounce 1.1s infinite ease-in-out;
+}
+
+.lt-dot:nth-child(2) { animation-delay: 0.16s; }
+.lt-dot:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes ltBounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+    40% { transform: translateY(-2.5px); opacity: 1; }
+}
+
+/* --- 9. Room Invite QR Modal & Export Chips --- */
+.export-chip-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.invite-modal-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 20px 22px 26px;
+}
+
+.invite-modal-content .modal-header-between {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.invite-qr-box {
+    padding: 14px;
+    border-radius: 22px;
+    background: #ffffff;
+    box-shadow: var(--shadow-color) 0 4px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.invite-qr-svg {
+    display: block;
+    border-radius: 10px;
+}
+
+.invite-room-label {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.invite-link-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.invite-link-input {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    border: none;
+    border-radius: 999px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    padding: 0 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.invite-copy-btn {
+    flex: 0 0 auto;
+    width: auto !important;
+    height: 42px !important;
+    padding: 0 20px !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+}
+
+/* --- 10. View Profile Shared Stats & Streak --- */
+.view-profile-stats {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 6px 0 8px;
+}
+
+.vp-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.vp-stat-chip svg {
+    color: var(--accent);
+}

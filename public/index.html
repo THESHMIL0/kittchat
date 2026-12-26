@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.20">
+    <link rel="stylesheet" href="style.css?v=6.21">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -913,6 +913,17 @@
             </div>
         </div>
 
+        <div id="mention-popup" class="mention-popup hidden" role="listbox" aria-label="Mention a member"></div>
+        <div id="edit-preview-bar" class="edit-preview-bar hidden" role="status">
+            <span class="edit-preview-icon" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </span>
+            <span id="edit-preview-text" class="edit-preview-text">Editing</span>
+            <button id="cancel-edit-btn" class="edit-cancel-btn" type="button" aria-label="Cancel edit">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
         <div id="chat-footer-controls">
             <div id="recording-overlay" class="recording-bar-overlay hidden">
                 <button id="cancel-rec-btn" class="rec-action-btn rec-cancel-btn" title="Discard voice note"
@@ -1358,6 +1369,7 @@
             <h3 id="view-profile-name">User Profile</h3>
             <div id="view-profile-status" class="view-profile-status-pill hidden"></div>
             <p id="view-profile-about" class="modal-subtitle">Hey there! I am using KittChat.</p>
+            <div id="view-profile-stats" class="view-profile-stats hidden" aria-label="Shared stats"></div>
             <div id="view-profile-safety-actions" class="view-profile-safety-row hidden">
                 <button id="view-profile-mute-btn" class="safety-chip-btn" type="button" title="Mute notifications">Mute</button>
                 <button id="view-profile-block-btn" class="safety-chip-btn danger" type="button" title="Block user">Block</button>
@@ -1475,6 +1487,45 @@
                                 <path d="M9 18l6-6-6-6" />
                             </svg>
                         </span>
+                    </div>
+
+                    <div id="btn-share-room-invite" class="clean-row clean-row-clickable" role="button" tabindex="0">
+                        <div class="clean-row-lead">
+                            <div class="clean-icon-box icon-invite">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                                    <path d="M14 14h3v3h-3zM19 14h2v2M14 19h2M19 19h2v2" />
+                                </svg>
+                            </div>
+                            <span class="clean-label">Invite &amp; QR</span>
+                        </div>
+                        <span class="clean-chevron" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                                stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 18l6-6-6-6" />
+                            </svg>
+                        </span>
+                    </div>
+
+                    <div id="btn-export-chat-row" class="clean-row">
+                        <div class="clean-row-lead">
+                            <div class="clean-icon-box icon-export">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                    <polyline points="7 10 12 15 17 10" />
+                                    <line x1="12" y1="15" x2="12" y2="3" />
+                                </svg>
+                            </div>
+                            <span class="clean-label">Export</span>
+                        </div>
+                        <div class="clean-row-actions export-chip-actions">
+                            <button id="btn-export-txt" class="clean-subtle-btn" type="button" aria-label="Export chat as text">TXT</button>
+                            <button id="btn-export-json" class="clean-subtle-btn" type="button" aria-label="Export chat as JSON">JSON</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1677,6 +1728,28 @@
         </div>
     </div>
 
+    <!-- Room Invite & QR Modal -->
+    <div id="room-invite-modal" class="modal hidden">
+        <div class="modal-content form-modal invite-modal-content">
+            <div class="modal-drag-pill"></div>
+            <div class="modal-header-between">
+                <h3>Invite</h3>
+                <button id="close-invite-modal-btn" class="icon-btn" title="Close" aria-label="Close" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div id="invite-qr-box" class="invite-qr-box" aria-label="Room invite QR code"></div>
+            <div id="invite-room-label" class="invite-room-label"></div>
+            <div class="invite-link-row">
+                <input id="invite-link-input" class="invite-link-input" type="text" readonly aria-label="Invite link">
+                <button id="copy-invite-link-btn" class="primary-btn invite-copy-btn" type="button">Copy</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Starred Messages Modal -->
     <div id="starred-messages-modal" class="modal hidden">
         <div class="modal-content form-modal starred-modal-content">
@@ -1702,7 +1775,7 @@
         <div class="modal-content form-modal poll-modal-content">
             <div class="modal-drag-pill"></div>
             <div class="poll-header-between">
-                <h3>Create Poll</h3>
+                <h3>Poll</h3>
                 <button id="close-poll-modal-btn" class="icon-btn" title="Close" aria-label="Close" type="button">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2.5">
@@ -1711,33 +1784,28 @@
                     </svg>
                 </button>
             </div>
-            <p class="modal-subtitle">Ask a question and get live interactive votes</p>
 
             <!-- Quick Poll Templates / Presets -->
             <div class="poll-presets-wrap">
-                <span class="poll-presets-label">Quick Presets:</span>
                 <div class="poll-presets-scroll">
                     <button type="button" class="poll-preset-chip" data-q="What's your vote?" data-opts="Yes,No,Maybe"
-                        title="Yes / No / Maybe" aria-label="Yes / No / Maybe">Yes / No / Maybe</button>
-                    <button type="button" class="poll-preset-chip" data-q="Rate this experience"
-                        data-opts="Excellent,Good,Average,Needs Work" title="1 - 5 Rating" aria-label="1 - 5 Rating">1 -
-                        5 Rating</button>
-                    <button type="button" class="poll-preset-chip" data-q="What should we eat for lunch?"
-                        data-opts="Pizza,Burgers,Sushi,Tacos" title="Lunch Poll" aria-label="Lunch Poll">Lunch
-                        Poll</button>
-                    <button type="button" class="poll-preset-chip" data-q="When should we meet up?"
-                        data-opts="Today Evening,Tomorrow,This Weekend,Next Week" title="Meetup Time"
-                        aria-label="Meetup Time">Meetup Time</button>
+                        title="Yes / No / Maybe" aria-label="Yes / No / Maybe">Yes / No</button>
+                    <button type="button" class="poll-preset-chip" data-q="Rate this"
+                        data-opts="Great,Good,Okay,Meh" title="Rating" aria-label="Rating">Rating</button>
+                    <button type="button" class="poll-preset-chip" data-q="Food?"
+                        data-opts="Pizza,Burgers,Sushi,Tacos" title="Food" aria-label="Food">Food</button>
+                    <button type="button" class="poll-preset-chip" data-q="When?"
+                        data-opts="Tonight,Tomorrow,Weekend,Next week" title="Time" aria-label="Time">Time</button>
                 </div>
             </div>
 
             <div class="poll-modal-body">
                 <label for="poll-question" class="sr-only">Ask a question</label>
                 <input type="text" id="poll-question" class="premium-input poll-question-input"
-                    placeholder="Ask a question..." title="Ask a question" aria-label="Ask a question">
+                    placeholder="Question" title="Question" aria-label="Ask a question">
 
                 <div class="poll-options-header">
-                    <span>Poll Options</span>
+                    <span>Options</span>
                     <span id="poll-count-badge">2 / 10</span>
                 </div>
 
@@ -1748,7 +1816,7 @@
                         <input type="text" id="poll-opt-1" class="premium-input poll-opt-input poll-opt-no-margin"
                             placeholder="Option 1" title="Option 1" aria-label="Option 1">
                         <button type="button" class="poll-opt-remove-btn" title="Remove option"
-                            aria-label="Remove option">✕</button>
+                            aria-label="Remove option"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                     </div>
                     <div class="poll-opt-row">
                         <span class="poll-opt-num">2</span>
@@ -1756,19 +1824,18 @@
                         <input type="text" id="poll-opt-2" class="premium-input poll-opt-input poll-opt-no-margin"
                             placeholder="Option 2" title="Option 2" aria-label="Option 2">
                         <button type="button" class="poll-opt-remove-btn" title="Remove option"
-                            aria-label="Remove option">✕</button>
+                            aria-label="Remove option"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                     </div>
                 </div>
 
                 <button type="button" id="add-poll-opt-btn" class="menu-btn add-poll-opt-btn" title="Add Option"
-                    aria-label="Add Option">+ Add Option</button>
+                    aria-label="Add Option">+ Add</button>
 
                 <!-- Poll Settings Toggles -->
                 <div class="poll-settings-box">
                     <div class="poll-setting-row">
                         <div class="poll-setting-col">
-                            <label for="poll-toggle-multiple" class="poll-setting-title">Allow Multiple Answers</label>
-                            <span class="poll-setting-desc">Voters can select more than one choice</span>
+                            <label for="poll-toggle-multiple" class="poll-setting-title">Multiple</label>
                         </div>
                         <label class="switch" for="poll-toggle-multiple">
                             <input type="checkbox" id="poll-toggle-multiple" title="Allow Multiple Answers"
@@ -1778,8 +1845,7 @@
                     </div>
                     <div class="poll-setting-row border-top">
                         <div class="poll-setting-col">
-                            <label for="poll-toggle-anonymous" class="poll-setting-title">Anonymous Voting</label>
-                            <span class="poll-setting-desc">Hide voter identities from results</span>
+                            <label for="poll-toggle-anonymous" class="poll-setting-title">Anonymous</label>
                         </div>
                         <label class="switch" for="poll-toggle-anonymous">
                             <input type="checkbox" id="poll-toggle-anonymous" title="Anonymous Voting"
@@ -1791,7 +1857,7 @@
             </div>
 
             <button id="send-poll-btn" class="primary-btn send-poll-btn" title="Send Poll" aria-label="Send Poll"
-                type="button">Send Poll</button>
+                type="button">Send</button>
         </div>
     </div>
 
@@ -1956,7 +2022,7 @@
                             </div>
                             <div>
                                 <label for="toggle-sound-effects" class="clean-label">Sounds</label>
-                                <span class="clean-sublabel">Chimes for messages, reactions & calls</span>
+                                <span class="clean-sublabel">Chimes for messages &amp; reactions</span>
                             </div>
                         </div>
                         <div class="clean-row-actions">
@@ -2664,7 +2730,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=6.9" defer></script>
+    <script src="script.js?v=7.0" defer></script>
 </body>
 
 </html>
