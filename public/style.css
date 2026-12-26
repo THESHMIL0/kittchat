@@ -17,6 +17,11 @@
     --accent-hover: #0369a1;
     --accent-gradient: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
     --tick-read: #0284c7;
+    --settings-a1: #38bdf8;
+    --settings-a2: #0284c7;
+    --settings-soft: #bae6fd;
+    --settings-hole: #f8fafc;
+    --settings-stroke: #0369a1;
 
     --header-bg: rgba(255, 255, 255, 0.85);
     --header-card-bg: rgba(255, 255, 255, 0.92);
@@ -51,6 +56,11 @@ body[data-theme="dark"],
     --accent-hover: #e4e4e7;
     --accent-gradient: linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%);
     --tick-read: #ffffff;
+    --settings-a1: #f4f4f5;
+    --settings-a2: #a1a1aa;
+    --settings-soft: #27272a;
+    --settings-hole: #18181b;
+    --settings-stroke: #e4e4e7;
 
     --header-bg: rgba(0, 0, 0, 0.88);
     --header-card-bg: rgba(18, 18, 20, 0.96);
@@ -84,6 +94,11 @@ body[data-theme="pink"],
     --accent-hover: #E63946;
     --accent-gradient: linear-gradient(135deg, #FF758F 0%, #FF4D6D 100%);
     --tick-read: #FF4D6D;
+    --settings-a1: #ff758f;
+    --settings-a2: #ff4d6d;
+    --settings-soft: #ffccd5;
+    --settings-hole: #fff4f6;
+    --settings-stroke: #e11d48;
 
     --header-bg: rgba(255, 244, 246, 0.92);
     --header-card-bg: rgba(255, 255, 255, 0.95);
@@ -117,6 +132,11 @@ body[data-theme="emerald"],
     --accent-hover: #16a34a;
     --accent-gradient: linear-gradient(135deg, #4ade80 0%, #16a34a 100%);
     --tick-read: #22c55e;
+    --settings-a1: #4ade80;
+    --settings-a2: #16a34a;
+    --settings-soft: #bbf7d0;
+    --settings-hole: #f4fbf7;
+    --settings-stroke: #15803d;
 
     --header-bg: rgba(240, 253, 244, 0.92);
     --header-card-bg: rgba(255, 255, 255, 0.96);
@@ -1236,6 +1256,46 @@ input {
 
 .lobby-actions #settings-btn:active {
     transform: translateY(0.5px) scale(0.93);
+}
+
+/* Option 1: Soft Duotone Theme-Blended Settings Gear */
+.lobby-actions #settings-btn .settings-gear-svg {
+    display: block;
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.lobby-actions #settings-btn:hover .settings-gear-svg {
+    transform: rotate(22deg);
+}
+
+.settings-stop-1 {
+    stop-color: var(--settings-a1);
+}
+
+.settings-stop-2 {
+    stop-color: var(--settings-a2);
+}
+
+.settings-gear-halo {
+    fill: var(--settings-soft);
+    opacity: 0.45;
+}
+
+.settings-gear-body {
+    fill: url(#settingsGearGrad);
+    stroke: var(--settings-stroke);
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+}
+
+.settings-gear-core {
+    fill: var(--settings-hole);
+    stroke: var(--settings-stroke);
+    stroke-width: 1.2;
+}
+
+.settings-gear-dot {
+    fill: url(#settingsGearGrad);
 }
 
 
