@@ -6,6 +6,25 @@
     -webkit-tap-highlight-color: transparent;
 }
 
+/* Completely hide scrollbars across the entire app while preserving scrolling */
+*,
+*::before,
+*::after,
+html,
+body {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+}
+
+*::-webkit-scrollbar,
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    background: transparent !important;
+}
+
 :root {
     --bg-main: linear-gradient(145deg, #f1f5f9 0%, #e2e8f0 100%);
     --bg-screen: #f8fafc;
