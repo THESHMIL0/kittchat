@@ -1663,6 +1663,7 @@ function getDmSummariesAndDirectory(myUid) {
             lastSenderName: String(room.lastSenderName || ''),
             lastTimestamp: Number(room.lastTimestamp || 0),
             unreadCount: unread > 0 ? unread : 0,
+            yourTurn: isUsersTurnInRoom(room.id, myUid),
             isRequestPending,
             isMuted: isRoomMutedBy(myUid, room.id) || isUserMutedBy(myUid, peerId),
             isBlocked: isUserBlockedBy(myUid, peerId)
@@ -1737,6 +1738,71 @@ function getDmSummariesAndDirectory(myUid) {
         .slice(0, 60);
 
     return { threads, people };
+}
+
+function isUsersTurnInRoom(roomId, userId) {
+    if (!roomId || !userId) return false;
+    const bucket = historyByRoom.get(roomId);
+    if (!bucket || bucket.length === 0) return false;
+    const scanFrom = Math.max(0, bucket.length - 30);
+    for (let i = bucket.length - 1; i >= scanFrom; i--) {
+        const h = bucket[i];
+        if (!h || !h.data) continue;
+        let m;
+        try { m = typeof h.data === 'string' ? JSON.parse(h.data) : h.data; } catch (e) { continue; }
+        if (!m) continue;
+        if (m.xox && m.xox.status === 'in_progress') {
+            const turn = m.xox.turn;
+            const pid = m.xox.playerIds?.[turn];
+            if (pid === userId) return true;
+        }
+        if (m.chatGame && m.chatGame.status === 'in_progress') {
+            const g = m.chatGame;
+            if (g.type === 'c4') {
+                const slot = g.turn === 1 ? 'P1' : 'P2';
+                if (g.playerIds?.[slot] === userId) return true;
+            } else if (g.type === 'mem') {
+                if (g.playerIds?.[g.turn] === userId) return true;
+            } else if (g.type === 'rps' && !g.roundRevealed) {
+                const isP = g.playerIds?.P1 === userId || g.playerIds?.P2 === userId;
+                if (isP && !(g.picks && g.picks[userId])) return true;
+            }
+        }
+    }
+    return false;
+}
+
+function getPendingTurnRoomsForUser(userId) {
+    const ids = [];
+    if (!userId) return ids;
+    for (const [rId, room] of rooms.entries()) {
+        if (!room) continue;
+        if (room.isDM) {
+            if (!Array.isArray(room.dmUsers) || !room.dmUsers.includes(userId)) continue;
+        } else if (room.isPrivate === 1) {
+            const mem = roomMembers.get(rId);
+            if (!(mem && mem.has(userId)) && room.createdBy !== userId) continue;
+        }
+        if (isUsersTurnInRoom(rId, userId)) ids.push(rId);
+    }
+    return ids;
+}
+
+function emitPendingTurnsForRoom(roomId) {
+    if (!roomId) return;
+    const room = rooms.get(roomId);
+    if (!room) return;
+    if (room.isDM && Array.isArray(room.dmUsers)) {
+        room.dmUsers.forEach(uid => {
+            emitToUserSockets(uid, 'my game turns', getPendingTurnRoomsForUser(uid));
+            emitDmListToUser(uid);
+        });
+        return;
+    }
+    for (const [, targetSock] of io.sockets.sockets.entries()) {
+        const uid = targetSock.data?.verifiedUserId;
+        if (uid) targetSock.emit('my game turns', getPendingTurnRoomsForUser(uid));
+    }
 }
 
 function emitDmListToUser(userId) {
@@ -2086,6 +2152,7 @@ io.on('connection', (socket) => {
     }
 
     socket.join('__lobby_watchers');
+    socket.emit('my game turns', getPendingTurnRoomsForUser(verifiedUserId));
     broadcastRooms(socket);
     socket.emit('room activity', getRoomActivitySnapshot());
     socket.emit('status notes updated', getSafeNotesForViewer(verifiedUserId));
@@ -3772,6 +3839,7 @@ io.on('connection', (socket) => {
             emitToUserSockets(privateTarget, 'xox updated', safeUpdated);
         } else {
             io.to(data.roomId).emit('xox updated', safeUpdated);
+            emitPendingTurnsForRoom(data.roomId);
         }
 
         const isAIGame = isBotXox || playerIds.O === 'BOT' || players.O === '🤖 Bot' || players.O === '🤖 KittBot';
@@ -3998,6 +4066,7 @@ io.on('connection', (socket) => {
         item.data = JSON.stringify(data);
         scheduleDataSave();
         emitChatGameUpdate(data, true);
+        emitPendingTurnsForRoom(data.roomId);
     });
 
     socket.on('reset chat game', (payload) => {
@@ -4038,6 +4107,7 @@ io.on('connection', (socket) => {
         item.data = JSON.stringify(data);
         scheduleDataSave();
         emitChatGameUpdate(data, true);
+        emitPendingTurnsForRoom(data.roomId);
     });
 
     socket.on('react message', (payload) => {

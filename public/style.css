@@ -15152,3 +15152,108 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     margin-left: 2px;
     height: 22px;
 }
+
+/* Chat & Voice Polish #2: Unread Divider, Your Turn Badge, Recording Label & Jump Chip */
+.unread-divider-row {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 8px 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.unread-divider-row::before,
+.unread-divider-row::after {
+    content: '';
+    flex: 1;
+    height: 1.5px;
+    border-radius: 99px;
+    background: var(--accent);
+    opacity: 0.3;
+}
+
+.your-turn-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+    font-size: 10.5px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+[data-theme="dark"] .your-turn-pill {
+    background: rgba(16, 185, 129, 0.22);
+    color: #6ee7b7;
+}
+
+.yt-dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    background: #10b981;
+    animation: ytPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes ytPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); opacity: 0.65; }
+}
+
+.rec-live-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #ef4444;
+    letter-spacing: 0.01em;
+}
+
+.cozy-waveform-track {
+    cursor: pointer;
+    gap: 3px;
+}
+
+.cozy-waveform-track .wave-bar {
+    border-radius: 999px;
+    transition: background-color 0.14s ease, transform 0.12s ease;
+}
+
+.jump-snippet-chip {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    z-index: 18;
+    border: none;
+    border-radius: 999px;
+    padding: 7px 14px;
+    max-width: calc(100% - 88px);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: #064e3b;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 6px 18px rgba(6, 78, 59, 0.24);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.jump-snippet-chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+[data-theme="dark"] .jump-snippet-chip {
+    background: #10b981;
+    color: #052e16;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}

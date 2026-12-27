@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.37">
+    <link rel="stylesheet" href="style.css?v=6.38">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -838,6 +838,10 @@
                 </svg>
                 <span id="unread-count-badge" class="unread-count-badge hidden">0</span>
             </button>
+            <button id="jump-snippet-chip" class="jump-snippet-chip hidden" type="button" title="Jump to latest message" aria-label="Jump to latest message">
+                <span id="jump-snippet-text">New message</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+            </button>
 
             <!-- Floating Animated Typing Indicator Bubble near Messages -->
             <div id="floating-typing-bubble" class="floating-typing-bubble hidden">
@@ -1024,6 +1028,7 @@
                 </button>
                 <div class="recording-indicator-wrap">
                     <div id="recording-dot" class="recording-dot"></div>
+                    <span class="rec-live-label">recording...</span>
                     <span id="recording-timer" class="recording-timer">0:00</span>
                 </div>
                 <div id="recording-waves" class="recording-waves" title="Live audio activity">
@@ -2912,7 +2917,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=8.1" defer></script>
+    <script src="script.js?v=8.2" defer></script>
     <script src="js/v8-features.js?v=8.5" defer></script>
 </body>
 

@@ -2400,6 +2400,7 @@ function renderDmInbox() {
                     </div>
                 </div>
                 <div class="room-card-right">
+                    ${t.yourTurn ? `<span class="your-turn-pill"><span class="yt-dot"></span>Your turn</span>` : ''}
                     ${unread > 0 ? `<span class="unread-badge-pill">${unread > 99 ? '99+' : unread}</span>` : ''}
                     <span class="room-chevron">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -2408,6 +2409,8 @@ function renderDmInbox() {
             `;
             li.onclick = () => {
                 hapticFeedback('light');
+                window.__pendingUnreadRoom = t.roomId;
+                window.__pendingUnreadCount = Number(t.unreadCount || 0);
                 t.unreadCount = 0;
                 updateLobbyTabBadges();
                 joinRoom(t.roomId, '', false);
@@ -2476,6 +2479,7 @@ function renderRoomList() {
                     </div>
                 </div>
                 <div class="room-card-right">
+                    ${(window.__myTurnRooms && window.__myTurnRooms.has(room.id)) ? `<span class="your-turn-pill"><span class="yt-dot"></span>Your turn</span>` : ''}
                     ${(!room.isPrivate && onlineN > 0) ? `<span class="lobby-online-pill" title="${onlineN} online"><span class="lo-dot"></span>${onlineN}</span>` : ''}
                     ${badgeHTML}
                     <span class="room-chevron">
@@ -2754,7 +2758,16 @@ socket.on('older messages', (data) => {
     syncLoadOlderButton();
 });
 
+socket.on('my game turns', (roomIds) => {
+    window.__myTurnRooms = new Set(Array.isArray(roomIds) ? roomIds : []);
+    if (typeof renderRoomList === 'function') renderRoomList();
+});
+
 function joinRoom(roomId, password, isReconnect) {
+    if (!isReconnect && roomId && window.__pendingUnreadRoom !== roomId) {
+        window.__pendingUnreadRoom = roomId;
+        window.__pendingUnreadCount = Number(unreadCounts[roomId] || 0);
+    }
     if (!isReconnect && roomId && roomHistoryCache.has(roomId) && activeRoomId !== roomId) {
         const cached = roomHistoryCache.get(roomId);
         if (cached && cached.room && Array.isArray(cached.history)) {
@@ -2850,6 +2863,21 @@ socket.on('chat history', (data) => {
     }
     const oldestMsg = Array.isArray(data.history) && data.history.length > 0 ? data.history[0] : null;
     const derivedOldestTs = Number(data.oldestTs || (oldestMsg && (oldestMsg.timestamp || oldestMsg.createdAt)) || 0);
+    // Insert Unread Messages divider right before the first unread message when opening
+    if (window.__pendingUnreadRoom === data.room.id && window.__pendingUnreadCount > 0 && Array.isArray(data.history) && data.history.length > 0) {
+        const uCount = Math.min(data.history.length, Math.max(0, window.__pendingUnreadCount));
+        const targetIdx = data.history.length - uCount;
+        const targetMsg = data.history[targetIdx];
+        const targetEl = targetMsg && targetMsg.id ? document.getElementById('msg-' + sanitizeId(targetMsg.id)) : null;
+        if (targetEl && !messages.querySelector('.unread-divider-row')) {
+            const divLi = document.createElement('li');
+            divLi.className = 'unread-divider-row';
+            divLi.innerHTML = '<span>New messages</span>';
+            messages.insertBefore(divLi, targetEl);
+        }
+        window.__pendingUnreadRoom = '';
+        window.__pendingUnreadCount = 0;
+    }
     roomPaginationState = {
         roomId: data.room.id,
         hasMore: !!data.hasMore && derivedOldestTs > 0,
@@ -4864,8 +4892,16 @@ if (closeStarredModalBtn) closeStarredModalBtn.onclick = () => {
 };
 
 const scrollBottomBtn = document.getElementById('scroll-bottom-btn');
+const jumpSnippetChip = document.getElementById('jump-snippet-chip');
+const jumpSnippetText = document.getElementById('jump-snippet-text');
 const unreadBadge = document.getElementById('unread-count-badge');
 let unreadScrolledCount = 0;
+
+function hideJumpIndicators() {
+    unreadScrolledCount = 0;
+    if (unreadBadge) unreadBadge.classList.add('hidden');
+    if (jumpSnippetChip) jumpSnippetChip.classList.add('hidden');
+}
 
 if (scrollBottomBtn) {
     if (messages) {
@@ -4875,8 +4911,7 @@ if (scrollBottomBtn) {
                 scrollBottomBtn.classList.add('visible');
             } else {
                 scrollBottomBtn.classList.remove('visible');
-                unreadScrolledCount = 0;
-                if (unreadBadge) unreadBadge.classList.add('hidden');
+                hideJumpIndicators();
             }
         });
     }
@@ -4884,9 +4919,15 @@ if (scrollBottomBtn) {
     scrollBottomBtn.onclick = () => {
         hapticFeedback('light');
         if (messages) messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' });
-        unreadScrolledCount = 0;
-        if (unreadBadge) unreadBadge.classList.add('hidden');
+        hideJumpIndicators();
     };
+}
+if (jumpSnippetChip) {
+    jumpSnippetChip.addEventListener('click', () => {
+        hapticFeedback('light');
+        if (messages) messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' });
+        hideJumpIndicators();
+    });
 }
 
 const optEdit = document.getElementById('opt-edit');
@@ -6257,11 +6298,25 @@ function displayMessage(data, isHistory, opts) {
     if (!skipScroll) {
         if (isHistory || isMe || wasNearBottom) {
             messages.scrollTop = messages.scrollHeight;
+            if (isMe) {
+                const oldUnread = messages.querySelector('.unread-divider-row');
+                if (oldUnread) oldUnread.remove();
+            }
         } else if (typeof unreadScrolledCount !== 'undefined') {
             unreadScrolledCount++;
             if (unreadBadge) {
                 unreadBadge.textContent = unreadScrolledCount > 99 ? '99+' : String(unreadScrolledCount);
                 unreadBadge.classList.remove('hidden');
+            }
+            if (jumpSnippetChip && jumpSnippetText && !isHistory) {
+                const snippet = data.isSticker ? (data.stickerLabel || 'Sticker')
+                    : (data.isAudio ? 'Voice note'
+                        : (data.isVideo ? 'Video'
+                            : (data.uploadedImage ? 'Photo' : String(data.text || '').trim().slice(0, 34))));
+                if (snippet) {
+                    jumpSnippetText.textContent = `${data.user || 'New'}: ${snippet}`;
+                    jumpSnippetChip.classList.remove('hidden');
+                }
             }
             if (scrollBottomBtn) scrollBottomBtn.classList.add('visible');
         }
@@ -6333,18 +6388,20 @@ document.getElementById('messages').addEventListener('click', (e) => {
     const pauseIcon = playerContainer.querySelector('.pause-icon');
     const playerSpeedBtn = playerContainer.querySelector('.audio-speed-btn');
 
-    // Handle Waveform seeking if audio is currently active
+    // Handle Waveform seeking (works while active OR queues start position when tapping a bar first)
     if (track && !playBtn) {
+        const rect = track.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const fraction = Math.min(1, Math.max(0, clickX / Math.max(1, rect.width)));
         if (currentPlayingAudio && currentPlayingContainer === playerContainer) {
-            const rect = track.getBoundingClientRect();
-            const clickX = e.clientX - rect.left;
-            const fraction = Math.min(1, Math.max(0, clickX / rect.width));
             if (isFinite(currentPlayingAudio.duration) && currentPlayingAudio.duration > 0) {
                 currentPlayingAudio.currentTime = fraction * currentPlayingAudio.duration;
                 updateWaveformProgress(playerContainer, currentPlayingAudio.currentTime, currentPlayingAudio.duration);
             }
             return;
         }
+        playerContainer.dataset.pendingSeek = String(fraction);
+        // Fall through to start playback and jump to pendingSeek on metadata load
     }
 
     // Toggle Play/Pause
@@ -6382,7 +6439,14 @@ document.getElementById('messages').addEventListener('click', (e) => {
         currentPlayingAudio.play().catch(err => console.log('Audio playback error:', err));
 
         currentPlayingAudio.addEventListener('loadedmetadata', () => {
-            updateWaveformProgress(playerContainer, 0, currentPlayingAudio.duration);
+            const pSeek = parseFloat(playerContainer.dataset.pendingSeek || '');
+            delete playerContainer.dataset.pendingSeek;
+            if (isFinite(pSeek) && pSeek >= 0 && pSeek <= 1 && isFinite(currentPlayingAudio.duration) && currentPlayingAudio.duration > 0) {
+                currentPlayingAudio.currentTime = pSeek * currentPlayingAudio.duration;
+                updateWaveformProgress(playerContainer, currentPlayingAudio.currentTime, currentPlayingAudio.duration);
+            } else {
+                updateWaveformProgress(playerContainer, 0, currentPlayingAudio.duration);
+            }
         });
 
         currentPlayingAudio.addEventListener('timeupdate', () => {
