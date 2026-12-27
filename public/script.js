@@ -1792,6 +1792,37 @@ if (closeSettingsPageBtn) {
     };
 }
 
+// App Update Button — refreshes SW + clears shell cache without logging out
+const btnAppUpdate = document.getElementById('btn-app-update');
+if (btnAppUpdate) {
+    btnAppUpdate.onclick = async () => {
+        hapticFeedback('medium');
+        btnAppUpdate.disabled = true;
+        btnAppUpdate.textContent = 'Updating...';
+        showToast('Checking for updates...');
+        try {
+            if ('caches' in window) {
+                const keys = await caches.keys();
+                await Promise.all(
+                    keys.filter(k => k.startsWith('kittchat-shell-')).map(k => caches.delete(k))
+                );
+            }
+            if ('serviceWorker' in navigator) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                for (const reg of regs) {
+                    try { await reg.update(); } catch (e) { }
+                    if (reg.waiting) {
+                        try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { }
+                    }
+                }
+            }
+        } catch (e) { }
+        setTimeout(() => {
+            window.location.reload();
+        }, 350);
+    };
+}
+
 // Clear Cache Button
 const clearCacheBtn = document.getElementById('btn-clear-cache');
 if (clearCacheBtn) {
