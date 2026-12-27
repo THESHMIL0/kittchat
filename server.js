@@ -1871,7 +1871,32 @@ function sanitizeMessageForClient(rawMsg, viewerUserId = null) {
     return msg;
 }
 
-function emitChatGameUpdate(msgData) {
+function bumpGameMessage(item, msgData) {
+    if (!item || !msgData) return;
+    const nowTs = Date.now();
+    item.timestamp = nowTs;
+    msgData.timestamp = nowTs;
+    msgData.bumpedAt = nowTs;
+
+    const gIdx = historyStore.indexOf(item);
+    if (gIdx !== -1 && gIdx !== historyStore.length - 1) {
+        historyStore.splice(gIdx, 1);
+        historyStore.push(item);
+    }
+    const bucket = item.roomId ? historyByRoom.get(item.roomId) : null;
+    if (bucket) {
+        const bIdx = bucket.indexOf(item);
+        if (bIdx !== -1 && bIdx !== bucket.length - 1) {
+            bucket.splice(bIdx, 1);
+            bucket.push(item);
+        }
+    }
+    if (pgStore.isEnabled()) {
+        pgStore.appendMessage(item).catch(err => console.error('Postgres bumpGameMessage error:', err.message));
+    }
+}
+
+function emitChatGameUpdate(msgData, shouldBump = true) {
     if (!msgData || !msgData.roomId) return;
     const roomSocketIds = io.sockets.adapter.rooms.get(msgData.roomId);
     if (!roomSocketIds) return;
@@ -1879,7 +1904,9 @@ function emitChatGameUpdate(msgData) {
         const targetSocket = io.sockets.sockets.get(sId);
         if (targetSocket) {
             const viewerId = targetSocket.data?.verifiedUserId || null;
-            targetSocket.emit('chat game updated', sanitizeMessageForClient(msgData, viewerId));
+            const clean = sanitizeMessageForClient(msgData, viewerId);
+            if (clean) clean._bump = !!shouldBump;
+            targetSocket.emit('chat game updated', clean);
         }
     }
 }
@@ -3707,10 +3734,12 @@ io.on('connection', (socket) => {
             data.xox.turn = currentTurn === 'X' ? 'O' : 'X';
         }
 
+        bumpGameMessage(item, data);
         item.data = JSON.stringify(data);
         scheduleDataSave();
 
         const safeUpdated = sanitizeMessageForClient(data, verifiedUserId);
+        if (safeUpdated) safeUpdated._bump = true;
         const privateTarget = data.isPrivateAI ? (data.targetUserId || data.userId) : null;
         if (privateTarget) {
             emitToUserSockets(privateTarget, 'xox updated', safeUpdated);
@@ -3772,9 +3801,11 @@ io.on('connection', (socket) => {
             if (data.xox.playerIds) data.xox.playerIds.O = 'BOT';
             data.xox.playerAvatars.O = '/ai-icon.svg';
         }
+        bumpGameMessage(item, data);
         item.data = JSON.stringify(data);
         scheduleDataSave();
         const safeUpdated = sanitizeMessageForClient(data, verifiedUserId);
+        if (safeUpdated) safeUpdated._bump = true;
         const privateTarget = data.isPrivateAI ? (data.targetUserId || data.userId) : null;
         if (privateTarget) {
             emitToUserSockets(privateTarget, 'xox updated', safeUpdated);
@@ -3903,9 +3934,10 @@ io.on('connection', (socket) => {
                     }
                 } else {
                     g.locked = true;
+                    bumpGameMessage(item, data);
                     item.data = JSON.stringify(data);
                     scheduleDataSave();
-                    emitChatGameUpdate(data);
+                    emitChatGameUpdate(data, true);
                     setTimeout(() => {
                         const freshItem = historyById.get(msgId);
                         if (!freshItem) return;
@@ -3917,7 +3949,7 @@ io.on('connection', (socket) => {
                         fd.chatGame.locked = false;
                         freshItem.data = JSON.stringify(fd);
                         scheduleDataSave();
-                        emitChatGameUpdate(fd);
+                        emitChatGameUpdate(fd, false);
                     }, 900);
                     return;
                 }
@@ -3935,9 +3967,10 @@ io.on('connection', (socket) => {
             recordPairGameResult(p1, p2, winUid);
         }
 
+        bumpGameMessage(item, data);
         item.data = JSON.stringify(data);
         scheduleDataSave();
-        emitChatGameUpdate(data);
+        emitChatGameUpdate(data, true);
     });
 
     socket.on('reset chat game', (payload) => {
@@ -3974,9 +4007,10 @@ io.on('connection', (socket) => {
             g.deck = sh([...picked, ...picked]); g.flipped = []; g.matched = {}; g.turn = 'P1'; g.scores = { P1: 0, P2: 0 }; g.locked = false; g.status = 'in_progress'; g.winner = '';
         }
 
+        bumpGameMessage(item, data);
         item.data = JSON.stringify(data);
         scheduleDataSave();
-        emitChatGameUpdate(data);
+        emitChatGameUpdate(data, true);
     });
 
     socket.on('react message', (payload) => {

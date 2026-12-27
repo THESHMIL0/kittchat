@@ -5658,6 +5658,20 @@ if (socket) {
     // ==========================
     // 🎮 TIC-TAC-TOE (XOX) REAL-TIME GAME HANDLERS
     // ==========================
+    function bumpGameMessageToBottom(li) {
+        if (!li || !messages) return;
+        const alreadyLast = messages.lastElementChild === li;
+        if (!alreadyLast) {
+            li.classList.remove('stacked');
+            messages.appendChild(li);
+            li.classList.remove('game-bump-pop');
+            void li.offsetWidth;
+            li.classList.add('game-bump-pop');
+            setTimeout(() => { if (li) li.classList.remove('game-bump-pop'); }, 320);
+        }
+        messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' });
+    }
+
     socket.on('xox updated', (data) => {
         if (data && data.xox) {
             const safeId = sanitizeId(data.id);
@@ -5674,6 +5688,9 @@ if (socket) {
                     const isStacked = li.classList.contains('stacked');
                     li.innerHTML = getMessageInnerHTML(data, isMe, isStacked);
                 }
+                if (data._bump !== false) bumpGameMessageToBottom(li);
+            } else if (data._bump !== false && (!data.roomId || data.roomId === activeRoomId)) {
+                displayMessage(data, false);
             }
 
             if (data.xox.status === 'won') {
@@ -6589,11 +6606,27 @@ if (socket) {
     socket.on('chat game updated', (data) => {
         if (!data || !data.id || !data.chatGame) return;
         if (data.roomId && activeRoomId && data.roomId !== activeRoomId) return;
+        const safeId = sanitizeId(data.id);
+        const li = safeId ? document.getElementById(`msg-${safeId}`) : null;
         const card = document.querySelector(`.chat-game-card[data-cg-card="${CSS.escape ? CSS.escape(data.id) : data.id}"]`);
         if (card) {
             const temp = document.createElement('div');
             temp.innerHTML = renderChatGameCardHTML(data);
             if (temp.firstElementChild) card.replaceWith(temp.firstElementChild);
+            if (data._bump !== false && li && messages) {
+                const alreadyLast = messages.lastElementChild === li;
+                if (!alreadyLast) {
+                    li.classList.remove('stacked');
+                    messages.appendChild(li);
+                    li.classList.remove('game-bump-pop');
+                    void li.offsetWidth;
+                    li.classList.add('game-bump-pop');
+                    setTimeout(() => { if (li) li.classList.remove('game-bump-pop'); }, 320);
+                }
+                messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' });
+            }
+        } else if (data._bump !== false) {
+            displayMessage(data, false);
         }
         try { playUiSound('pop'); } catch (e) { }
     });

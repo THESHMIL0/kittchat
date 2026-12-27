@@ -82,7 +82,7 @@ async function appendMessage(item) {
     await pool.query(
         `INSERT INTO messages (id, room_id, sender_id, ts, expires_at, payload)
          VALUES ($1, $2, $3, $4, $5, $6::jsonb)
-         ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, expires_at = EXCLUDED.expires_at`,
+         ON CONFLICT (id) DO UPDATE SET ts = EXCLUDED.ts, payload = EXCLUDED.payload, expires_at = EXCLUDED.expires_at`,
         [String(item.id), String(item.roomId), String(parsed.userId || ''), ts, expiresAt, JSON.stringify(parsed)]
     );
     return true;

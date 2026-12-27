@@ -15055,3 +15055,13 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     opacity: 0.6;
     cursor: default;
 }
+
+/* Smooth slide-up pop when an active game card bumps to the bottom on a turn */
+.game-bump-pop {
+    animation: gameBumpPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes gameBumpPop {
+    0% { opacity: 0.65; transform: translateY(14px) scale(0.985); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
