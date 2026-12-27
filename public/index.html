@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.43">
+    <link rel="stylesheet" href="style.css?v=6.44">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -205,7 +205,7 @@
                 <span class="btn-arrow">→</span>
             </button>
             <button id="login-transfer-btn" class="login-transfer-link" type="button" aria-label="Use transfer code">
-                Have a transfer code?
+                Restore code
             </button>
         </div>
     </div>
@@ -1709,7 +1709,7 @@
                                     <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
                                 </svg>
                             </div>
-                            <span class="clean-label">Reset Wallpaper</span>
+                            <span class="clean-label">Reset</span>
                         </div>
                     </div>
                 </div>
@@ -2529,14 +2529,14 @@
                             <path
                                 d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.563-2.512 5.563-5.563C22 6.5 17.5 2 12 2Z" />
                         </svg></span>
-                    <span class="modal-title-text">Customization Studio</span>
+                    <span class="modal-title-text">Style</span>
                 </div>
                 <div class="header-balance-spacer"></div>
             </div>
             <div class="modal-card-body">
                 <!-- Wallpaper Presets -->
                 <div class="cust-section">
-                    <label class="cust-label">Chat Wallpaper Design</label>
+                    <label class="cust-label">Wallpaper</label>
                     <div class="wallpaper-preset-grid">
                         <button type="button" class="wp-card active" data-wp="default" title="Default Clean"
                             aria-label="Default Clean">
@@ -2577,22 +2577,22 @@
 
                 <!-- Message Bubble Style -->
                 <div class="cust-section">
-                    <label class="cust-label">Message Bubble Style</label>
+                    <label class="cust-label">Bubbles</label>
                     <div class="bubble-style-grid">
                         <button type="button" class="bubble-style-card active" data-bubble-style="rounded"
-                            title="Hello there! Cute Rounded" aria-label="Hello there! Cute Rounded">
-                            <div class="sample-bubble rounded">Hello there!</div>
-                            <span>Cute Rounded</span>
+                            title="Rounded" aria-label="Rounded">
+                            <div class="sample-bubble rounded">Hi!</div>
+                            <span>Rounded</span>
                         </button>
                         <button type="button" class="bubble-style-card" data-bubble-style="pill"
                             title="Pill" aria-label="Pill">
-                            <div class="sample-bubble pill">Hello</div>
+                            <div class="sample-bubble pill">Hi!</div>
                             <span>Pill</span>
                         </button>
                         <button type="button" class="bubble-style-card" data-bubble-style="classic"
-                            title="Hello there! Classic WhatsApp" aria-label="Hello there! Classic WhatsApp">
-                            <div class="sample-bubble classic">Hello there!</div>
-                            <span>Classic WhatsApp</span>
+                            title="Classic" aria-label="Classic">
+                            <div class="sample-bubble classic">Hi!</div>
+                            <span>Classic</span>
                         </button>
                     </div>
                 </div>
@@ -2600,19 +2600,18 @@
                 <!-- Aesthetic Font Size Slider in Customization Studio -->
                 <div class="cust-section aesthetic-cust-font-section">
                     <div class="aesthetic-font-header">
-                        <label class="cust-label" for="font-size-slider">Chat Text Size</label>
+                        <label class="cust-label" for="font-size-slider">Text Size</label>
                         <span id="font-size-value" class="aesthetic-size-badge">15px</span>
                     </div>
 
                     <!-- Live Message Bubble Preview -->
                     <div class="font-preview-bubble-wrap" aria-hidden="true">
                         <div class="font-preview-bubble incoming">
-                            <span class="font-preview-sender">Elena</span>
-                            <span class="font-preview-text">Hey, how does this look?</span>
+                            <span class="font-preview-text">Hey!</span>
                             <span class="font-preview-time">10:41 AM</span>
                         </div>
                         <div class="font-preview-bubble outgoing">
-                            <span class="font-preview-text" id="cust-font-preview-text">Clean and easy to read.</span>
+                            <span class="font-preview-text" id="cust-font-preview-text">Clean &amp; crisp.</span>
                             <span class="font-preview-time">10:42 AM <svg class="preview-tick" width="14" height="10" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1.5 8.5L5.5 12.5L14 3.5"/><path d="M7.5 8.5L11.5 12.5L20 3.5"/></svg></span>
                         </div>
                     </div>
@@ -2643,14 +2642,10 @@
                 <!-- Floating Reaction Sparkles -->
                 <div class="cust-section">
                     <div class="cust-toggle-row">
-                        <div>
-                            <label for="toggle-reaction-fx" class="cust-toggle-title">Interactive Reaction
-                                Sparks</label>
-                            <p class="cust-toggle-desc">Show floating particle bursts when double-tapping messages</p>
-                        </div>
+                        <label for="toggle-reaction-fx" class="cust-toggle-title">Reaction Sparks</label>
                         <label class="switch" for="toggle-reaction-fx">
-                            <input type="checkbox" id="toggle-reaction-fx" title="Interactive Reaction Sparks"
-                                aria-label="Interactive Reaction Sparks" checked>
+                            <input type="checkbox" id="toggle-reaction-fx" title="Reaction Sparks"
+                                aria-label="Reaction Sparks" checked>
                             <span class="slider"></span>
                         </label>
                     </div>
