@@ -486,7 +486,9 @@
     const emptyChatEl = document.getElementById('chat-empty-state');
     const syncEmptyChat = () => {
         if (!messagesEl || !emptyChatEl) return;
-        const hasMsg = messagesEl.querySelectorAll('li').length > 0;
+        const legacy = messagesEl.querySelector('.empty-chat-state');
+        if (legacy) legacy.remove();
+        const hasMsg = messagesEl.querySelectorAll('li:not(.system-message)').length > 0;
         emptyChatEl.classList.toggle('hidden', hasMsg);
     };
     if (messagesEl && emptyChatEl && typeof MutationObserver !== 'undefined') {

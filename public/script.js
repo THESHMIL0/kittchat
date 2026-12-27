@@ -3158,21 +3158,13 @@ if (btnTestSound) {
 }
 
 function checkEmptyMessages() {
-    const messageItems = messages.querySelectorAll('li:not(.system-message)');
-    let emptyEl = messages.querySelector('.empty-chat-state');
-    if (messageItems.length === 0) {
-        if (!emptyEl) {
-            emptyEl = document.createElement('div');
-            emptyEl.className = 'empty-chat-state';
-            emptyEl.innerHTML = `
-                <div class="empty-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
-                <h4>No messages yet</h4>
-                <p>Start the chat with a message or a fun poll!</p>
-            `;
-            messages.appendChild(emptyEl);
-        }
-    } else if (emptyEl) {
-        emptyEl.remove();
+    if (!messages) return;
+    const legacy = messages.querySelector('.empty-chat-state');
+    if (legacy) legacy.remove();
+    const emptyChatEl = document.getElementById('chat-empty-state');
+    if (emptyChatEl) {
+        const hasMessages = messages.querySelectorAll('li:not(.system-message)').length > 0;
+        emptyChatEl.classList.toggle('hidden', hasMessages);
     }
 }
 
