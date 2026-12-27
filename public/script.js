@@ -192,11 +192,32 @@ window.handleAvatarError = function(img, name) {
 };
 
 window.handleChatMediaLoaded = function(el) {
-    if (!el) return;
-    if (messages && (messages.scrollHeight - messages.scrollTop - messages.clientHeight < 280)) {
+    if (!el || !messages) return;
+    const withinOpenPin = Date.now() < (window.__roomAutoPinUntil || 0);
+    if (withinOpenPin || (messages.scrollHeight - messages.scrollTop - messages.clientHeight < 360)) {
         messages.scrollTop = messages.scrollHeight;
     }
 };
+
+function pinMessagesToBottom(pinWindowMs = 900) {
+    if (!messages) return;
+    window.__roomAutoPinUntil = Date.now() + pinWindowMs;
+    const snap = () => {
+        if (!messages) return;
+        messages.scrollTop = messages.scrollHeight;
+    };
+    snap();
+    requestAnimationFrame(() => {
+        snap();
+        requestAnimationFrame(snap);
+    });
+    setTimeout(() => {
+        if (Date.now() <= (window.__roomAutoPinUntil || 0)) snap();
+    }, 180);
+    setTimeout(() => {
+        if (Date.now() <= (window.__roomAutoPinUntil || 0)) snap();
+    }, 450);
+}
 
 window.handleChatMediaError = function(el) {
     if (!el) return;
@@ -2785,7 +2806,7 @@ function renderHistoryBatch(list, isPrepend = false) {
         messages.scrollTop = prevTop + (messages.scrollHeight - prevHeight);
     } else {
         messages.appendChild(frag);
-        messages.scrollTop = messages.scrollHeight;
+        pinMessagesToBottom(900);
     }
 
     if (previewQueue.length > 0) {
@@ -2801,9 +2822,17 @@ function renderHistoryBatch(list, isPrepend = false) {
 
 if (messages) {
     messages.addEventListener('scroll', () => {
+        if (Date.now() < (window.__roomAutoPinUntil || 0)) return;
         if (messages.scrollTop < 80 && roomPaginationState.hasMore && !roomPaginationState.loading && roomPaginationState.roomId === activeRoomId) {
             requestOlderMessages();
         }
+    }, { passive: true });
+    // Cancel auto-pin immediately if the user manually scrolls up after opening
+    messages.addEventListener('wheel', (e) => {
+        if (e.deltaY < 0) window.__roomAutoPinUntil = 0;
+    }, { passive: true });
+    messages.addEventListener('touchstart', () => {
+        window.__roomAutoPinUntil = 0;
     }, { passive: true });
 }
 
@@ -2850,6 +2879,7 @@ function joinRoom(roomId, password, isReconnect) {
             renderHistoryBatch(cached.history, false);
             syncLoadOlderButton();
             checkEmptyMessages();
+            pinMessagesToBottom(900);
         }
     }
     socket.emit('join room', { roomId, password, user: currentUser, isReconnect });
@@ -2957,6 +2987,9 @@ socket.on('chat history', (data) => {
     });
     syncLoadOlderButton();
     checkEmptyMessages();
+    if (isRoomSwitch || (Date.now() < (window.__roomAutoPinUntil || 0))) {
+        pinMessagesToBottom(900);
+    }
     emitMarkRead();
 });
 

@@ -15089,10 +15089,9 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     transform: scale(0.95);
 }
 
-/* Fast Room Opening: skip off-screen bubble layout/paint + minimal pagination pill */
+/* Keep pagination pill minimal (exact layout heights ensure instant room open lands cleanly at bottom) */
 #messages > li:not(.date-divider-row):not(.load-older-row) {
-    content-visibility: auto;
-    contain-intrinsic-size: 0 64px;
+    overflow-anchor: auto;
 }
 
 .load-older-row {
