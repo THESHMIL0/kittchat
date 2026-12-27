@@ -2101,14 +2101,16 @@ io.on('connection', (socket) => {
             .filter(h => beforeTs <= 0 || Number(h.timestamp || 0) < beforeTs)
             .sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
         const sliceStart = Math.max(0, bucket.length - limit);
-        const msgs = bucket.slice(sliceStart).map(h => {
+        const pageRows = bucket.slice(sliceStart);
+        const oldestTs = pageRows.length > 0 ? Number(pageRows[0].timestamp || 0) : 0;
+        const msgs = pageRows.map(h => {
             try { return typeof h.data === 'string' ? JSON.parse(h.data) : h.data; } catch (e) { return null; }
         }).filter(m => {
             if (!m) return false;
             if (m.expiresAt && m.expiresAt <= nowMs) return false;
             return !m.isPrivateAI || m.userId === verifiedUserId || m.targetUserId === verifiedUserId;
         }).map(m => sanitizeMessageForClient(m, verifiedUserId)).filter(Boolean);
-        socket.emit('older messages', { roomId, messages: msgs, hasMore: sliceStart > 0 });
+        socket.emit('older messages', { roomId, messages: msgs, hasMore: sliceStart > 0, oldestTs });
     });
 
     socket.on('submit game score', (payload) => {
@@ -2768,59 +2770,64 @@ io.on('connection', (socket) => {
                 io.to(room.id).emit('messages delivered', { roomId: room.id, msgIds: newlyDeliveredIds });
             }
 
-            db.all("SELECT data FROM history WHERE roomId = ?", [room.id], (histErr, rows) => {
-                let history = (rows || []).map(r => {
-                    try {
-                        const m = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
-                        if (m && (m.user === '🤖 Bot' || isReservedBotName(m.user) || (m.avatar && (m.avatar.includes('ChitChatBot') || m.avatar.includes('bottts'))))) {
-                            m.avatar = '/ai-icon.svg';
-                        }
-                        return m;
-                    } catch (e) {
-                        return null;
-                    }
-                }).filter(Boolean);
-
-                // Filter out expired disappearing messages and legacy private AI messages not belonging to this user
-                const nowFilterMs = Date.now();
-                history = history.filter(m => {
-                    if (m.expiresAt && m.expiresAt <= nowFilterMs) return false;
-                    return !m.isPrivateAI || m.userId === verifiedUserId || m.targetUserId === verifiedUserId;
-                });
-
-                history = history
-                    .slice(-60)
-                    .map(m => sanitizeMessageForClient(m, verifiedUserId))
-                    .filter(Boolean);
-
-                const peerProfile = room.isDM ? getUserPublicProfile(getDmPeerId(room, verifiedUserId)) : null;
-                socket.emit('chat history', {
-                    room: room.isDM
-                        ? {
-                            id: room.id,
-                            name: peerProfile?.name || 'Direct Message',
-                            logo: peerProfile?.avatar || getSafeServerAvatar('', 'Friend'),
-                            isPrivate: true,
-                            isDM: true,
-                            peer: peerProfile,
-                            requestPending: !!(Array.isArray(room.requestPendingFor) && room.requestPendingFor.includes(verifiedUserId)),
-                            isMuted: isRoomMutedBy(verifiedUserId, room.id) || (peerProfile ? isUserMutedBy(verifiedUserId, peerProfile.userId) : false)
-                        }
-                        : {
-                            id: room.id,
-                            name: room.name,
-                            logo: getSafeRoomLogo(room.logo),
-                            isPrivate: room.isPrivate === 1,
-                            isDM: false,
-                            isMuted: isRoomMutedBy(verifiedUserId, room.id),
-                            mod: getRoomPublicMeta(room, verifiedUserId)
-                        },
-                    history
-                });
-                if (room.isDM) {
-                    emitDmListToUser(verifiedUserId);
+            const INITIAL_HISTORY_PAGE = 30;
+            const roomBucket = historyByRoom.get(room.id) || [];
+            const nowFilterMs = Date.now();
+            const picked = [];
+            let hasMore = false;
+            for (let i = roomBucket.length - 1; i >= 0; i--) {
+                const row = roomBucket[i];
+                if (!row || !row.data) continue;
+                let m;
+                try {
+                    m = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
+                } catch (e) { continue; }
+                if (!m) continue;
+                if (m.expiresAt && m.expiresAt <= nowFilterMs) continue;
+                if (m.isPrivateAI && m.userId !== verifiedUserId && m.targetUserId !== verifiedUserId) continue;
+                if (m.user === '🤖 Bot' || isReservedBotName(m.user) || (m.avatar && (m.avatar.includes('ChitChatBot') || m.avatar.includes('bottts')))) {
+                    m.avatar = '/ai-icon.svg';
                 }
+                if (picked.length >= INITIAL_HISTORY_PAGE) {
+                    hasMore = true;
+                    break;
+                }
+                const clean = sanitizeMessageForClient(m, verifiedUserId);
+                if (clean) picked.push({ msg: clean, ts: Number(row.timestamp || m.timestamp || 0) });
+            }
+            picked.reverse();
+            const history = picked.map(p => p.msg);
+            const oldestTs = picked.length > 0 ? picked[0].ts : 0;
+
+            const peerProfile = room.isDM ? getUserPublicProfile(getDmPeerId(room, verifiedUserId)) : null;
+            socket.emit('chat history', {
+                room: room.isDM
+                    ? {
+                        id: room.id,
+                        name: peerProfile?.name || 'Direct Message',
+                        logo: peerProfile?.avatar || getSafeServerAvatar('', 'Friend'),
+                        isPrivate: true,
+                        isDM: true,
+                        peer: peerProfile,
+                        requestPending: !!(Array.isArray(room.requestPendingFor) && room.requestPendingFor.includes(verifiedUserId)),
+                        isMuted: isRoomMutedBy(verifiedUserId, room.id) || (peerProfile ? isUserMutedBy(verifiedUserId, peerProfile.userId) : false)
+                    }
+                    : {
+                        id: room.id,
+                        name: room.name,
+                        logo: getSafeRoomLogo(room.logo),
+                        isPrivate: room.isPrivate === 1,
+                        isDM: false,
+                        isMuted: isRoomMutedBy(verifiedUserId, room.id),
+                        mod: getRoomPublicMeta(room, verifiedUserId)
+                    },
+                history,
+                hasMore,
+                oldestTs
             });
+            if (room.isDM) {
+                emitDmListToUser(verifiedUserId);
+            }
 
             io.to(room.id).emit('room users', getUsersInRoom(room.id));
             socket.leave('__lobby_watchers');

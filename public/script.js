@@ -2610,7 +2610,157 @@ if (joinRoomSubmit) {
     };
 }
 
-function joinRoom(roomId, password, isReconnect) { socket.emit('join room', { roomId, password, user: currentUser, isReconnect }); }
+const roomHistoryCache = new Map(); // Bounded instant-open cache (max 15 rooms)
+let roomPaginationState = { roomId: '', hasMore: false, oldestTs: 0, loading: false };
+
+function setRoomHistoryCache(roomId, payload) {
+    if (!roomId || !payload) return;
+    if (roomHistoryCache.has(roomId)) roomHistoryCache.delete(roomId);
+    roomHistoryCache.set(roomId, payload);
+    if (roomHistoryCache.size > 15) {
+        const oldestKey = roomHistoryCache.keys().next().value;
+        roomHistoryCache.delete(oldestKey);
+    }
+}
+
+function syncLoadOlderButton() {
+    if (!messages) return;
+    let row = messages.querySelector('.load-older-row');
+    if (roomPaginationState.roomId === activeRoomId && roomPaginationState.hasMore) {
+        if (!row) {
+            row = document.createElement('li');
+            row.className = 'load-older-row';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'load-older-btn';
+            btn.textContent = roomPaginationState.loading ? 'Loading...' : 'Load earlier';
+            btn.disabled = !!roomPaginationState.loading;
+            btn.addEventListener('click', requestOlderMessages);
+            row.appendChild(btn);
+            messages.prepend(row);
+        } else {
+            const btn = row.querySelector('.load-older-btn');
+            if (btn) {
+                btn.textContent = roomPaginationState.loading ? 'Loading...' : 'Load earlier';
+                btn.disabled = !!roomPaginationState.loading;
+            }
+        }
+    } else if (row) {
+        row.remove();
+    }
+}
+
+function requestOlderMessages() {
+    if (!socket || !activeRoomId || !roomPaginationState.hasMore || roomPaginationState.loading) return;
+    if (roomPaginationState.roomId !== activeRoomId || !roomPaginationState.oldestTs) return;
+    roomPaginationState.loading = true;
+    syncLoadOlderButton();
+    socket.emit('load older messages', {
+        roomId: activeRoomId,
+        beforeTs: roomPaginationState.oldestTs,
+        limit: 30
+    });
+}
+
+function renderHistoryBatch(list, isPrepend = false) {
+    if (!messages || !Array.isArray(list) || list.length === 0) return;
+    const frag = document.createDocumentFragment();
+    const previewQueue = [];
+    const savedDateKey = window.__lastRenderedDateKey || '';
+    if (isPrepend) window.__lastRenderedDateKey = '';
+
+    const startPreviewIdx = Math.max(0, list.length - 6);
+    for (let i = 0; i < list.length; i++) {
+        const msg = list[i];
+        const li = displayMessage(msg, true, {
+            target: frag,
+            skipScroll: true,
+            skipEmptyCheck: true,
+            skipLinkPreview: true
+        });
+        if (li && !isPrepend && i >= startPreviewIdx) {
+            const rawTxt = msg && (msg.text || msg.message);
+            if (rawTxt && !msg.linkPreview && !msg.uploadedImage && !msg.isAudio && !msg.isVideo) {
+                previewQueue.push([li, rawTxt]);
+            }
+        }
+    }
+
+    if (isPrepend) {
+        window.__lastRenderedDateKey = savedDateKey;
+        const prevHeight = messages.scrollHeight;
+        const prevTop = messages.scrollTop;
+        const loaderRow = messages.querySelector('.load-older-row');
+        if (loaderRow && loaderRow.nextSibling) {
+            messages.insertBefore(frag, loaderRow.nextSibling);
+        } else if (loaderRow) {
+            messages.appendChild(frag);
+        } else {
+            messages.prepend(frag);
+        }
+        messages.scrollTop = prevTop + (messages.scrollHeight - prevHeight);
+    } else {
+        messages.appendChild(frag);
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+    if (previewQueue.length > 0) {
+        const runPreviews = () => {
+            previewQueue.forEach(([el, txt]) => {
+                if (el && el.isConnected) attachAutoLinkPreview(el, txt);
+            });
+        };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(runPreviews, { timeout: 1200 });
+        else setTimeout(runPreviews, 180);
+    }
+}
+
+if (messages) {
+    messages.addEventListener('scroll', () => {
+        if (messages.scrollTop < 80 && roomPaginationState.hasMore && !roomPaginationState.loading && roomPaginationState.roomId === activeRoomId) {
+            requestOlderMessages();
+        }
+    }, { passive: true });
+}
+
+socket.on('older messages', (data) => {
+    if (!data || data.roomId !== activeRoomId) return;
+    roomPaginationState.loading = false;
+    const incoming = Array.isArray(data.messages) ? data.messages : [];
+    const deduped = incoming.filter(m => {
+        const sid = sanitizeId(m && m.id);
+        return sid && !document.getElementById('msg-' + sid);
+    });
+    const oldestMsg = incoming.length > 0 ? incoming[0] : null;
+    const ts = Number(data.oldestTs || (oldestMsg && (oldestMsg.timestamp || oldestMsg.createdAt)) || 0);
+    if (ts > 0) roomPaginationState.oldestTs = ts;
+    roomPaginationState.hasMore = !!data.hasMore && incoming.length > 0;
+    if (deduped.length > 0) renderHistoryBatch(deduped, true);
+    syncLoadOlderButton();
+});
+
+function joinRoom(roomId, password, isReconnect) {
+    if (!isReconnect && roomId && roomHistoryCache.has(roomId) && activeRoomId !== roomId) {
+        const cached = roomHistoryCache.get(roomId);
+        if (cached && cached.room && Array.isArray(cached.history)) {
+            showScreenAnimated(chatScreen, 'forward');
+            updateGroupHeader(cached.room);
+            messages.innerHTML = '';
+            window.__lastRenderedDateKey = '';
+            activeRoomId = roomId;
+            roomPaginationState = {
+                roomId,
+                hasMore: !!cached.hasMore,
+                oldestTs: Number(cached.oldestTs || 0),
+                loading: false
+            };
+            renderHistoryBatch(cached.history, false);
+            syncLoadOlderButton();
+            checkEmptyMessages();
+        }
+    }
+    socket.emit('join room', { roomId, password, user: currentUser, isReconnect });
+}
 
 socket.on('connect', () => {
     if (typeof completeAppOpening === 'function') {
@@ -2675,15 +2825,29 @@ socket.on('chat history', (data) => {
         window.__lastRenderedDateKey = '';
         if (typeof window.__clearEditMode === 'function') window.__clearEditMode();
         if (typeof window.__exitBulkMode === 'function') window.__exitBulkMode();
-        data.history.forEach(msg => displayMessage(msg, true));
+        renderHistoryBatch(Array.isArray(data.history) ? data.history : [], false);
     } else if (Array.isArray(data.history)) {
-        data.history.forEach(msg => {
+        const missing = data.history.filter(msg => {
             const safeId = sanitizeId(msg && msg.id);
-            if (!safeId || !document.getElementById('msg-' + safeId)) {
-                displayMessage(msg, true);
-            }
+            return !safeId || !document.getElementById('msg-' + safeId);
         });
+        if (missing.length > 0) renderHistoryBatch(missing, false);
     }
+    const oldestMsg = Array.isArray(data.history) && data.history.length > 0 ? data.history[0] : null;
+    const derivedOldestTs = Number(data.oldestTs || (oldestMsg && (oldestMsg.timestamp || oldestMsg.createdAt)) || 0);
+    roomPaginationState = {
+        roomId: data.room.id,
+        hasMore: !!data.hasMore && derivedOldestTs > 0,
+        oldestTs: derivedOldestTs,
+        loading: false
+    };
+    setRoomHistoryCache(data.room.id, {
+        room: data.room,
+        history: Array.isArray(data.history) ? data.history.slice(-30) : [],
+        hasMore: roomPaginationState.hasMore,
+        oldestTs: derivedOldestTs
+    });
+    syncLoadOlderButton();
     checkEmptyMessages();
     emitMarkRead();
 });
@@ -5921,8 +6085,12 @@ function checkIsMe(data) {
     return false;
 }
 
-function displayMessage(data, isHistory) {
-    checkEmptyMessages();
+function displayMessage(data, isHistory, opts) {
+    const batchTarget = (opts && opts.target) || messages;
+    const skipScroll = !!(opts && opts.skipScroll);
+    const skipEmptyCheck = !!(opts && opts.skipEmptyCheck);
+    const skipLinkPreview = !!(opts && opts.skipLinkPreview);
+    if (!skipEmptyCheck) checkEmptyMessages();
     const safeId = sanitizeId((data && data.id) || ('m_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)));
     if (data && data.poll) {
         pollMessagesMap.set(data.id, data);
@@ -5931,7 +6099,7 @@ function displayMessage(data, isHistory) {
         xoxGamesMap.set(data.id, data);
     }
 
-    const wasNearBottom = messages ? (messages.scrollHeight - messages.scrollTop - messages.clientHeight < 150) : true;
+    const wasNearBottom = (!skipScroll && messages) ? (messages.scrollHeight - messages.scrollTop - messages.clientHeight < 150) : true;
 
     // Trigger kiss animation when "Theshmil" or "Galliya" is sent/received
     if (!isHistory && data && data.text && typeof data.text === 'string') {
@@ -5947,20 +6115,20 @@ function displayMessage(data, isHistory) {
     if (data.type === 'system') {
         li.className = 'system-message';
         li.textContent = data.text;
-        messages.appendChild(li);
-        if (isHistory || wasNearBottom) messages.scrollTop = messages.scrollHeight;
-        return;
+        batchTarget.appendChild(li);
+        if (!skipScroll && (isHistory || wasNearBottom)) messages.scrollTop = messages.scrollHeight;
+        return li;
     }
     if (typeof window.__maybeInsertDateDivider === 'function') {
-        window.__maybeInsertDateDivider(data);
+        window.__maybeInsertDateDivider(data, batchTarget);
     }
     // Hide messages from blocked users in group chats
     if (!checkIsMe(data) && data.userId && Array.isArray(window.__kittSafety?.blocked) && window.__kittSafety.blocked.some(b => b.userId === data.userId)) {
-        return;
+        return null;
     }
 
     const isMe = checkIsMe(data);
-    const lastMsg = messages.lastElementChild;
+    const lastMsg = batchTarget.lastElementChild;
     const isStacked = (lastMsg && !lastMsg.classList.contains('system-message') && lastMsg.dataset.sender === data.user);
 
     li.className = isMe ? 'my-message' : 'other-message';
@@ -5980,22 +6148,24 @@ function displayMessage(data, isHistory) {
     if (safeBubbleColor) li.style.setProperty('--bubble-color', safeBubbleColor);
 
     li.innerHTML = getMessageInnerHTML(data, isMe, isStacked);
-    messages.appendChild(li);
+    batchTarget.appendChild(li);
 
-    if (isHistory || isMe || wasNearBottom) {
-        messages.scrollTop = messages.scrollHeight;
-    } else if (typeof unreadScrolledCount !== 'undefined') {
-        unreadScrolledCount++;
-        if (unreadBadge) {
-            unreadBadge.textContent = unreadScrolledCount > 99 ? '99+' : String(unreadScrolledCount);
-            unreadBadge.classList.remove('hidden');
+    if (!skipScroll) {
+        if (isHistory || isMe || wasNearBottom) {
+            messages.scrollTop = messages.scrollHeight;
+        } else if (typeof unreadScrolledCount !== 'undefined') {
+            unreadScrolledCount++;
+            if (unreadBadge) {
+                unreadBadge.textContent = unreadScrolledCount > 99 ? '99+' : String(unreadScrolledCount);
+                unreadBadge.classList.remove('hidden');
+            }
+            if (scrollBottomBtn) scrollBottomBtn.classList.add('visible');
         }
-        if (scrollBottomBtn) scrollBottomBtn.classList.add('visible');
     }
 
-    // Automatic Rich Link Preview for URLs
+    // Automatic Rich Link Preview for URLs (deferred for batch history)
     const rawMsgText = data.text || data.message;
-    if (rawMsgText && !data.linkPreview && !data.uploadedImage && !data.isAudio && !data.isVideo) {
+    if (!skipLinkPreview && rawMsgText && !data.linkPreview && !data.uploadedImage && !data.isAudio && !data.isVideo) {
         attachAutoLinkPreview(li, rawMsgText);
     }
 
@@ -6019,6 +6189,7 @@ function displayMessage(data, isHistory) {
             checkEmptyMessages();
         }, 10000);
     }
+    return li;
 }
 
 // ==========================
@@ -10676,8 +10847,9 @@ if (lightboxCloseBtn) {
         }
         return { key, label };
     }
-    window.__maybeInsertDateDivider = function (data) {
-        if (!messages || !data || data.type === 'system') return;
+    window.__maybeInsertDateDivider = function (data, targetEl) {
+        const dest = targetEl || messages;
+        if (!dest || !data || data.type === 'system') return;
         const info = getMsgDateInfo(data);
         if (!info || info.key === window.__lastRenderedDateKey) return;
         window.__lastRenderedDateKey = info.key;
@@ -10688,7 +10860,7 @@ if (lightboxCloseBtn) {
         span.className = 'date-divider-pill';
         span.textContent = info.label;
         li.appendChild(span);
-        messages.appendChild(li);
+        dest.appendChild(li);
     };
 
     // --- 3. Safe @mentions Formatter & Detector ---
