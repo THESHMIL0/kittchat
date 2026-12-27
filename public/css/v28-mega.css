@@ -904,3 +904,173 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
     .flood-cell { width: 24px; height: 24px; }
     .arcade-beat-arena { height: 196px; }
 }
+
+/* ==========================================================================
+   v30 — Clean DM & Game Menus (No Top Header) + Top-Right Trophy + Full-Page Leaderboard
+   ========================================================================== */
+#room-list-screen.lobby-dm-active .lobby-header,
+#room-list-screen.lobby-games-active .lobby-header,
+#room-list-screen:has(#dm-tab-panel:not(.hidden)) .lobby-header,
+#room-list-screen:has(#play-ai-panel:not(.hidden)) .lobby-header,
+#room-list-screen.lobby-dm-active #push-permission-prompt-card,
+#room-list-screen.lobby-games-active #push-permission-prompt-card,
+#room-list-screen:has(#dm-tab-panel:not(.hidden)) #push-permission-prompt-card,
+#room-list-screen:has(#play-ai-panel:not(.hidden)) #push-permission-prompt-card {
+    display: none !important;
+}
+
+#room-list-screen.lobby-dm-active .rooms-container,
+#room-list-screen:has(#dm-tab-panel:not(.hidden)) .rooms-container {
+    padding-top: max(18px, env(safe-area-inset-top)) !important;
+}
+
+#room-list-screen.lobby-games-active .rooms-container,
+#room-list-screen:has(#play-ai-panel:not(.hidden)) .rooms-container {
+    padding-top: max(18px, env(safe-area-inset-top)) !important;
+}
+
+/* Floating top-right leaderboard icon matching #settings-btn slot */
+.v30-top-lb-btn {
+    position: absolute;
+    top: max(16px, env(safe-area-inset-top));
+    right: 18px;
+    z-index: 25;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.14s ease, background 0.16s ease;
+}
+.v30-top-lb-btn:hover {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.v30-top-lb-btn:active {
+    transform: scale(0.92);
+}
+[data-theme="dark"] .v30-top-lb-btn {
+    background: color-mix(in srgb, #ffffff 12%, transparent);
+    color: #ffffff;
+}
+
+/* Full-page Leaderboard (replaces small popup modal) */
+#leaderboard-modal.v30-lb-page {
+    padding: 0 !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    background: var(--bg-screen) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+.v30-lb-shell {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-screen);
+    padding-top: env(safe-area-inset-top);
+}
+.v30-lb-header {
+    flex: 0 0 auto;
+    padding: 14px 16px 8px !important;
+}
+.v30-lb-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 6px 16px max(24px, env(safe-area-inset-bottom));
+    overflow: hidden;
+}
+.v30-lb-scope {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--input-bg);
+    margin: 0 !important;
+}
+.v30-lb-scope .lb-scope-btn {
+    height: 34px;
+    border: none !important;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+.v30-lb-scope .lb-scope-btn.active {
+    background: var(--accent);
+    color: var(--text-inverse, #fff);
+}
+[data-theme="dark"] .v30-lb-scope .lb-scope-btn.active {
+    color: #0b0f14;
+}
+.v30-lb-tabs {
+    flex: 0 0 auto;
+    padding: 4px;
+    gap: 4px;
+}
+.v30-lb-tabs .lb-tab {
+    height: 34px;
+    padding: 0 13px;
+    font-size: 12px;
+}
+.v30-lb-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none !important;
+    overflow-y: auto;
+    scrollbar-width: none;
+    gap: 8px !important;
+    padding-bottom: 12px;
+}
+.v30-lb-list::-webkit-scrollbar { display: none; }
+.v30-lb-list .lb-row {
+    padding: 13px 14px;
+    border-radius: 16px;
+}
+.v30-lb-list .lb-row:nth-child(1) .lb-rank {
+    background: #fef3c7;
+    color: #b45309;
+    border-radius: 999px;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.v30-lb-list .lb-row:nth-child(2) .lb-rank {
+    background: #e2e8f0;
+    color: #334155;
+    border-radius: 999px;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.v30-lb-list .lb-row:nth-child(3) .lb-rank {
+    background: #ffedd5;
+    color: #9a3412;
+    border-radius: 999px;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.v30-lb-list .lb-empty {
+    padding: 48px 16px;
+    font-size: 14px;
+}

@@ -342,9 +342,22 @@
     };
     if (lbBtn && lbModal) {
         lbBtn.addEventListener('click', () => {
+            const activePill = document.querySelector('.play-ai-game-pill.active');
+            const g = activePill && activePill.dataset.game;
+            let activeTabEl = null;
+            if (g && ['2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint', 'slide', 'flood', 'scram', 'beat'].includes(g)) {
+                activeLbGame = g;
+                lbModal.querySelectorAll('.lb-tab').forEach(t => {
+                    const active = t.dataset.lbGame === g;
+                    t.classList.toggle('active', active);
+                    t.setAttribute('aria-selected', String(active));
+                    if (active) activeTabEl = t;
+                });
+            }
             if (socket) socket.emit('get leaderboard');
             renderLeaderboard();
             openModalAnimated(lbModal);
+            if (activeTabEl) requestAnimationFrame(() => activeTabEl.scrollIntoView({ block: 'nearest', inline: 'center' }));
         });
     }
     const closeLbModal = () => {

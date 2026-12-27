@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=6.51">
-    <link rel="stylesheet" href="css/v28-mega.css?v=1.2">
+    <link rel="stylesheet" href="css/v28-mega.css?v=1.3">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -355,6 +355,17 @@
 
             <!-- Play with AI — Clean Minimal Icon-First Arcade -->
             <div id="play-ai-panel" class="lobby-tab-panel play-ai-panel hidden">
+                <button id="play-ai-lb-btn" class="v30-top-lb-btn" type="button"
+                    title="Leaderboard" aria-label="Leaderboard">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+                        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+                        <path d="M4 22h16"/>
+                        <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+                        <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+                        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+                    </svg>
+                </button>
                 <!-- Floating Minimal Scoreline (Positioned neatly below board) -->
                 <div class="play-ai-scorebar" aria-label="Game Scoreboard">
                     <div id="pai-duo-score-group" class="pai-score-group" title="You vs KittBot">
@@ -410,17 +421,6 @@
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <line x1="22" y1="2" x2="11" y2="13"></line>
                                 <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                            </svg>
-                        </button>
-                        <button id="play-ai-lb-btn" class="pai-ghost-icon-btn" type="button"
-                            title="Leaderboard" aria-label="Leaderboard">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
-                                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
-                                <path d="M4 22h16"/>
-                                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
-                                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
-                                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
                             </svg>
                         </button>
                     </div>
@@ -3107,45 +3107,43 @@
         </div>
     </div>
 
-    <!-- Play AI Leaderboard Modal -->
-    <div id="leaderboard-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lb-modal-title">
-        <div class="modal-content form-modal lb-modal-content">
-            <div class="modal-drag-pill"></div>
-            <div class="modal-header-between">
-                <h3 id="lb-modal-title">Leaderboard</h3>
-                <div style="display:flex;align-items:center;gap:6px;">
-                    <button id="play-ai-reset-scores-btn" class="icon-btn" type="button" title="Reset scores" aria-label="Reset scores">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="1 4 1 10 7 10"></polyline>
-                            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-                        </svg>
-                    </button>
-                    <button id="close-lb-modal-btn" class="icon-btn" title="Close" aria-label="Close" type="button">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                            <line x1="18" y1="6" x2="6" y2="18"></line>
-                            <line x1="6" y1="6" x2="18" y2="18"></line>
-                        </svg>
-                    </button>
+    <!-- Play AI Leaderboard Full Page -->
+    <div id="leaderboard-modal" class="modal v30-lb-page hidden" role="dialog" aria-modal="true" aria-labelledby="lb-modal-title">
+        <div class="v30-lb-shell">
+            <div class="settings-clean-header v30-lb-header">
+                <button id="close-lb-modal-btn" class="clean-back-btn" title="Back" aria-label="Back" type="button">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <h2 id="lb-modal-title" class="settings-clean-title">Leaderboard</h2>
+                <button id="play-ai-reset-scores-btn" class="clean-back-btn" type="button" title="Reset scores" aria-label="Reset scores">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="1 4 1 10 7 10"></polyline>
+                        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="v30-lb-body">
+                <div class="lb-scope-bar v30-lb-scope" role="group" aria-label="Leaderboard timeframe">
+                    <button type="button" class="lb-scope-btn active" data-lb-scope="all">All</button>
+                    <button type="button" class="lb-scope-btn" data-lb-scope="today">Today</button>
                 </div>
+                <div class="lb-tabs v30-lb-tabs" role="tablist" aria-label="Leaderboard games">
+                    <button type="button" class="lb-tab active" data-lb-game="2048" role="tab" aria-selected="true">2048</button>
+                    <button type="button" class="lb-tab" data-lb-game="sim" role="tab" aria-selected="false">Pulse</button>
+                    <button type="button" class="lb-tab" data-lb-game="snk" role="tab" aria-selected="false">Snake</button>
+                    <button type="button" class="lb-tab" data-lb-game="min" role="tab" aria-selected="false">Mines</button>
+                    <button type="button" class="lb-tab" data-lb-game="word" role="tab" aria-selected="false">Word</button>
+                    <button type="button" class="lb-tab" data-lb-game="dash" role="tab" aria-selected="false">Dash</button>
+                    <button type="button" class="lb-tab" data-lb-game="tint" role="tab" aria-selected="false">Tint</button>
+                    <button type="button" class="lb-tab" data-lb-game="slide" role="tab" aria-selected="false">Slide</button>
+                    <button type="button" class="lb-tab" data-lb-game="flood" role="tab" aria-selected="false">Flood</button>
+                    <button type="button" class="lb-tab" data-lb-game="scram" role="tab" aria-selected="false">Scram</button>
+                    <button type="button" class="lb-tab" data-lb-game="beat" role="tab" aria-selected="false">Beat</button>
+                </div>
+                <div id="lb-list" class="lb-list v30-lb-list"></div>
             </div>
-            <div class="lb-tabs" role="tablist" aria-label="Leaderboard games">
-                <button type="button" class="lb-tab active" data-lb-game="2048" role="tab" aria-selected="true">2048</button>
-                <button type="button" class="lb-tab" data-lb-game="sim" role="tab" aria-selected="false">Pulse</button>
-                <button type="button" class="lb-tab" data-lb-game="snk" role="tab" aria-selected="false">Snake</button>
-                <button type="button" class="lb-tab" data-lb-game="min" role="tab" aria-selected="false">Mines</button>
-                <button type="button" class="lb-tab" data-lb-game="word" role="tab" aria-selected="false">Word</button>
-                <button type="button" class="lb-tab" data-lb-game="dash" role="tab" aria-selected="false">Dash</button>
-                <button type="button" class="lb-tab" data-lb-game="tint" role="tab" aria-selected="false">Tint</button>
-                <button type="button" class="lb-tab" data-lb-game="slide" role="tab" aria-selected="false">Slide</button>
-                <button type="button" class="lb-tab" data-lb-game="flood" role="tab" aria-selected="false">Flood</button>
-                <button type="button" class="lb-tab" data-lb-game="scram" role="tab" aria-selected="false">Scram</button>
-                <button type="button" class="lb-tab" data-lb-game="beat" role="tab" aria-selected="false">Beat</button>
-            </div>
-            <div class="lb-scope-bar" role="group" aria-label="Leaderboard timeframe">
-                <button type="button" class="lb-scope-btn active" data-lb-scope="all">All</button>
-                <button type="button" class="lb-scope-btn" data-lb-scope="today">Today</button>
-            </div>
-            <div id="lb-list" class="lb-list"></div>
         </div>
     </div>
 
@@ -3485,8 +3483,8 @@
         </div>
     </div>
 
-    <script src="script.js?v=9.6" defer></script>
-    <script src="js/v8-features.js?v=9.0" defer></script>
+    <script src="script.js?v=9.7" defer></script>
+    <script src="js/v8-features.js?v=9.1" defer></script>
     <script src="js/v17-upgrades.js?v=1.3" defer></script>
     <script src="js/v28-mega.js?v=1.1" defer></script>
 </body>
