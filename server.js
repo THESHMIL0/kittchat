@@ -418,13 +418,18 @@ app.use('/api/push/unsubscribe', pushRateLimiter);
 app.use('/api/link-preview', linkPreviewRateLimiter);
 
 app.get('/api/health', (req, res) => {
-    res.json({
+    const body = {
         ok: true,
         storage: pgStore.isEnabled() ? 'postgres' : 'json',
         mediaStorage: mediaStore.getStatus(),
         rooms: rooms.size,
         uptimeSec: Math.floor(process.uptime())
-    });
+    };
+    if (!pgStore.isEnabled() && pgStore.isConfigured()) {
+        const code = pgStore.getLastErrorCode();
+        if (code) body.storageErrorCode = code;
+    }
+    res.json(body);
 });
 
 app.get('/api/push/vapid-public-key', (req, res) => {
@@ -1310,124 +1315,145 @@ function clearSocketTyping(socket, roomId) {
     }
 }
 
+function applyPersistentState(raw, { reset = false, source = 'chat-data.json' } = {}) {
+    if (!raw || typeof raw !== 'object') return false;
+    try {
+        if (reset) {
+            rooms.clear();
+            userSecrets.clear();
+            roomMembers.clear();
+            historyStore.length = 0;
+            historyById.clear();
+            historyByRoom.clear();
+            usersStore.clear();
+            userSafety.clear();
+            pairGameStats.clear();
+            userNotes.clear();
+            Object.keys(LEADERBOARD_CAPS).forEach(g => gameLeaderboard[g].clear());
+            rooms.set('lobby', { id: 'lobby', name: 'Lobby', logo: '/icon.svg', isPrivate: 0, password: null, createdBy: 'system' });
+        }
+        if (Array.isArray(raw.rooms)) {
+            raw.rooms.forEach(([id, room]) => {
+                if (!id || !room || typeof room !== 'object' || id === 'ai_lounge') return;
+                if (id === 'lobby') {
+                    room.name = 'Lobby';
+                    room.logo = '/icon.svg';
+                } else if (room.isDM && Array.isArray(room.dmUsers) && room.dmUsers.length === 2) {
+                    room.isDM = true;
+                    room.isPrivate = 1;
+                    room.dmUsers = room.dmUsers.map(u => sanitizeId(String(u), 64)).filter(Boolean);
+                    if (room.dmUsers.length !== 2) return;
+                    if (!room.unreadByUser || typeof room.unreadByUser !== 'object') room.unreadByUser = {};
+                    roomMembers.set(id, new Set(room.dmUsers));
+                }
+                rooms.set(id, room);
+            });
+        }
+        if (Array.isArray(raw.userSecrets)) {
+            raw.userSecrets.forEach(([uid, hash]) => {
+                if (typeof uid === 'string' && typeof hash === 'string') {
+                    userSecrets.set(uid, hash);
+                }
+            });
+        }
+        if (Array.isArray(raw.roomMembers)) {
+            raw.roomMembers.forEach(([rId, members]) => {
+                if (typeof rId === 'string' && Array.isArray(members)) {
+                    roomMembers.set(rId, new Set(members.filter(m => typeof m === 'string')));
+                }
+            });
+        }
+        if (Array.isArray(raw.historyStore)) {
+            raw.historyStore.forEach(h => {
+                if (h && h.data) {
+                    try {
+                        let d = typeof h.data === 'string' ? JSON.parse(h.data) : h.data;
+                        if (d && (d.user === '🤖 Bot' || isReservedBotName(d.user) || (d.avatar && (d.avatar.includes('ChitChatBot') || d.avatar.includes('bottts'))))) {
+                            d.avatar = '/ai-icon.svg';
+                        }
+                        // Lock any legacy userIds that do not yet have an auth token secret
+                        if (d && typeof d.userId === 'string' && d.userId && !userSecrets.has(d.userId)) {
+                            userSecrets.set(d.userId, 'LOCKED_' + crypto.randomBytes(16).toString('hex'));
+                        }
+                        d = stripInternalMessageFields(d);
+                        h.data = JSON.stringify(d);
+                    } catch (e) { }
+                }
+            });
+            historyStore.push(...raw.historyStore);
+            historyStore.forEach(h => { if (h && h.id) indexHistoryItem(h); });
+        }
+        if (Array.isArray(raw.usersStore)) {
+            raw.usersStore.forEach(([key, user]) => {
+                if (user && typeof user === 'object') {
+                    usersStore.set(key, { ...user, isOnline: 0 });
+                }
+            });
+        }
+        if (Array.isArray(raw.userSafety)) {
+            raw.userSafety.forEach(([uid, rec]) => {
+                if (typeof uid === 'string' && rec && typeof rec === 'object') {
+                    userSafety.set(uid, {
+                        blocked: Array.isArray(rec.blocked) ? rec.blocked.filter(x => typeof x === 'string').slice(0, 500) : [],
+                        mutedUsers: Array.isArray(rec.mutedUsers) ? rec.mutedUsers.filter(x => typeof x === 'string').slice(0, 500) : [],
+                        mutedRooms: Array.isArray(rec.mutedRooms) ? rec.mutedRooms.filter(x => typeof x === 'string').slice(0, 200) : [],
+                        dmPrivacy: rec.dmPrivacy === 'requests' ? 'requests' : 'everyone',
+                        approvedDmPeers: Array.isArray(rec.approvedDmPeers) ? rec.approvedDmPeers.filter(x => typeof x === 'string').slice(0, 500) : []
+                    });
+                }
+            });
+        }
+        if (Array.isArray(raw.pairGameStats)) {
+            raw.pairGameStats.forEach(([key, rec]) => {
+                if (typeof key === 'string' && rec && typeof rec === 'object') {
+                    const cleanW = {};
+                    if (rec.w && typeof rec.w === 'object') {
+                        Object.entries(rec.w).forEach(([uid, cnt]) => {
+                            const n = Number(cnt);
+                            if (typeof uid === 'string' && Number.isFinite(n) && n >= 0) cleanW[uid] = Math.floor(n);
+                        });
+                    }
+                    pairGameStats.set(key, { w: cleanW, d: Math.max(0, Math.floor(Number(rec.d) || 0)) });
+                }
+            });
+        }
+        if (Array.isArray(raw.userNotes)) {
+            const nowMs = Date.now();
+            raw.userNotes.forEach(([uid, rec]) => {
+                if (typeof uid === 'string' && rec && typeof rec.text === 'string' && rec.expiresAt > nowMs) {
+                    userNotes.set(uid, { text: rec.text.slice(0, 40), expiresAt: Number(rec.expiresAt) });
+                }
+            });
+        }
+        if (raw.gameLeaderboard && typeof raw.gameLeaderboard === 'object') {
+            for (const game of Object.keys(LEADERBOARD_CAPS)) {
+                const list = raw.gameLeaderboard[game];
+                if (Array.isArray(list)) {
+                    list.forEach(([uid, rec]) => {
+                        const s = Number(rec?.score);
+                        if (typeof uid === 'string' && Number.isInteger(s) && s > 0 && s <= LEADERBOARD_CAPS[game]) {
+                            gameLeaderboard[game].set(uid, {
+                                name: normalizeName(rec.name || 'Guest').substring(0, 24) || 'Guest',
+                                score: s,
+                                ts: Number(rec.ts) || 0
+                            });
+                        }
+                    });
+                }
+            }
+        }
+        console.log(`Restored persistent data from ${source}: ${rooms.size} rooms, ${historyStore.length} messages.`);
+        return true;
+    } catch (e) {
+        console.error(`Error restoring data from ${source}:`, e);
+        return false;
+    }
+}
+
 function loadChatData() {
     const raw = readJsonWithBackup(DATA_FILE);
     if (raw && typeof raw === 'object') {
-        try {
-            if (Array.isArray(raw.rooms)) {
-                raw.rooms.forEach(([id, room]) => {
-                    if (!id || !room || typeof room !== 'object' || id === 'ai_lounge') return;
-                    if (id === 'lobby') {
-                        room.name = 'Lobby';
-                        room.logo = '/icon.svg';
-                    } else if (room.isDM && Array.isArray(room.dmUsers) && room.dmUsers.length === 2) {
-                        room.isDM = true;
-                        room.isPrivate = 1;
-                        room.dmUsers = room.dmUsers.map(u => sanitizeId(String(u), 64)).filter(Boolean);
-                        if (room.dmUsers.length !== 2) return;
-                        if (!room.unreadByUser || typeof room.unreadByUser !== 'object') room.unreadByUser = {};
-                        roomMembers.set(id, new Set(room.dmUsers));
-                    }
-                    rooms.set(id, room);
-                });
-            }
-            if (Array.isArray(raw.userSecrets)) {
-                raw.userSecrets.forEach(([uid, hash]) => {
-                    if (typeof uid === 'string' && typeof hash === 'string') {
-                        userSecrets.set(uid, hash);
-                    }
-                });
-            }
-            if (Array.isArray(raw.roomMembers)) {
-                raw.roomMembers.forEach(([rId, members]) => {
-                    if (typeof rId === 'string' && Array.isArray(members)) {
-                        roomMembers.set(rId, new Set(members.filter(m => typeof m === 'string')));
-                    }
-                });
-            }
-            if (Array.isArray(raw.historyStore)) {
-                raw.historyStore.forEach(h => {
-                    if (h && h.data) {
-                        try {
-                            let d = typeof h.data === 'string' ? JSON.parse(h.data) : h.data;
-                            if (d && (d.user === '🤖 Bot' || isReservedBotName(d.user) || (d.avatar && (d.avatar.includes('ChitChatBot') || d.avatar.includes('bottts'))))) {
-                                d.avatar = '/ai-icon.svg';
-                            }
-                            // Lock any legacy userIds that do not yet have an auth token secret
-                            if (d && typeof d.userId === 'string' && d.userId && !userSecrets.has(d.userId)) {
-                                userSecrets.set(d.userId, 'LOCKED_' + crypto.randomBytes(16).toString('hex'));
-                            }
-                            d = stripInternalMessageFields(d);
-                            h.data = JSON.stringify(d);
-                        } catch (e) { }
-                    }
-                });
-                historyStore.push(...raw.historyStore);
-                historyStore.forEach(h => { if (h && h.id) indexHistoryItem(h); });
-            }
-            if (Array.isArray(raw.usersStore)) {
-                raw.usersStore.forEach(([key, user]) => {
-                    if (user && typeof user === 'object') {
-                        usersStore.set(key, { ...user, isOnline: 0 });
-                    }
-                });
-            }
-            if (Array.isArray(raw.userSafety)) {
-                raw.userSafety.forEach(([uid, rec]) => {
-                    if (typeof uid === 'string' && rec && typeof rec === 'object') {
-                        userSafety.set(uid, {
-                            blocked: Array.isArray(rec.blocked) ? rec.blocked.filter(x => typeof x === 'string').slice(0, 500) : [],
-                            mutedUsers: Array.isArray(rec.mutedUsers) ? rec.mutedUsers.filter(x => typeof x === 'string').slice(0, 500) : [],
-                            mutedRooms: Array.isArray(rec.mutedRooms) ? rec.mutedRooms.filter(x => typeof x === 'string').slice(0, 200) : [],
-                            dmPrivacy: rec.dmPrivacy === 'requests' ? 'requests' : 'everyone',
-                            approvedDmPeers: Array.isArray(rec.approvedDmPeers) ? rec.approvedDmPeers.filter(x => typeof x === 'string').slice(0, 500) : []
-                        });
-                    }
-                });
-            }
-            if (Array.isArray(raw.pairGameStats)) {
-                raw.pairGameStats.forEach(([key, rec]) => {
-                    if (typeof key === 'string' && rec && typeof rec === 'object') {
-                        const cleanW = {};
-                        if (rec.w && typeof rec.w === 'object') {
-                            Object.entries(rec.w).forEach(([uid, cnt]) => {
-                                const n = Number(cnt);
-                                if (typeof uid === 'string' && Number.isFinite(n) && n >= 0) cleanW[uid] = Math.floor(n);
-                            });
-                        }
-                        pairGameStats.set(key, { w: cleanW, d: Math.max(0, Math.floor(Number(rec.d) || 0)) });
-                    }
-                });
-            }
-            if (Array.isArray(raw.userNotes)) {
-                const nowMs = Date.now();
-                raw.userNotes.forEach(([uid, rec]) => {
-                    if (typeof uid === 'string' && rec && typeof rec.text === 'string' && rec.expiresAt > nowMs) {
-                        userNotes.set(uid, { text: rec.text.slice(0, 40), expiresAt: Number(rec.expiresAt) });
-                    }
-                });
-            }
-            if (raw.gameLeaderboard && typeof raw.gameLeaderboard === 'object') {
-                for (const game of Object.keys(LEADERBOARD_CAPS)) {
-                    const list = raw.gameLeaderboard[game];
-                    if (Array.isArray(list)) {
-                        list.forEach(([uid, rec]) => {
-                            const s = Number(rec?.score);
-                            if (typeof uid === 'string' && Number.isInteger(s) && s > 0 && s <= LEADERBOARD_CAPS[game]) {
-                                gameLeaderboard[game].set(uid, {
-                                    name: normalizeName(rec.name || 'Guest').substring(0, 24) || 'Guest',
-                                    score: s,
-                                    ts: Number(rec.ts) || 0
-                                });
-                            }
-                        });
-                    }
-                }
-            }
-            console.log(`Restored persistent data: ${rooms.size} rooms, ${historyStore.length} messages.`);
-        } catch (e) {
-            console.error('Error reading chat-data.json:', e);
-        }
+        applyPersistentState(raw, { reset: false, source: 'chat-data.json' });
     }
 }
 
@@ -4592,6 +4618,17 @@ const PORT = process.env.PORT || 3000;
     const pgStatus = await pgStore.init();
     if (pgStatus.ok) {
         console.log('Stage 2 storage: Postgres enabled (Neon/Supabase).');
+        try {
+            const pgSnapshot = await pgStore.loadSnapshot();
+            if (pgSnapshot && typeof pgSnapshot === 'object') {
+                applyPersistentState(pgSnapshot, { reset: true, source: 'postgres' });
+            } else {
+                saveChatDataNow();
+                console.log('Seeded initial Postgres app_state snapshot.');
+            }
+        } catch (err) {
+            console.error('Postgres snapshot load error:', err.message);
+        }
     } else {
         console.log(`Storage mode: JSON (${pgStatus.reason || 'default'}).`);
     }

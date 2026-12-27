@@ -11,8 +11,11 @@ try {
 }
 
 const DATABASE_URL = (process.env.DATABASE_URL || '').trim();
+const DATABASE_SSL_CA = (process.env.DATABASE_SSL_CA || '').trim();
+const SUPABASE_CA_PATH = path.join(__dirname, '..', 'db', 'supabase-prod-ca-2021.crt');
 let pool = null;
 let ready = false;
+let lastErrorCode = null;
 
 function isConfigured() {
     return Boolean(DATABASE_URL && Pool);
@@ -22,22 +25,41 @@ function isEnabled() {
     return Boolean(pool && ready);
 }
 
+function getLastErrorCode() {
+    return lastErrorCode;
+}
+
+function resolveSslConfig(connStr) {
+    if (/localhost|127\.0\.0\.1/i.test(connStr)) return false;
+    if (DATABASE_SSL_CA) {
+        const ca = DATABASE_SSL_CA.includes('BEGIN CERTIFICATE')
+            ? DATABASE_SSL_CA.replace(/\\n/g, '\n')
+            : (fs.existsSync(DATABASE_SSL_CA) ? fs.readFileSync(DATABASE_SSL_CA, 'utf8') : undefined);
+        if (ca) return { rejectUnauthorized: true, ca };
+    }
+    if (/supabase\.(co|com)/i.test(connStr) && fs.existsSync(SUPABASE_CA_PATH)) {
+        return { rejectUnauthorized: true, ca: fs.readFileSync(SUPABASE_CA_PATH, 'utf8') };
+    }
+    return { rejectUnauthorized: true };
+}
+
 async function init() {
     if (!DATABASE_URL) {
+        lastErrorCode = null;
         return { ok: false, mode: 'json', reason: 'DATABASE_URL not set' };
     }
     if (!Pool) {
+        lastErrorCode = 'PG_MISSING';
         console.warn('DATABASE_URL is set, but package "pg" is not installed. Falling back to JSON storage.');
         return { ok: false, mode: 'json', reason: 'pg not installed' };
     }
     try {
-        const useSsl = !/localhost|127\.0\.0\.1/i.test(DATABASE_URL);
         pool = new Pool({
             connectionString: DATABASE_URL,
             max: 10,
             idleTimeoutMillis: 30000,
             connectionTimeoutMillis: 8000,
-            ssl: useSsl ? { rejectUnauthorized: true } : false
+            ssl: resolveSslConfig(DATABASE_URL)
         });
         const schemaPath = path.join(__dirname, '..', 'db', 'schema.sql');
         if (fs.existsSync(schemaPath)) {
@@ -46,13 +68,15 @@ async function init() {
         }
         await pool.query('SELECT 1');
         ready = true;
+        lastErrorCode = null;
         return { ok: true, mode: 'postgres' };
     } catch (err) {
-        console.error('Postgres init failed, falling back to JSON storage:', err.message);
+        lastErrorCode = String(err && err.code ? err.code : 'INIT_FAILED').replace(/[^A-Z0-9_]/gi, '').slice(0, 32) || 'INIT_FAILED';
+        console.error(`Postgres init failed (${lastErrorCode}), falling back to JSON storage:`, err.message);
         try { if (pool) await pool.end(); } catch (e) { }
         pool = null;
         ready = false;
-        return { ok: false, mode: 'json', reason: err.message };
+        return { ok: false, mode: 'json', code: lastErrorCode, reason: err.message };
     }
 }
 
@@ -122,6 +146,7 @@ async function close() {
 module.exports = {
     isConfigured,
     isEnabled,
+    getLastErrorCode,
     init,
     loadSnapshot,
     saveSnapshot,
