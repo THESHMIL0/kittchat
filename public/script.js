@@ -3777,6 +3777,107 @@ function adaptWallpaperForTheme(bgImageStr, theme) {
     return bgImageStr;
 }
 
+function parseWallpaperValue(wallpaperVal) {
+    if (!wallpaperVal || typeof wallpaperVal !== 'string') return { patternKey: 'default', tint: '', imageUrl: '' };
+    const trimmed = wallpaperVal.trim();
+    if (!trimmed || trimmed === 'default' || trimmed === 'pattern:default') {
+        return { patternKey: 'default', tint: '', imageUrl: '' };
+    }
+    const isSafeColor = (v) => /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v)
+        || /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/.test(v);
+
+    if (trimmed.includes('|')) {
+        const [pPart, tPart] = trimmed.split('|');
+        const rawKey = (pPart || '').replace(/^pattern:/, '').trim();
+        const aliased = WALLPAPER_ALIASES[rawKey] || rawKey;
+        const patternKey = WALLPAPER_PATTERNS[aliased] ? aliased : 'default';
+        const tintCandidate = (tPart || '').trim();
+        return { patternKey, tint: isSafeColor(tintCandidate) ? tintCandidate : '', imageUrl: '' };
+    }
+    if (isSafeColor(trimmed)) {
+        return { patternKey: 'default', tint: trimmed, imageUrl: '' };
+    }
+    if (trimmed.startsWith('pattern:')) {
+        const rawKey = trimmed.replace(/^pattern:/, '').trim();
+        const aliased = WALLPAPER_ALIASES[rawKey] || rawKey;
+        return { patternKey: WALLPAPER_PATTERNS[aliased] ? aliased : 'default', tint: '', imageUrl: '' };
+    }
+    const aliasedPlain = WALLPAPER_ALIASES[trimmed] || trimmed;
+    if (WALLPAPER_PATTERNS[aliasedPlain]) {
+        return { patternKey: aliasedPlain, tint: '', imageUrl: '' };
+    }
+    return { patternKey: '', tint: '', imageUrl: trimmed };
+}
+
+function serializeWallpaperValue(patternKey, tint) {
+    const cleanKey = (patternKey && WALLPAPER_PATTERNS[patternKey]) ? patternKey : 'default';
+    const cleanTint = (tint || '').trim();
+    if (cleanKey === 'default' && !cleanTint) return null;
+    if (!cleanTint) return `pattern:${cleanKey}`;
+    return `pattern:${cleanKey}|${cleanTint}`;
+}
+
+function getActiveWallpaperRaw() {
+    return (typeof activeRoomId !== 'undefined' && activeRoomId && localStorage.getItem('wallpaper_' + activeRoomId))
+        || localStorage.getItem('chitchat_global_wallpaper')
+        || 'default';
+}
+
+function syncCustomizationPreviewBackdrop(parsed, currentTheme) {
+    const previewWrap = document.querySelector('.font-preview-bubble-wrap');
+    if (!previewWrap) return;
+    previewWrap.style.removeProperty('background-color');
+    previewWrap.style.removeProperty('background-image');
+    previewWrap.style.removeProperty('background-size');
+    previewWrap.style.removeProperty('background-repeat');
+    previewWrap.style.removeProperty('background-position');
+
+    if (parsed.tint) {
+        previewWrap.style.setProperty('background-color', parsed.tint, 'important');
+    }
+    if (parsed.patternKey && parsed.patternKey !== 'default' && WALLPAPER_PATTERNS[parsed.patternKey]) {
+        const p = WALLPAPER_PATTERNS[parsed.patternKey];
+        const themedBg = (p.themeImages && p.themeImages[currentTheme]) || adaptWallpaperForTheme(p.bgImage, currentTheme);
+        previewWrap.style.setProperty('background-image', themedBg, 'important');
+        previewWrap.style.setProperty('background-size', p.bgSize, 'important');
+        previewWrap.style.setProperty('background-repeat', p.bgRepeat || 'repeat', 'important');
+    } else if (parsed.imageUrl) {
+        const safeUrl = sanitizeUrl(parsed.imageUrl);
+        if (safeUrl && !/[()"'\s\\]/.test(safeUrl)) {
+            previewWrap.style.setProperty('background-image', `url("${safeUrl}")`, 'important');
+            previewWrap.style.setProperty('background-size', 'cover', 'important');
+            previewWrap.style.setProperty('background-position', 'center', 'important');
+            previewWrap.style.setProperty('background-repeat', 'no-repeat', 'important');
+        }
+    }
+}
+
+function syncCustomizationControls() {
+    const parsed = parseWallpaperValue(getActiveWallpaperRaw());
+    document.querySelectorAll('.wp-card').forEach(c => {
+        c.classList.toggle('active', parsed.patternKey !== '' && c.dataset.wp === parsed.patternKey);
+    });
+    const picker = document.getElementById('cust-color-picker');
+    if (picker && parsed.tint && /^#[0-9a-fA-F]{6}$/.test(parsed.tint)) {
+        picker.value = parsed.tint;
+    }
+    const clearTintBtn = document.getElementById('btn-clear-color-wp');
+    if (clearTintBtn) {
+        clearTintBtn.classList.toggle('hidden', !parsed.tint);
+    }
+    const styleName = localStorage.getItem('chitchat_bubble_style') || 'rounded';
+    document.body.setAttribute('data-bubble-style', styleName);
+    document.querySelectorAll('.bubble-style-card').forEach(card => {
+        card.classList.toggle('active', card.dataset.bubbleStyle === styleName);
+    });
+    const savedFontSize = localStorage.getItem('chitchat_font_size') || '15px';
+    if (typeof applyChatFontSize === 'function') applyChatFontSize(savedFontSize);
+    const fxToggle = document.getElementById('toggle-reaction-fx');
+    if (fxToggle && typeof isReactionFxEnabled === 'function') {
+        fxToggle.checked = isReactionFxEnabled();
+    }
+}
+
 function applyChatWallpaper(wallpaperVal) {
     if (!chatScreen) return;
     const currentTheme = (typeof document !== 'undefined' && document.body)
@@ -3791,14 +3892,28 @@ function applyChatWallpaper(wallpaperVal) {
     chatScreen.style.removeProperty('background-attachment');
     chatScreen.classList.remove('has-custom-wallpaper');
 
-    if (!wallpaperVal || wallpaperVal === 'default' || wallpaperVal === 'pattern:default') {
+    const parsed = parseWallpaperValue(wallpaperVal);
+    syncCustomizationPreviewBackdrop(parsed, currentTheme);
+
+    if (parsed.imageUrl) {
+        const safeWallpaperUrl = sanitizeUrl(parsed.imageUrl);
+        if (!safeWallpaperUrl || /[()"'\s\\]/.test(safeWallpaperUrl)) return;
+        chatScreen.classList.add('has-custom-wallpaper');
+        chatScreen.style.setProperty('background-image', `url("${safeWallpaperUrl}")`, 'important');
+        chatScreen.style.setProperty('background-size', 'cover', 'important');
+        chatScreen.style.setProperty('background-position', 'center', 'important');
+        chatScreen.style.setProperty('background-repeat', 'no-repeat', 'important');
+        chatScreen.style.setProperty('background-attachment', 'scroll', 'important');
         return;
     }
 
-    const rawKey = wallpaperVal.replace('pattern:', '');
-    const patternKey = WALLPAPER_ALIASES[rawKey] || rawKey;
-    if (WALLPAPER_PATTERNS[patternKey]) {
-        const p = WALLPAPER_PATTERNS[patternKey];
+    if (parsed.tint) {
+        chatScreen.classList.add('has-custom-wallpaper');
+        chatScreen.style.setProperty('background-color', parsed.tint, 'important');
+    }
+
+    if (parsed.patternKey && parsed.patternKey !== 'default' && WALLPAPER_PATTERNS[parsed.patternKey]) {
+        const p = WALLPAPER_PATTERNS[parsed.patternKey];
         chatScreen.classList.add('has-custom-wallpaper');
         const themedBg = (p.themeImages && p.themeImages[currentTheme]) || adaptWallpaperForTheme(p.bgImage, currentTheme);
         chatScreen.style.setProperty('background-image', themedBg, 'important');
@@ -3809,45 +3924,7 @@ function applyChatWallpaper(wallpaperVal) {
         } else {
             chatScreen.style.removeProperty('background-position');
         }
-        return;
     }
-
-    const trimmedWp = String(wallpaperVal).trim();
-    const isSafeHexColor = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmedWp);
-    const isSafeRgbColor = /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/.test(trimmedWp);
-
-    if (isSafeHexColor || isSafeRgbColor) {
-        chatScreen.classList.add('has-custom-wallpaper');
-        chatScreen.style.setProperty('background-color', trimmedWp, 'important');
-
-        // Overlay current pattern design over custom background color
-        const activeCard = document.querySelector('.wp-card.active');
-        const activeWp = activeCard ? activeCard.dataset.wp : 'default';
-        const pKey = activeWp ? activeWp.replace('pattern:', '') : 'default';
-        if (WALLPAPER_PATTERNS[pKey]) {
-            const p = WALLPAPER_PATTERNS[pKey];
-            const themedBg = (p.themeImages && p.themeImages[currentTheme]) || adaptWallpaperForTheme(p.bgImage, currentTheme);
-            chatScreen.style.setProperty('background-image', themedBg, 'important');
-            chatScreen.style.setProperty('background-size', p.bgSize, 'important');
-            chatScreen.style.setProperty('background-repeat', p.bgRepeat || 'repeat', 'important');
-            if (p.bgPosition) {
-                chatScreen.style.setProperty('background-position', p.bgPosition, 'important');
-            } else {
-                chatScreen.style.removeProperty('background-position');
-            }
-        }
-        return;
-    }
-
-    // Uploaded image wallpaper
-    const safeWallpaperUrl = sanitizeUrl(trimmedWp);
-    if (!safeWallpaperUrl || /[()"'\s\\]/.test(safeWallpaperUrl)) return;
-    chatScreen.classList.add('has-custom-wallpaper');
-    chatScreen.style.setProperty('background-image', `url("${safeWallpaperUrl}")`, 'important');
-    chatScreen.style.setProperty('background-size', 'cover', 'important');
-    chatScreen.style.setProperty('background-position', 'center', 'important');
-    chatScreen.style.setProperty('background-repeat', 'no-repeat', 'important');
-    chatScreen.style.setProperty('background-attachment', 'scroll', 'important');
 }
 
 function setAndSaveWallpaper(wallpaperVal) {
@@ -7749,11 +7826,7 @@ if (openCustomizationBtn) {
     openCustomizationBtn.onclick = () => {
         hapticFeedback('medium');
         openModalAnimated(customizationModal);
-        const savedWp = (typeof activeRoomId !== 'undefined' && activeRoomId && localStorage.getItem('wallpaper_' + activeRoomId)) || localStorage.getItem('chitchat_global_wallpaper') || 'default';
-        const cleanKey = savedWp.startsWith('pattern:') ? savedWp.replace('pattern:', '') : (savedWp.startsWith('#') || savedWp.startsWith('rgb') || savedWp.startsWith('data:') ? '' : 'default');
-        document.querySelectorAll('.wp-card').forEach(c => {
-            c.classList.toggle('active', c.dataset.wp === cleanKey);
-        });
+        syncCustomizationControls();
     };
 }
 if (closeCustomizationModal) {
@@ -7768,22 +7841,40 @@ document.querySelectorAll('.wp-card').forEach(card => {
         document.querySelectorAll('.wp-card').forEach(c => c.classList.remove('active'));
         card.classList.add('active');
         hapticFeedback('light');
-        const wpType = card.dataset.wp;
-        const val = (wpType === 'default') ? null : `pattern:${wpType}`;
+        const wpType = card.dataset.wp || 'default';
+        const existing = parseWallpaperValue(getActiveWallpaperRaw());
+        const nextTint = (wpType === 'default') ? '' : existing.tint;
+        const val = serializeWallpaperValue(wpType, nextTint);
         setAndSaveWallpaper(val);
+        syncCustomizationControls();
         const name = WALLPAPER_PATTERNS[wpType] ? WALLPAPER_PATTERNS[wpType].name : 'Pattern';
         showToast(`${name} applied`, { type: 'success' });
     };
 });
 
-// Solid color wallpaper tint apply
+// Solid color wallpaper tint apply & clear (preserves selected pattern across reloads)
 const btnApplyColorWp = document.getElementById('btn-apply-color-wp');
+const btnClearColorWp = document.getElementById('btn-clear-color-wp');
 const custColorPicker = document.getElementById('cust-color-picker');
 if (btnApplyColorWp && custColorPicker) {
     btnApplyColorWp.onclick = () => {
         const color = custColorPicker.value;
-        setAndSaveWallpaper(color);
-        showToast('Custom color tint applied!');
+        const existing = parseWallpaperValue(getActiveWallpaperRaw());
+        const nextPattern = existing.patternKey || 'default';
+        setAndSaveWallpaper(serializeWallpaperValue(nextPattern, color));
+        syncCustomizationControls();
+        hapticFeedback('light');
+        showToast('Tint applied', { type: 'success' });
+    };
+}
+if (btnClearColorWp) {
+    btnClearColorWp.onclick = () => {
+        const existing = parseWallpaperValue(getActiveWallpaperRaw());
+        const nextPattern = existing.patternKey || 'default';
+        setAndSaveWallpaper(serializeWallpaperValue(nextPattern, ''));
+        syncCustomizationControls();
+        hapticFeedback('light');
+        showToast('Tint cleared');
     };
 }
 
@@ -7799,20 +7890,19 @@ document.querySelectorAll('.bubble-style-card').forEach(card => {
     };
 });
 
-// Saved bubble style
-const savedBubbleStyle = localStorage.getItem('chitchat_bubble_style');
-if (savedBubbleStyle) {
-    document.body.setAttribute('data-bubble-style', savedBubbleStyle);
-    document.querySelectorAll('.bubble-style-card').forEach(card => {
-        card.classList.toggle('active', card.dataset.bubbleStyle === savedBubbleStyle);
-    });
-}
+// Saved bubble style (explicit default keeps body attribute synced)
+const savedBubbleStyle = localStorage.getItem('chitchat_bubble_style') || 'rounded';
+document.body.setAttribute('data-bubble-style', savedBubbleStyle);
+document.querySelectorAll('.bubble-style-card').forEach(card => {
+    card.classList.toggle('active', card.dataset.bubbleStyle === savedBubbleStyle);
+});
 
 // Aesthetic Chat Font Size Controller (Settings & Customization Studio)
 function applyChatFontSize(sizeVal) {
     if (!sizeVal) return;
-    const numSize = parseInt(sizeVal, 10);
-    if (isNaN(numSize) || numSize < 12 || numSize > 24) return;
+    const rawNum = parseInt(sizeVal, 10);
+    if (isNaN(rawNum)) return;
+    const numSize = Math.max(13, Math.min(22, rawNum));
 
     const formatted = `${numSize}px`;
     document.documentElement.style.setProperty('--chat-font-size', formatted);
@@ -7865,6 +7955,7 @@ function applyChatFontSize(sizeVal) {
 const fontSizeSlider = document.getElementById('font-size-slider');
 if (fontSizeSlider) {
     fontSizeSlider.addEventListener('input', (e) => applyChatFontSize(e.target.value));
+    fontSizeSlider.addEventListener('change', (e) => applyChatFontSize(e.target.value));
 }
 
 // Allow clicking on any stepped notch to jump smoothly to that size
@@ -7881,10 +7972,30 @@ document.querySelectorAll('.slider-notch').forEach(notch => {
 const initialSavedFontSize = localStorage.getItem('chitchat_font_size') || '15px';
 applyChatFontSize(initialSavedFontSize);
 
+// Persisted Reaction Sparks Preference
+const REACTION_FX_KEY = 'chitchat_reaction_fx';
+function isReactionFxEnabled() {
+    const saved = localStorage.getItem(REACTION_FX_KEY);
+    if (saved === 'false') return false;
+    if (saved === 'true') return true;
+    const toggle = document.getElementById('toggle-reaction-fx');
+    return !toggle || toggle.checked;
+}
+window.isReactionFxEnabled = isReactionFxEnabled;
+
+const reactionFxToggleEl = document.getElementById('toggle-reaction-fx');
+if (reactionFxToggleEl) {
+    reactionFxToggleEl.checked = isReactionFxEnabled();
+    reactionFxToggleEl.addEventListener('change', () => {
+        localStorage.setItem(REACTION_FX_KEY, reactionFxToggleEl.checked ? 'true' : 'false');
+        hapticFeedback('light');
+        showToast(reactionFxToggleEl.checked ? 'Sparks on' : 'Sparks off');
+    });
+}
+
 // Floating Particle Effect on Reaction
 function triggerReactionParticles(x, y, emoji = '✨') {
-    const toggle = document.getElementById('toggle-reaction-fx');
-    if (toggle && !toggle.checked) return;
+    if (!isReactionFxEnabled()) return;
 
     if (typeof window.triggerVibeReactionBurst === 'function') {
         window.triggerVibeReactionBurst(emoji, x, y);
@@ -7905,15 +8016,7 @@ function triggerReactionParticles(x, y, emoji = '✨') {
         setTimeout(() => p.remove(), 800);
     }
 }
-
-// Hook double click on messages to particle burst
-const messagesListEl = document.getElementById('messages');
-if (messagesListEl) {
-    messagesListEl.addEventListener('dblclick', (e) => {
-        triggerReactionParticles(e.clientX, e.clientY, '❤️');
-        showToast('Reacted!');
-    });
-}
+window.triggerReactionParticles = triggerReactionParticles;
 
 // Service Worker Registration & Web Push Init
 if ('serviceWorker' in navigator) {
@@ -8224,6 +8327,7 @@ if (lightboxCloseBtn) {
     // Reactive Emoji Burst on Message Reactions & Quick Emojis
     window.triggerVibeReactionBurst = function(emoji, x, y) {
         if (prefersReducedMotion()) return;
+        if (typeof window.isReactionFxEnabled === 'function' && !window.isReactionFxEnabled()) return;
         const activeParticles = document.querySelectorAll('.vibe-burst-particle');
         if (activeParticles.length > 24) return;
         const count = Math.min(10, Math.max(0, 24 - activeParticles.length));

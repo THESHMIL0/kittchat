@@ -50,13 +50,15 @@
     // ---------------------------------------------------------
     let lastTapAt = 0;
     let lastTapMsgId = '';
-    function triggerHeartReaction(li) {
+    function triggerHeartReaction(li, clientX, clientY) {
         if (!li || !socket || !li.id) return;
         if (li.querySelector('.poll-card, .xox-game-card, .chat-game-card, .view-once-card, .message-deleted')) return;
         const msgId = li.id.replace(/^msg-/, '');
         if (!msgId) return;
         socket.emit('react message', { msgId, emoji: '❤️' });
         if (typeof hapticFeedback === 'function') hapticFeedback('medium');
+        const fxOn = typeof window.isReactionFxEnabled !== 'function' || window.isReactionFxEnabled();
+        if (!fxOn) return;
         const bubble = li.querySelector('.msg-bubble');
         if (bubble) {
             const pop = document.createElement('span');
@@ -65,6 +67,10 @@
             pop.textContent = '❤️';
             bubble.appendChild(pop);
             setTimeout(() => pop.remove(), 650);
+            if (typeof window.triggerReactionParticles === 'function') {
+                const rect = bubble.getBoundingClientRect();
+                window.triggerReactionParticles(clientX || (rect.left + rect.width / 2), clientY || (rect.top + rect.height / 2), '❤️');
+            }
         }
     }
 
@@ -73,7 +79,7 @@
         msgListEl.addEventListener('dblclick', (e) => {
             if (e.target.closest('button, a, video, audio, .msg-spoiler, .custom-audio-player, .poll-card, .chat-game-card, .xox-game-card')) return;
             const li = e.target.closest('li.my-message, li.other-message');
-            if (li) triggerHeartReaction(li);
+            if (li) triggerHeartReaction(li, e.clientX, e.clientY);
         });
         msgListEl.addEventListener('touchend', (e) => {
             if (e.target.closest('button, a, video, audio, .msg-spoiler, .custom-audio-player, .poll-card, .chat-game-card, .xox-game-card')) return;
@@ -83,7 +89,8 @@
             if (lastTapMsgId === li.id && now - lastTapAt < 300) {
                 lastTapAt = 0;
                 lastTapMsgId = '';
-                triggerHeartReaction(li);
+                const touch = e.changedTouches && e.changedTouches[0];
+                triggerHeartReaction(li, touch && touch.clientX, touch && touch.clientY);
             } else {
                 lastTapAt = now;
                 lastTapMsgId = li.id;

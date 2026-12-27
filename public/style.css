@@ -4978,10 +4978,10 @@ li.system-message {
 
 .font-preview-bubble.outgoing {
     align-self: flex-end;
-    background: var(--accent-gradient, linear-gradient(135deg, #10b981 0%, #059669 100%));
-    color: #ffffff;
+    background: var(--accent);
+    color: var(--text-inverse, #ffffff);
     border-bottom-right-radius: 4px;
-    box-shadow: 0 3px 12px rgba(16, 185, 129, 0.28);
+    box-shadow: 0 3px 12px var(--shadow-color);
 }
 
 .font-preview-sender {
@@ -5939,7 +5939,7 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 .wp-card.active,
 .wp-card:hover {
     border-color: var(--accent);
-    background: rgba(34, 197, 94, 0.08);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .wp-card span {
@@ -6024,24 +6024,78 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 .cust-custom-wp-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-top: 4px;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.cust-color-swatch-wrap {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid var(--border-color);
+    box-shadow: 0 1px 4px var(--shadow-color);
+    flex-shrink: 0;
+    position: relative;
+}
+
+.cust-color-swatch-wrap #cust-color-picker {
+    position: absolute;
+    inset: -8px;
+    width: calc(100% + 16px);
+    height: calc(100% + 16px);
+    border: none;
+    padding: 0;
+    background: none;
+    cursor: pointer;
 }
 
 .cust-sublabel {
     font-size: 12px;
+    font-weight: 600;
     color: var(--text-secondary);
 }
 
 .cust-btn-sm {
-    padding: 5px 12px;
+    padding: 6px 14px;
     background: var(--input-bg);
     border: 1px solid var(--border-color);
     color: var(--text-primary);
-    border-radius: 8px;
+    border-radius: 999px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.cust-btn-sm:hover {
+    border-color: var(--accent);
+}
+
+.cust-btn-sm:active {
+    transform: scale(0.96);
+}
+
+.cust-icon-clear-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: var(--input-bg);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: color 0.15s ease, transform 0.12s ease;
+}
+
+.cust-icon-clear-btn:hover {
+    color: var(--danger, #ef4444);
+}
+
+.cust-icon-clear-btn:active {
+    transform: scale(0.92);
 }
 
 .bubble-style-grid {
@@ -6066,7 +6120,7 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 .bubble-style-card.active,
 .bubble-style-card:hover {
     border-color: var(--accent);
-    background: var(--message-my);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .bubble-style-card span {
@@ -6079,7 +6133,7 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     padding: 6px 12px;
     font-size: 12px;
     background: var(--accent);
-    color: #fff;
+    color: var(--text-inverse, #fff);
     font-weight: 600;
 }
 
@@ -15306,4 +15360,51 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 [data-theme="dark"] .wp-pattern-night-sky {
     background-color: #0b0e16;
     background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMTAnIGhlaWdodD0nMTEwJyBmaWxsPSdub25lJz48cGF0aCBkPSdNMjIgMjIgbDE2IDggbC03IDE4JyBzdHJva2U9JyNhNWI0ZmMnIHN0cm9rZS1vcGFjaXR5PScwLjM2JyBzdHJva2Utd2lkdGg9JzEuNCcvPjxjaXJjbGUgY3g9JzIyJyBjeT0nMjInIHI9JzIuMicgZmlsbD0nI2M3ZDJmZScgZmlsbC1vcGFjaXR5PScwLjUyJy8+PGNpcmNsZSBjeD0nMzgnIGN5PSczMCcgcj0nMS44JyBmaWxsPScjYzdkMmZlJyBmaWxsLW9wYWNpdHk9JzAuNTInLz48Y2lyY2xlIGN4PSczMScgY3k9JzQ4JyByPScxLjgnIGZpbGw9JyNjN2QyZmUnIGZpbGwtb3BhY2l0eT0nMC40NCcvPjxwYXRoIGQ9J003OCA2NiBhOSA5IDAgMSAwIDggMTMgYTcgNyAwIDEgMSAtOCAtMTMgeicgZmlsbD0nI2E1YjRmYycgZmlsbC1vcGFjaXR5PScwLjQ0Jy8+PGNpcmNsZSBjeD0nNzgnIGN5PScyNicgcj0nMS42JyBmaWxsPScjYzdkMmZlJyBmaWxsLW9wYWNpdHk9JzAuNDInLz48Y2lyY2xlIGN4PScyMicgY3k9Jzg2JyByPScxLjYnIGZpbGw9JyNjN2QyZmUnIGZpbGwtb3BhY2l0eT0nMC40MicvPjwvc3ZnPg==");
+}
+
+/* ====================================
+   CUSTOMIZATION STUDIO: BUBBLE STYLES
+   (Rounded / Pill / Classic — live + preview bubbles)
+==================================== */
+body[data-bubble-style="pill"] #messages li.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
+body[data-bubble-style="pill"] #messages li.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
+body[data-bubble-style="pill"] #messages li.stacked.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
+body[data-bubble-style="pill"] #messages li.stacked.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
+body[data-bubble-style="pill"] .font-preview-bubble.incoming,
+body[data-bubble-style="pill"] .font-preview-bubble.outgoing {
+    border-radius: 26px;
+    padding: 9px 16px 7px 16px;
+}
+
+body[data-bubble-style="classic"] #messages li.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
+body[data-bubble-style="classic"] .font-preview-bubble.outgoing {
+    border-radius: 8px 8px 0 8px;
+}
+
+body[data-bubble-style="classic"] #messages li.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
+body[data-bubble-style="classic"] .font-preview-bubble.incoming {
+    border-radius: 8px 8px 8px 0;
+}
+
+body[data-bubble-style="classic"] #messages li.stacked.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
+body[data-bubble-style="classic"] #messages li.stacked.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)) {
+    border-radius: 8px;
+}
+
+/* Ensure dark-theme slider notches remain legible over white active track */
+body[data-theme="dark"] .slider-notch.passed,
+[data-theme="dark"] .slider-notch.passed {
+    background: #18181b;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+body[data-theme="dark"] .slider-notch.current,
+[data-theme="dark"] .slider-notch.current {
+    background: #10b981;
+    box-shadow: 0 0 6px rgba(16, 185, 129, 0.75);
+}
+
+/* Ensure message text scales crisply inside preview and real bubbles */
+.font-preview-bubble {
+    transition: border-radius 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease, padding 0.18s ease;
 }

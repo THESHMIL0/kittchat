@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.39">
+    <link rel="stylesheet" href="style.css?v=6.40">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -2463,11 +2463,17 @@
                     </div>
 
                     <div class="cust-custom-wp-row">
-                        <label class="cust-sublabel" for="cust-color-picker">Custom Color Tint:</label>
-                        <input type="color" id="cust-color-picker" value="#f4fbf7" title="Custom Color Tint"
-                            aria-label="Custom Color Tint">
+                        <label class="cust-sublabel" for="cust-color-picker">Tint</label>
+                        <div class="cust-color-swatch-wrap">
+                            <input type="color" id="cust-color-picker" value="#f4fbf7" title="Custom Color Tint"
+                                aria-label="Custom Color Tint">
+                        </div>
                         <button id="btn-apply-color-wp" class="cust-btn-sm" title="Apply Color" aria-label="Apply Color"
-                            type="button">Apply Color</button>
+                            type="button">Apply</button>
+                        <button id="btn-clear-color-wp" class="cust-icon-clear-btn hidden" title="Clear tint"
+                            aria-label="Clear tint" type="button">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
                     </div>
                 </div>
 
@@ -2879,8 +2885,8 @@
         </div>
     </div>
 
-    <script src="script.js?v=8.3" defer></script>
-    <script src="js/v8-features.js?v=8.5" defer></script>
+    <script src="script.js?v=8.4" defer></script>
+    <script src="js/v8-features.js?v=8.6" defer></script>
 </body>
 
 </html>
