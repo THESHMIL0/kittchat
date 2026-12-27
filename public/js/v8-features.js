@@ -8,7 +8,7 @@
 
     window.__statusNotesCache = window.__statusNotesCache || {};
     window.__lobbySearchQuery = window.__lobbySearchQuery || '';
-    window.__leaderboardCache = window.__leaderboardCache || { '2048': [], sim: [], snk: [], min: [], word: [], dash: [] };
+    window.__leaderboardCache = window.__leaderboardCache || { '2048': [], sim: [], snk: [], min: [], word: [], dash: [], tint: [] };
 
     // ---------------------------------------------------------
     // 1. Safe Rich Text Formatting (called AFTER escapeHTML!)
@@ -272,12 +272,47 @@
     const closeLbBtn = document.getElementById('close-lb-modal-btn');
     const lbList = document.getElementById('lb-list');
     let activeLbGame = '2048';
+    let activeLbScope = 'all';
+
+    function startOfTodayMs() {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        return d.getTime();
+    }
+
+    function syncPlayAiPb(gameKey) {
+        const chip = document.getElementById('play-ai-pb-chip');
+        if (!chip) return;
+        const g = gameKey || 'xox';
+        const soloGames = ['2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint'];
+        if (!soloGames.includes(g)) {
+            chip.classList.add('hidden');
+            return;
+        }
+        const myId = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) || '';
+        const rows = (window.__leaderboardCache && window.__leaderboardCache[g]) || [];
+        const myRow = rows.find(r => r && r.userId === myId);
+        let best = myRow ? (Number(myRow.score) || 0) : 0;
+        if (!best && g === 'dash') best = parseInt(localStorage.getItem('kittchat_dash_best') || '0', 10) || 0;
+        if (!best && g === 'tint') best = parseInt(localStorage.getItem('kittchat_tint_best') || '0', 10) || 0;
+        if (best > 0) {
+            chip.textContent = `PB ${best}${g === 'min' ? 's' : ''}`;
+            chip.classList.remove('hidden');
+        } else {
+            chip.classList.add('hidden');
+        }
+    }
+    window.__syncPlayAiPb = syncPlayAiPb;
 
     function renderLeaderboard() {
         if (!lbList) return;
-        const rows = (window.__leaderboardCache && window.__leaderboardCache[activeLbGame]) || [];
+        let rows = (window.__leaderboardCache && window.__leaderboardCache[activeLbGame]) || [];
+        if (activeLbScope === 'today') {
+            const cut = startOfTodayMs();
+            rows = rows.filter(r => (Number(r.ts) || 0) >= cut);
+        }
         if (!rows.length) {
-            lbList.innerHTML = '<div class="lb-empty">No scores yet</div>';
+            lbList.innerHTML = `<div class="lb-empty">${activeLbScope === 'today' ? 'No scores today' : 'No scores yet'}</div>`;
             return;
         }
         const myId = (currentUser && currentUser.id) || '';
@@ -292,9 +327,10 @@
     }
     window.__submitArcadeScore = function (game, score) {
         const n = Math.floor(Number(score) || 0);
-        if (socket && n > 0 && ['2048', 'sim', 'snk', 'min', 'word', 'dash'].includes(game)) {
+        if (socket && n > 0 && ['2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint'].includes(game)) {
             socket.emit('submit game score', { game, score: n });
         }
+        syncPlayAiPb(game);
     };
     if (lbBtn && lbModal) {
         lbBtn.addEventListener('click', () => {
@@ -321,12 +357,21 @@
                 renderLeaderboard();
             });
         });
+        lbModal.querySelectorAll('.lb-scope-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeLbScope = btn.dataset.lbScope || 'all';
+                lbModal.querySelectorAll('.lb-scope-btn').forEach(b => b.classList.toggle('active', b === btn));
+                renderLeaderboard();
+            });
+        });
     }
     if (socket) {
         socket.on('leaderboard data', (data) => {
             if (!data || typeof data !== 'object') return;
             window.__leaderboardCache = data;
             if (lbModal && !lbModal.classList.contains('hidden')) renderLeaderboard();
+            const activeTab = document.querySelector('.play-ai-game-pill.active');
+            if (activeTab) syncPlayAiPb(activeTab.dataset.game);
         });
     }
 

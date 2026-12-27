@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.46">
+    <link rel="stylesheet" href="style.css?v=6.47">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -390,6 +390,7 @@
                             <span id="pai-solo-best" class="pai-num">0</span>
                         </span>
                     </div>
+                    <span id="play-ai-pb-chip" class="play-ai-pb-chip hidden" title="Personal best"></span>
                     <button id="play-ai-lb-btn" class="pai-ghost-icon-btn" type="button"
                         title="Leaderboard" aria-label="Leaderboard">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -490,6 +491,13 @@
                                 <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="currentColor" fill-opacity="0.18"></polygon>
                             </svg>
                         </button>
+                        <button class="play-ai-game-pill" data-game="tint" data-idx="10" type="button" role="tab" aria-selected="false" title="Stroop Tint" aria-label="Stroop Tint">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9"></circle>
+                                <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" fill-opacity="0.28" stroke="none"></path>
+                                <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"></circle>
+                            </svg>
+                        </button>
                     </div>
                     <div id="play-ai-dial-dots" class="play-ai-dial-dots" aria-hidden="true">
                         <i class="on" data-game="xox"></i>
@@ -502,6 +510,7 @@
                         <i data-game="min"></i>
                         <i data-game="word"></i>
                         <i data-game="dash"></i>
+                        <i data-game="tint"></i>
                     </div>
                 </div>
 
@@ -681,6 +690,21 @@
                                 <button id="dash-target-btn" class="dash-target-btn hidden" type="button" aria-label="Tap target">
                                     <img src="/avatars/cat-mint.png" alt="" draggable="false">
                                 </button>
+                            </div>
+                        </div>
+
+                        <!-- 11. Stroop Tint — 20s Ink-Match Sprint -->
+                        <div id="arcade-tint-view" class="arcade-game-view hidden">
+                            <div class="arcade-tint-wrap" role="application" aria-label="Stroop Color Tap">
+                                <div id="tint-word" class="tint-word" style="color:#10b981;">INK</div>
+                                <button id="tint-start-btn" class="primary-btn dash-start-btn" type="button">Start 20s</button>
+                                <div id="tint-options" class="tint-options hidden" role="group" aria-label="Pick ink color">
+                                    <button type="button" class="tint-opt-btn" data-tint="mint" aria-label="Mint"><i style="background:#10b981;"></i><span>Mint</span></button>
+                                    <button type="button" class="tint-opt-btn" data-tint="rose" aria-label="Rose"><i style="background:#f43f5e;"></i><span>Rose</span></button>
+                                    <button type="button" class="tint-opt-btn" data-tint="sky" aria-label="Sky"><i style="background:#0ea5e9;"></i><span>Sky</span></button>
+                                    <button type="button" class="tint-opt-btn" data-tint="amber" aria-label="Amber"><i style="background:#f59e0b;"></i><span>Amber</span></button>
+                                    <button type="button" class="tint-opt-btn" data-tint="plum" aria-label="Plum"><i style="background:#8b5cf6;"></i><span>Plum</span></button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -3002,6 +3026,11 @@
                 <button type="button" class="lb-tab" data-lb-game="min" role="tab" aria-selected="false">Mines</button>
                 <button type="button" class="lb-tab" data-lb-game="word" role="tab" aria-selected="false">Word</button>
                 <button type="button" class="lb-tab" data-lb-game="dash" role="tab" aria-selected="false">Dash</button>
+                <button type="button" class="lb-tab" data-lb-game="tint" role="tab" aria-selected="false">Tint</button>
+            </div>
+            <div class="lb-scope-bar" role="group" aria-label="Leaderboard timeframe">
+                <button type="button" class="lb-scope-btn active" data-lb-scope="all">All</button>
+                <button type="button" class="lb-scope-btn" data-lb-scope="today">Today</button>
             </div>
             <div id="lb-list" class="lb-list"></div>
         </div>
@@ -3042,9 +3071,22 @@
         </div>
     </div>
 
-    <script src="script.js?v=8.8" defer></script>
-    <script src="js/v8-features.js?v=8.8" defer></script>
-    <script src="js/v17-upgrades.js?v=1.1" defer></script>
+    <!-- Reusable Minimal Confirm Sheet Modal -->
+    <div id="confirm-sheet-modal" class="modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-sheet-title" aria-describedby="confirm-sheet-desc">
+        <div class="modal-content form-modal confirm-sheet-content">
+            <div class="modal-drag-pill"></div>
+            <h3 id="confirm-sheet-title" class="confirm-sheet-title">Are you sure?</h3>
+            <p id="confirm-sheet-desc" class="confirm-sheet-desc hidden"></p>
+            <div class="confirm-sheet-actions">
+                <button id="confirm-sheet-cancel" class="clean-subtle-btn confirm-sheet-btn" type="button">Cancel</button>
+                <button id="confirm-sheet-ok" class="primary-btn confirm-sheet-btn" type="button">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=8.9" defer></script>
+    <script src="js/v8-features.js?v=8.9" defer></script>
+    <script src="js/v17-upgrades.js?v=1.2" defer></script>
 </body>
 
 </html>

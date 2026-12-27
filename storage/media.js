@@ -31,7 +31,7 @@ function getStatus() {
 
 function parseDataUrl(dataUrl) {
     if (typeof dataUrl !== 'string') return null;
-    const match = /^data:([a-z0-9/+.-]+);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl.trim());
+    const match = /^data:([a-z0-9/+.-]+)(?:;[a-z0-9.=_-]+)*;base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl.trim());
     if (!match) return null;
     const mime = match[1].toLowerCase().split(';')[0].trim();
     if (!Object.prototype.hasOwnProperty.call(MIME_TO_EXT, mime)) return null;
@@ -52,19 +52,25 @@ async function uploadDataUrl(dataUrl, folder = 'chat') {
     const objectKey = `${safeFolder}/${Date.now()}_${crypto.randomUUID()}.${parsed.ext}`;
     const uploadEndpoint = `${SUPABASE_URL}/storage/v1/object/${encodeURIComponent(SUPABASE_BUCKET)}/${objectKey}`;
 
+    const headers = {
+        'apikey': SUPABASE_SERVICE_ROLE_KEY,
+        'Content-Type': parsed.mime,
+        'x-upsert': 'false'
+    };
+    // Modern sb_secret_ keys are not JWTs; only pass Authorization Bearer for legacy JWT service_role keys
+    if (!SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_')) {
+        headers['Authorization'] = `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`;
+    }
+
     const res = await fetch(uploadEndpoint, {
         method: 'POST',
-        headers: {
-            'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-            'apikey': SUPABASE_SERVICE_ROLE_KEY,
-            'Content-Type': parsed.mime,
-            'x-upsert': 'false'
-        },
+        headers,
         body: parsed.buffer
     });
 
     if (!res.ok) {
         const text = await res.text().catch(() => '');
+        console.warn(`[media] Supabase upload failed: HTTP ${res.status}`);
         return { ok: false, error: `Storage upload failed (${res.status}).`, detail: text.slice(0, 120) };
     }
 

@@ -33,6 +33,15 @@ socket.on('session assigned', (creds) => {
     }
 });
 
+socket.on('session revoked', (info) => {
+    try { localStorage.removeItem('chitchat_auth_token'); } catch (e) { }
+    savedAuthToken = '';
+    try { socket.disconnect(); } catch (e) { }
+    if (typeof showToast === 'function') {
+        showToast((info && info.reason === 'transferred') ? 'Session moved to another device' : 'Session ended', { type: 'error' });
+    }
+});
+
 function hapticFeedback(type = 'light') {
     if (!navigator.vibrate) return;
     const toggle = document.getElementById('toggle-haptic-feedback');
@@ -161,7 +170,7 @@ function getSafeAvatarUrl(avatar, name) {
         }
         const safeUrl = sanitizeUrl(trimmed);
         if (safeUrl && safeUrl !== 'undefined' && safeUrl !== 'null' && safeUrl.length > 5) {
-            if (safeUrl === '/icon.svg' || safeUrl === '/ai-icon.svg' || safeUrl.startsWith('data:image/') || safeUrl.startsWith('https://api.dicebear.com/')) {
+            if (safeUrl === '/icon.svg' || safeUrl === '/ai-icon.svg' || safeUrl.startsWith('data:image/')) {
                 return safeUrl;
             }
         }
@@ -1232,8 +1241,8 @@ function saveUserLocally() {
         try {
             const copy = { ...currentUser };
             if (copy.avatar && copy.avatar.startsWith('data:')) {
-                // If storing custom image exceeded quota, fallback to standard dicebear URL for local persistence
-                copy.avatar = `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(copy.name || 'Alex')}`;
+                // If storing custom image exceeded quota, fallback to offline cat avatar for local persistence
+                copy.avatar = getDefaultCatAvatar(copy.name || 'Alex');
             }
             localStorage.setItem('chitchat_user', JSON.stringify(copy));
         } catch (e2) {
@@ -1715,7 +1724,7 @@ if (loginBtn) {
             return;
         }
         if (!currentUser.avatar) {
-            currentUser.avatar = `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(currentUser.name || 'Alex')}`;
+            currentUser.avatar = getDefaultCatAvatar(currentUser.name || 'Alex');
             const setAvatarPrev = document.getElementById('settings-avatar-preview');
             if (setAvatarPrev) setAvatarPrev.src = currentUser.avatar;
         }
@@ -2040,9 +2049,60 @@ if (lobbyProfileBtn) {
     };
 }
 
+window.kittConfirm = function ({ title = 'Are you sure?', desc = '', okLabel = 'Confirm', cancelLabel = 'Cancel', danger = false } = {}) {
+    return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-sheet-modal');
+        if (!modal) {
+            resolve(window.confirm(desc ? `${title}\n${desc}` : title));
+            return;
+        }
+        const tEl = document.getElementById('confirm-sheet-title');
+        const dEl = document.getElementById('confirm-sheet-desc');
+        const okBtn = document.getElementById('confirm-sheet-ok');
+        const cancelBtn = document.getElementById('confirm-sheet-cancel');
+        if (tEl) tEl.textContent = title;
+        if (dEl) {
+            dEl.textContent = desc || '';
+            dEl.classList.toggle('hidden', !desc);
+        }
+        if (okBtn) {
+            okBtn.textContent = okLabel;
+            okBtn.classList.toggle('danger-btn', !!danger);
+            okBtn.classList.toggle('primary-btn', !danger);
+        }
+        if (cancelBtn) cancelBtn.textContent = cancelLabel;
+        const done = (val) => {
+            if (typeof closeModalAnimated === 'function') closeModalAnimated(modal);
+            else modal.classList.add('hidden');
+            if (okBtn) okBtn.onclick = null;
+            if (cancelBtn) cancelBtn.onclick = null;
+            modal.onclick = null;
+            document.removeEventListener('keydown', onKey);
+            resolve(val);
+        };
+        const onKey = (ev) => {
+            if (ev.key === 'Escape') done(false);
+        };
+        if (okBtn) okBtn.onclick = () => done(true);
+        if (cancelBtn) cancelBtn.onclick = () => done(false);
+        modal.onclick = (ev) => { if (ev.target === modal) done(false); };
+        document.addEventListener('keydown', onKey);
+        if (typeof openModalAnimated === 'function') openModalAnimated(modal);
+        else modal.classList.remove('hidden');
+    });
+};
+
 const btnLogout = document.getElementById('btn-logout');
 if (btnLogout) {
-    btnLogout.onclick = () => { if (confirm("Are you sure you want to completely reset the app and log out?")) { localStorage.clear(); window.location.reload(); } };
+    btnLogout.onclick = async () => {
+        const ok = await window.kittConfirm({
+            title: 'Log out?',
+            desc: 'Clears local data on this device',
+            okLabel: 'Log out',
+            danger: true
+        });
+        if (ok) { localStorage.clear(); window.location.reload(); }
+    };
 }
 
 const closeProfileBtn = document.getElementById('close-profile-btn');
@@ -2114,7 +2174,10 @@ window.addEventListener('popstate', (e) => {
         showScreenAnimated(roomListScreen, 'back');
     } else if (state === 'exit') {
         if (roomListScreen && !roomListScreen.classList.contains('hidden')) {
-            if (confirm("Are you sure you want to exit KittChat?")) history.back(); else try { history.pushState({ screen: 'lobby' }, '', '#lobby'); } catch (e) { }
+            window.kittConfirm({ title: 'Exit KittChat?', okLabel: 'Exit' }).then((ok) => {
+                if (ok) history.back();
+                else try { history.pushState({ screen: 'lobby' }, '', '#lobby'); } catch (e) { }
+            });
         } else { history.back(); }
     }
 });
@@ -4425,7 +4488,7 @@ function sendMessage() {
         if (socket) emitOrQueueMessage({
             userId: currentUser.id,
             user: currentUser.name || 'Guest',
-            avatar: currentUser.avatar || `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(currentUser.name || 'Alex')}`,
+            avatar: currentUser.avatar || getDefaultCatAvatar(currentUser.name || 'Alex'),
             color: currentUser.color || '#dcf8c6',
             text,
             time: formatTo12HourTime(new Date()),
@@ -4449,7 +4512,9 @@ function sendMessage() {
 // ==========================
 let cloudMediaDisabled = false;
 async function maybeUploadMediaOffload(dataUrl, folder = 'chat') {
-    if (cloudMediaDisabled || !dataUrl || !dataUrl.startsWith('data:') || !currentUser || !currentUser.id || !currentUser.authToken) {
+    const activeUserId = (currentUser && currentUser.id) || localStorage.getItem('chitchat_user_id') || savedUserId || '';
+    const activeAuthToken = localStorage.getItem('chitchat_auth_token') || savedAuthToken || '';
+    if (cloudMediaDisabled || !dataUrl || !dataUrl.startsWith('data:') || !activeUserId || !activeAuthToken) {
         return dataUrl;
     }
     try {
@@ -4457,8 +4522,8 @@ async function maybeUploadMediaOffload(dataUrl, folder = 'chat') {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                userId: currentUser.id,
-                authToken: currentUser.authToken,
+                userId: activeUserId,
+                authToken: activeAuthToken,
                 dataUrl,
                 folder
             })
@@ -5812,7 +5877,7 @@ function renderPollVotersList(poll) {
                     <div class="pv-voter-chips">
                         ${votes.map(vName => `
                             <span class="pv-voter-chip">
-                                <img class="poll-voter-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(vName)}" data-fallback-name="${escapeHTML(vName)}" alt="">
+                                <img class="poll-voter-avatar" src="${escapeHTML(getDefaultCatAvatar(vName))}" data-fallback-name="${escapeHTML(vName)}" alt="">
                                 <span>${escapeHTML(vName)}</span>
                             </span>
                         `).join('')}
@@ -6094,7 +6159,7 @@ function sendXoxGame(vsAI = false) {
         id: gameId,
         roomId: activeRoomId,
         user: currentUser.name,
-        avatar: currentUser.avatar || `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(currentUser.name || 'Alex')}`,
+        avatar: currentUser.avatar || getDefaultCatAvatar(currentUser.name || 'Alex'),
         userId: currentUser.id || currentUser.userId || currentUser.name,
         time: formatTo12HourTime(new Date()),
         status: 'sent',
@@ -6108,7 +6173,7 @@ function sendXoxGame(vsAI = false) {
                 O: playVsAI ? '🤖 KittBot' : null
             },
             playerAvatars: {
-                X: currentUser.avatar || `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(currentUser.name || 'Alex')}`,
+                X: currentUser.avatar || getDefaultCatAvatar(currentUser.name || 'Alex'),
                 O: playVsAI ? '/ai-icon.svg' : null
             },
             status: 'in_progress',
@@ -10126,8 +10191,8 @@ if (lightboxCloseBtn) {
         renderMinesArcade();
     }
 
-    // --- CURVED CROWN DIAL ENGINE (Infinite Rotary Wheel — 10 Games) ---
-    const DIAL_GAMES = ['xox', 'c4', 'rps', 'mem', '2048', 'sim', 'snk', 'min', 'word', 'dash'];
+    // --- CURVED CROWN DIAL ENGINE (Infinite Rotary Wheel — 11 Games) ---
+    const DIAL_GAMES = ['xox', 'c4', 'rps', 'mem', '2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint'];
     const DIAL_STEP_PX = 66;
     let dialPos = 0;
     let dialSuppressClick = false;
@@ -10190,7 +10255,8 @@ if (lightboxCloseBtn) {
             snk: $('arcade-snk-view'),
             min: $('arcade-min-view'),
             word: $('arcade-word-view'),
-            dash: $('arcade-dash-view')
+            dash: $('arcade-dash-view'),
+            tint: $('arcade-tint-view')
         };
         Object.keys(views).forEach(k => { if (views[k]) views[k].classList.toggle('hidden', k !== gameKey); });
 
@@ -10201,10 +10267,10 @@ if (lightboxCloseBtn) {
         const replay = $('play-ai-new-round-btn');
         if (replay) replay.classList.remove('is-pulse');
 
-        if (diffWrap) diffWrap.classList.toggle('invisible-slot', gameKey === '2048' || gameKey === 'word' || gameKey === 'dash');
+        if (diffWrap) diffWrap.classList.toggle('invisible-slot', gameKey === '2048' || gameKey === 'word' || gameKey === 'dash' || gameKey === 'tint');
         if (starterBtn) {
             const showStarter = gameKey === 'xox' || gameKey === 'c4' || gameKey === 'mem';
-            starterBtn.classList.toggle('hidden', gameKey === '2048' || gameKey === 'min' || gameKey === 'word' || gameKey === 'dash');
+            starterBtn.classList.toggle('hidden', gameKey === '2048' || gameKey === 'min' || gameKey === 'word' || gameKey === 'dash' || gameKey === 'tint');
             starterBtn.classList.toggle('invisible-slot', !showStarter);
         }
         if (undoBtn) undoBtn.classList.toggle('hidden', gameKey !== '2048');
@@ -10270,7 +10336,10 @@ if (lightboxCloseBtn) {
             if (typeof window.initWordGuessGame === 'function') window.initWordGuessGame();
         } else if (gameKey === 'dash') {
             if (typeof window.initReactionDashGame === 'function') window.initReactionDashGame();
+        } else if (gameKey === 'tint') {
+            if (typeof window.initTintGame === 'function') window.initTintGame();
         }
+        if (typeof window.__syncPlayAiPb === 'function') window.__syncPlayAiPb(gameKey);
     }
 
     window.initPlayWithAiArcade = function initPlayWithAiArcade() {
@@ -10435,6 +10504,7 @@ if (lightboxCloseBtn) {
                 else if (state.game === 'min') resetMinesArcade();
                 else if (state.game === 'word' && typeof window.resetWordGuessGame === 'function') window.resetWordGuessGame();
                 else if (state.game === 'dash' && typeof window.resetReactionDashGame === 'function') window.resetReactionDashGame();
+                else if (state.game === 'tint' && typeof window.resetTintGame === 'function') window.resetTintGame();
             });
         }
 
@@ -10903,7 +10973,12 @@ if (lightboxCloseBtn) {
     }
     if ($('btn-delete-account')) {
         $('btn-delete-account').onclick = async () => {
-            const ok = window.confirm('Delete your KittChat profile, revoke push tokens & session keys, and clear local data? This cannot be undone.');
+            const ok = await window.kittConfirm({
+                title: 'Delete account?',
+                desc: 'Removes profile & revokes access',
+                okLabel: 'Delete',
+                danger: true
+            });
             if (!ok) return;
             try {
                 await fetch('/api/account/delete', {

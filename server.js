@@ -39,9 +39,9 @@ app.use(helmet({
             scriptSrcAttr: ["'none'"],
             styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
             fontSrc: ["'self'", "https://fonts.gstatic.com"],
-            imgSrc: ["'self'", "data:", "blob:", "https:", "https://api.dicebear.com"],
+            imgSrc: ["'self'", "data:", "blob:", "https:"],
             mediaSrc: ["'self'", "data:", "blob:", "https:"],
-            connectSrc: ["'self'", "ws:", "wss:", "https:", "https://api.dicebear.com"],
+            connectSrc: ["'self'", "ws:", "wss:", "https:"],
             baseUri: ["'self'"],
             formAction: ["'self'"],
             objectSrc: ["'none'"],
@@ -637,6 +637,16 @@ app.post('/api/account/transfer/claim', transferLimiter, (req, res) => {
     const newAuthToken = crypto.randomBytes(32).toString('hex');
     userSecrets.set(uid, hashSessionToken(newAuthToken));
     saveChatDataNow();
+    // Immediately revoke and disconnect any live sockets still using the old session
+    for (const [sId, targetSocket] of io.sockets.sockets.entries()) {
+        if (targetSocket.data?.verifiedUserId === uid) {
+            const rId = activeUsersById.get(sId)?.roomId;
+            if (rId) clearSocketTyping(targetSocket, rId);
+            activeUsersById.delete(sId);
+            try { targetSocket.emit('session revoked', { reason: 'transferred' }); } catch (e) { }
+            targetSocket.disconnect(true);
+        }
+    }
     res.json({
         ok: true,
         authToken: newAuthToken,
@@ -1252,14 +1262,15 @@ const MAX_PAIR_STATS = 2000;
 const roomTypingSockets = new Map(); // roomId -> Map<socketId, userName>
 const userNotes = new Map(); // userId -> { text, expiresAt } (24h status notes)
 const MAX_NOTES = 1000;
-const LEADERBOARD_CAPS = { '2048': 131072, sim: 200, snk: 500, min: 9999, word: 600, dash: 200 };
+const LEADERBOARD_CAPS = { '2048': 131072, sim: 200, snk: 500, min: 9999, word: 600, dash: 200, tint: 200 };
 const gameLeaderboard = {
     '2048': new Map(),
     sim: new Map(),
     snk: new Map(),
     min: new Map(),
     word: new Map(),
-    dash: new Map()
+    dash: new Map(),
+    tint: new Map()
 };
 
 function getSafeNotesForViewer(viewerUid) {
@@ -1588,7 +1599,8 @@ function saveChatDataNow() {
                 snk: Array.from(gameLeaderboard.snk.entries()).slice(-100),
                 min: Array.from(gameLeaderboard.min.entries()).slice(-100),
                 word: Array.from(gameLeaderboard.word.entries()).slice(-100),
-                dash: Array.from(gameLeaderboard.dash.entries()).slice(-100)
+                dash: Array.from(gameLeaderboard.dash.entries()).slice(-100),
+                tint: Array.from(gameLeaderboard.tint.entries()).slice(-100)
             }
         };
         atomicWriteJson(DATA_FILE, payload);
@@ -1994,14 +2006,10 @@ function getSafeServerAvatar(avatar, name) {
         if (trimmed.includes('seed=ChitChatBot') || trimmed.includes('ChitChatBot') || trimmed.includes('bottts')) {
             return '/ai-icon.svg';
         }
-        // Only permit safe raster data URIs (never SVG data URIs) or DiceBear avatars
+        // Only permit safe raster data URIs (never SVG data URIs) or offline local cat avatars
         const safeRaster = sanitizeMediaDataUrl(trimmed, ['image']);
         if (safeRaster && safeRaster.length <= 500000) {
             return safeRaster;
-        }
-        const safeExternal = sanitizeSafeExternalUrl(trimmed);
-        if (safeExternal && safeExternal.startsWith('https://api.dicebear.com/')) {
-            return safeExternal;
         }
     }
     return getDefaultCatAvatar(cleanName);
@@ -2014,8 +2022,6 @@ function getSafeRoomLogo(logo) {
     if (/^\/avatars\/cat-[a-z0-9_-]+\.png$/i.test(trimmed)) return trimmed;
     const safeRaster = sanitizeMediaDataUrl(trimmed, ['image']);
     if (safeRaster && safeRaster.length <= 500000) return safeRaster;
-    const safeExternal = sanitizeSafeExternalUrl(trimmed);
-    if (safeExternal && safeExternal.startsWith('https://api.dicebear.com/')) return safeExternal;
     return '';
 }
 

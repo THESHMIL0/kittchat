@@ -638,4 +638,136 @@
 
     window.initReactionDashGame = initReactionDashGame;
     window.resetReactionDashGame = resetReactionDashGame;
+
+    // ---------------------------------------------------------
+    // 8. Stroop Color Tap ("TINT") — 20s Ink-Match Arcade Game
+    // ---------------------------------------------------------
+    const TINT_COLORS = [
+        { key: 'mint', label: 'MINT', hex: '#10b981' },
+        { key: 'rose', label: 'ROSE', hex: '#f43f5e' },
+        { key: 'sky', label: 'SKY', hex: '#0ea5e9' },
+        { key: 'amber', label: 'AMBER', hex: '#f59e0b' },
+        { key: 'plum', label: 'PLUM', hex: '#8b5cf6' }
+    ];
+    const BEST_TINT_KEY = 'kittchat_tint_best';
+    const ts = {
+        phase: 'idle',
+        score: 0,
+        streak: 0,
+        leftSec: 20,
+        best: parseInt(localStorage.getItem(BEST_TINT_KEY) || '0', 10) || 0,
+        answerKey: '',
+        timer: null,
+        bound: false
+    };
+
+    function updateTintStatus() {
+        const st = document.getElementById('play-ai-status');
+        if (!st) return;
+        if (ts.phase === 'playing') st.textContent = `${ts.score} · ${ts.leftSec}s`;
+        else if (ts.phase === 'over') st.textContent = `${ts.score} pts`;
+        else st.textContent = ts.best > 0 ? `Best ${ts.best}` : '20s';
+    }
+
+    function nextTintPrompt() {
+        const wordEl = document.getElementById('tint-word');
+        if (!wordEl) return;
+        const wordItem = TINT_COLORS[Math.floor(Math.random() * TINT_COLORS.length)];
+        let inkChoices = TINT_COLORS.filter(c => c.key !== wordItem.key);
+        const inkItem = inkChoices[Math.floor(Math.random() * inkChoices.length)];
+        ts.answerKey = inkItem.key;
+        wordEl.textContent = wordItem.label;
+        wordEl.style.color = inkItem.hex;
+    }
+
+    function finishTintGame() {
+        ts.phase = 'over';
+        if (ts.timer) { clearInterval(ts.timer); ts.timer = null; }
+        const startBtn = document.getElementById('tint-start-btn');
+        const opts = document.getElementById('tint-options');
+        const wordEl = document.getElementById('tint-word');
+        if (opts) opts.classList.add('hidden');
+        if (wordEl) { wordEl.textContent = `${ts.score}`; wordEl.style.color = 'var(--accent)'; }
+        if (startBtn) { startBtn.textContent = 'Play Again'; startBtn.classList.remove('hidden'); }
+        if (ts.score > ts.best) {
+            ts.best = ts.score;
+            localStorage.setItem(BEST_TINT_KEY, String(ts.score));
+        }
+        if (ts.score > 0 && typeof window.__submitArcadeScore === 'function') {
+            window.__submitArcadeScore('tint', ts.score);
+        }
+        try { if (typeof playUiSound === 'function') playUiSound('celebrate'); } catch (e) { }
+        showToast(`${ts.score} pts`, { type: 'success' });
+        updateTintStatus();
+    }
+
+    function startTintGame() {
+        if (ts.timer) { clearInterval(ts.timer); ts.timer = null; }
+        ts.phase = 'playing';
+        ts.score = 0;
+        ts.streak = 0;
+        ts.leftSec = 20;
+        const startBtn = document.getElementById('tint-start-btn');
+        const opts = document.getElementById('tint-options');
+        if (startBtn) startBtn.classList.add('hidden');
+        if (opts) opts.classList.remove('hidden');
+        nextTintPrompt();
+        updateTintStatus();
+        ts.timer = setInterval(() => {
+            ts.leftSec--;
+            if (ts.leftSec <= 0) finishTintGame();
+            else updateTintStatus();
+        }, 1000);
+    }
+
+    function resetTintGame() {
+        if (ts.timer) { clearInterval(ts.timer); ts.timer = null; }
+        ts.phase = 'idle';
+        ts.score = 0;
+        ts.streak = 0;
+        ts.leftSec = 20;
+        const startBtn = document.getElementById('tint-start-btn');
+        const opts = document.getElementById('tint-options');
+        const wordEl = document.getElementById('tint-word');
+        if (opts) opts.classList.add('hidden');
+        if (wordEl) { wordEl.textContent = 'INK'; wordEl.style.color = '#10b981'; }
+        if (startBtn) { startBtn.textContent = 'Start 20s'; startBtn.classList.remove('hidden'); }
+        updateTintStatus();
+    }
+
+    function initTintGame() {
+        if (!ts.bound) {
+            ts.bound = true;
+            const startBtn = document.getElementById('tint-start-btn');
+            const opts = document.getElementById('tint-options');
+            if (startBtn) startBtn.addEventListener('click', startTintGame);
+            if (opts) {
+                opts.addEventListener('pointerdown', (e) => {
+                    const btn = e.target.closest('.tint-opt-btn');
+                    if (!btn || ts.phase !== 'playing') return;
+                    e.preventDefault();
+                    const picked = btn.dataset.tint || '';
+                    if (picked === ts.answerKey) {
+                        ts.streak++;
+                        ts.score += ts.streak >= 5 ? 2 : 1;
+                        if (typeof hapticFeedback === 'function') hapticFeedback('light');
+                        try { if (typeof playUiSound === 'function') playUiSound('pop'); } catch (err) { }
+                    } else {
+                        ts.streak = 0;
+                        ts.score = Math.max(0, ts.score - 1);
+                        if (typeof hapticFeedback === 'function') hapticFeedback('medium');
+                        btn.classList.remove('tint-shake');
+                        void btn.offsetWidth;
+                        btn.classList.add('tint-shake');
+                    }
+                    nextTintPrompt();
+                    updateTintStatus();
+                });
+            }
+        }
+        updateTintStatus();
+    }
+
+    window.initTintGame = initTintGame;
+    window.resetTintGame = resetTintGame;
 })();
