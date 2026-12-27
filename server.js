@@ -3307,6 +3307,21 @@ io.on('connection', (socket) => {
             if (!safeMedia) {
                 return socket.emit('action error', 'Unsupported or unsafe media format.');
             }
+            // Offload regular (non-view-once, non-sticker) base64 media straight to Supabase Storage in 1 hop
+            // Keeps view-once photos out of the public bucket and guarantees Postgres stores only short URLs
+            if (!isSticker && data.isViewOnce !== true && safeMedia.startsWith('data:') && mediaStore.isConfigured()) {
+                try {
+                    const folder = isAudio ? 'audio' : (isVideo ? 'video' : 'image');
+                    const up = await mediaStore.uploadDataUrl(safeMedia, folder);
+                    if (up && up.ok && typeof up.url === 'string' && up.url.startsWith('https://')) {
+                        safeMedia = up.url;
+                    } else {
+                        console.warn('[media] Inline offload fallback:', up && up.error);
+                    }
+                } catch (upErr) {
+                    console.warn('[media] Inline offload error:', upErr.message);
+                }
+            }
         }
 
         // Validate audio metadata

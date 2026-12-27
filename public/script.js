@@ -4532,12 +4532,18 @@ async function maybeUploadMediaOffload(dataUrl, folder = 'chat') {
             cloudMediaDisabled = true;
             return dataUrl;
         }
-        if (!res.ok) return dataUrl;
+        if (!res.ok) {
+            console.warn('[media] Upload endpoint returned HTTP', res.status);
+            return dataUrl;
+        }
         const json = await res.json();
         if (json && json.ok && typeof json.url === 'string' && json.url.startsWith('https://')) {
             return json.url;
         }
-    } catch (e) { }
+        console.warn('[media] Unexpected upload payload');
+    } catch (e) {
+        console.warn('[media] Upload request failed:', e && e.message);
+    }
     return dataUrl;
 }
 
@@ -4546,7 +4552,8 @@ async function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '',
     const targetRoomId = activeRoomId || 'lobby';
     const safeAvatar = getSafeAvatarUrl(currentUser.avatar, currentUser.name || 'Alex');
     const senderName = currentUser.name || 'Alex';
-    const uploadedSrc = await maybeUploadMediaOffload(dataUrl, isVideo ? 'video' : 'image');
+    // Server offloads regular media directly to Supabase Storage inside 'chat message' (1 hop, skips view-once)
+    const uploadedSrc = dataUrl;
 
     const msgPayload = {
         userId: currentUser.id || ('usr_' + socket.id),
@@ -7667,7 +7674,7 @@ async function startRecording(e) {
                     const reader = new FileReader();
                     reader.onload = async (event) => {
                         if (socket) {
-                            const audioSrc = await maybeUploadMediaOffload(event.target.result, 'audio');
+                            const audioSrc = event.target.result;
                             socket.emit('chat message', {
                                 userId: currentUser.id,
                                 user: currentUser.name,
