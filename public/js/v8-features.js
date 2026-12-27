@@ -8,7 +8,7 @@
 
     window.__statusNotesCache = window.__statusNotesCache || {};
     window.__lobbySearchQuery = window.__lobbySearchQuery || '';
-    window.__leaderboardCache = window.__leaderboardCache || { '2048': [], sim: [], snk: [], min: [] };
+    window.__leaderboardCache = window.__leaderboardCache || { '2048': [], sim: [], snk: [], min: [], word: [] };
 
     // ---------------------------------------------------------
     // 1. Safe Rich Text Formatting (called AFTER escapeHTML!)
@@ -292,7 +292,7 @@
     }
     window.__submitArcadeScore = function (game, score) {
         const n = Math.floor(Number(score) || 0);
-        if (socket && n > 0 && ['2048', 'sim', 'snk', 'min'].includes(game)) {
+        if (socket && n > 0 && ['2048', 'sim', 'snk', 'min', 'word'].includes(game)) {
             socket.emit('submit game score', { game, score: n });
         }
     };

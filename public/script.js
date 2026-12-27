@@ -5145,6 +5145,9 @@ socket.on('messages read', (payload) => {
                 tickEl.innerHTML = readSVG;
             }
         });
+        if (typeof window.__renderSeenAvatars === 'function') {
+            window.__renderSeenAvatars(payload);
+        }
     } else {
         document.querySelectorAll('.my-wrapper .ticks:not(.read)').forEach(tickEl => {
             tickEl.className = 'ticks read just-read';
@@ -6445,6 +6448,11 @@ document.getElementById('messages').addEventListener('click', (e) => {
         let newSpeed = speeds[nextIndex];
         speedBtn.dataset.speed = newSpeed;
         speedBtn.textContent = newSpeed + 'x';
+        try { localStorage.setItem('kittchat_voice_speed', String(newSpeed)); } catch (err) { }
+        document.querySelectorAll('.audio-speed-btn').forEach(b => {
+            b.dataset.speed = String(newSpeed);
+            b.textContent = newSpeed + 'x';
+        });
         if (currentPlayingAudio && currentPlayingContainer === playerContainer) {
             currentPlayingAudio.playbackRate = newSpeed;
         }
@@ -6924,6 +6932,8 @@ function sendSticker(stickerSrc, stickerLabel = 'Cat Sticker') {
                 '/stickers/cat-love.png': '❤️',
                 '/stickers/cat-blush.png': '✨',
                 '/stickers/cat-clap.png': '🎉',
+                '/stickers/cat-party.png': '🎉',
+                '/stickers/cat-gg.png': '🏆',
                 '/stickers/cat-laugh.png': '😂',
                 '/stickers/cat-money.png': '✨'
             };
@@ -7232,7 +7242,7 @@ document.addEventListener('click', (e) => {
     syncGhostIndicator();
 })();
 
-const availableThemes = ['emerald', 'light', 'dark', 'pink'];
+const availableThemes = ['emerald', 'light', 'dark', 'pink', 'lavender', 'matcha', 'midnight'];
 let currentThemeIndex = 0;
 const savedTheme = localStorage.getItem('chitchat_theme') || 'emerald';
 currentThemeIndex = availableThemes.indexOf(savedTheme);
@@ -7245,7 +7255,13 @@ const THEME_ICONS_SVG = {
 
     dark: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><defs><linearGradient id="moonGrad" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#a5b4fc"/><stop offset="50%" stop-color="#818cf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5A7 7 0 0 0 20.5 13.2Z" fill="url(#moonGrad)"/><path d="M18.5 4.5L19 5.8L20.5 6.3L19 6.8L18.5 8.1L18 6.8L16.5 6.3L18 5.8L18.5 4.5Z" fill="#c7d2fe"/><circle cx="13.5" cy="4" r="0.9" fill="#e0e7ff"/></svg>`,
 
-    pink: `<svg width="22" height="22" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="sakuraGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffb3c1"/><stop offset="55%" stop-color="#ff758f"/><stop offset="100%" stop-color="#ff4d6d"/></linearGradient></defs><circle cx="24" cy="24" r="20" fill="#ffccd5" opacity="0.45"/><g fill="url(#sakuraGrad)" stroke="#e11d48" stroke-width="1.1" stroke-linejoin="round"><path d="M24 23 C19 19, 15 11, 21.3 6.8 Q24 9.5 26.7 6.8 C33 11, 29 19, 24 23 Z" transform="rotate(0 24 24)"/><path d="M24 23 C19 19, 15 11, 21.3 6.8 Q24 9.5 26.7 6.8 C33 11, 29 19, 24 23 Z" transform="rotate(72 24 24)"/><path d="M24 23 C19 19, 15 11, 21.3 6.8 Q24 9.5 26.7 6.8 C33 11, 29 19, 24 23 Z" transform="rotate(144 24 24)"/><path d="M24 23 C19 19, 15 11, 21.3 6.8 Q24 9.5 26.7 6.8 C33 11, 29 19, 24 23 Z" transform="rotate(216 24 24)"/><path d="M24 23 C19 19, 15 11, 21.3 6.8 Q24 9.5 26.7 6.8 C33 11, 29 19, 24 23 Z" transform="rotate(288 24 24)"/></g><circle cx="24" cy="24" r="5.4" fill="#fff1f2" stroke="#e11d48" stroke-width="1"/><circle cx="24" cy="24" r="2.6" fill="#fbbf24"/><circle cx="20.6" cy="22.8" r="1" fill="#f43f5e"/><circle cx="27.4" cy="22.8" r="1" fill="#f43f5e"/><circle cx="22.2" cy="27.1" r="1" fill="#f43f5e"/><circle cx="25.8" cy="27.1" r="1" fill="#f43f5e"/><circle cx="24" cy="20.3" r="1" fill="#f43f5e"/></svg>`
+    pink: `<svg width="22" height="22" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="sakuraGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffb3c1"/><stop offset="55%" stop-color="#ff758f"/><stop offset="100%" stop-color="#ff4d6d"/></linearGradient></defs><circle cx="24" cy="24" r="20" fill="#ffccd5" opacity="0.45"/><g fill="url(#sakuraGrad)" stroke="#e11d48" stroke-width="1.1" stroke-linejoin="round"><path d="M24 23 C19 19, 15 11, 21.3 6.8 Q24 9.5 26.7 6.8 C33 11, 29 19, 24 23 Z" transform="rotate(0 24 24)"/><path d="M24 23 C19 19, 15 11, 21.3 6.8 Q24 9.5 26.7 6.8 C33 11, 29 19, 24 23 Z" transform="rotate(72 24 24)"/><path d="M24 23 C19 19, 15 11, 21.3 6.8 Q24 9.5 26.7 6.8 C33 11, 29 19, 24 23 Z" transform="rotate(144 24 24)"/><path d="M24 23 C19 19, 15 11, 21.3 6.8 Q24 9.5 26.7 6.8 C33 11, 29 19, 24 23 Z" transform="rotate(216 24 24)"/><path d="M24 23 C19 19, 15 11, 21.3 6.8 Q24 9.5 26.7 6.8 C33 11, 29 19, 24 23 Z" transform="rotate(288 24 24)"/></g><circle cx="24" cy="24" r="5.4" fill="#fff1f2" stroke="#e11d48" stroke-width="1"/><circle cx="24" cy="24" r="2.6" fill="#fbbf24"/><circle cx="20.6" cy="22.8" r="1" fill="#f43f5e"/><circle cx="27.4" cy="22.8" r="1" fill="#f43f5e"/><circle cx="22.2" cy="27.1" r="1" fill="#f43f5e"/><circle cx="25.8" cy="27.1" r="1" fill="#f43f5e"/><circle cx="24" cy="20.3" r="1" fill="#f43f5e"/></svg>`,
+
+    lavender: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" fill="#c4b5fd" stroke="#7c3aed" stroke-width="1.8"/><circle cx="15" cy="9.5" r="2" fill="#ede9fe"/></svg>`,
+
+    matcha: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" fill="#a3b18a" stroke="#4a5d23" stroke-width="1.8"/><path d="M8.5 14.5c1.5-2.5 4.5-4.5 7-5" stroke="#f5f3ea" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+
+    midnight: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8"/><circle cx="15" cy="9" r="1.7" fill="#38bdf8"/></svg>`
 };
 
 function applyTheme(themeName) {
@@ -7279,7 +7295,10 @@ function applyTheme(themeName) {
             emerald: 'Emerald Green',
             light: 'Clean Light',
             dark: 'Cosmic Dark',
-            pink: 'Sakura Pink'
+            pink: 'Sakura Pink',
+            lavender: 'Soft Lavender',
+            matcha: 'Warm Matcha',
+            midnight: 'Midnight Blue'
         };
         const nextIdx = (availableThemes.indexOf(normalizedTheme) + 1) % availableThemes.length;
         const nextTheme = availableThemes[nextIdx];
@@ -8456,7 +8475,13 @@ if (lightboxCloseBtn) {
         '/stickers/cat-popcorn.png',
         '/stickers/cat-rip.png',
         '/stickers/cat-clap.png',
-        '/stickers/cat-money.png'
+        '/stickers/cat-money.png',
+        '/stickers/cat-gg.png',
+        '/stickers/cat-party.png',
+        '/stickers/cat-code.png',
+        '/stickers/cat-afk.png',
+        '/stickers/cat-music.png',
+        '/stickers/cat-coffee.png'
     ];
     const SIM_FREQS = [523.25, 659.25, 783.99, 987.77]; // C5, E5, G5, B5
     const BEST_2048_KEY = 'kittchat_2048_best';
@@ -10099,8 +10124,8 @@ if (lightboxCloseBtn) {
         renderMinesArcade();
     }
 
-    // --- CURVED CROWN DIAL ENGINE (Infinite Rotary Wheel — 8 Games) ---
-    const DIAL_GAMES = ['xox', 'c4', 'rps', 'mem', '2048', 'sim', 'snk', 'min'];
+    // --- CURVED CROWN DIAL ENGINE (Infinite Rotary Wheel — 9 Games) ---
+    const DIAL_GAMES = ['xox', 'c4', 'rps', 'mem', '2048', 'sim', 'snk', 'min', 'word'];
     const DIAL_STEP_PX = 66;
     let dialPos = 0;
     let dialSuppressClick = false;
@@ -10161,7 +10186,8 @@ if (lightboxCloseBtn) {
             '2048': $('arcade-2048-view'),
             sim: $('arcade-sim-view'),
             snk: $('arcade-snk-view'),
-            min: $('arcade-min-view')
+            min: $('arcade-min-view'),
+            word: $('arcade-word-view')
         };
         Object.keys(views).forEach(k => { if (views[k]) views[k].classList.toggle('hidden', k !== gameKey); });
 
@@ -10172,10 +10198,10 @@ if (lightboxCloseBtn) {
         const replay = $('play-ai-new-round-btn');
         if (replay) replay.classList.remove('is-pulse');
 
-        if (diffWrap) diffWrap.classList.toggle('invisible-slot', gameKey === '2048');
+        if (diffWrap) diffWrap.classList.toggle('invisible-slot', gameKey === '2048' || gameKey === 'word');
         if (starterBtn) {
             const showStarter = gameKey === 'xox' || gameKey === 'c4' || gameKey === 'mem';
-            starterBtn.classList.toggle('hidden', gameKey === '2048' || gameKey === 'min');
+            starterBtn.classList.toggle('hidden', gameKey === '2048' || gameKey === 'min' || gameKey === 'word');
             starterBtn.classList.toggle('invisible-slot', !showStarter);
         }
         if (undoBtn) undoBtn.classList.toggle('hidden', gameKey !== '2048');
@@ -10237,6 +10263,8 @@ if (lightboxCloseBtn) {
                     if (state.game === 'min') updateScoresUI();
                 }, 1000);
             }
+        } else if (gameKey === 'word') {
+            if (typeof window.initWordGuessGame === 'function') window.initWordGuessGame();
         }
     }
 
@@ -10400,6 +10428,7 @@ if (lightboxCloseBtn) {
                 else if (state.game === 'sim') startSimGame();
                 else if (state.game === 'snk') startSnakeGame();
                 else if (state.game === 'min') resetMinesArcade();
+                else if (state.game === 'word' && typeof window.resetWordGuessGame === 'function') window.resetWordGuessGame();
             });
         }
 

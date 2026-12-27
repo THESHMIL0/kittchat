@@ -12927,16 +12927,16 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     box-shadow: none !important;
 }
 
-/* Float toasts cleanly near top so they never cover bottom sheets, games, or composer */
+/* Float toasts cleanly above bottom composer / nav bar so headers & modal titles are never covered */
 .custom-toast-pill {
-    top: max(18px, env(safe-area-inset-top, 18px)) !important;
-    bottom: auto !important;
-    transform: translateX(-50%) translateY(-16px) scale(0.95);
+    top: auto !important;
+    bottom: max(84px, calc(env(safe-area-inset-bottom, 16px) + 74px)) !important;
+    transform: translateX(-50%) translateY(14px) scale(0.96);
 }
 
 @keyframes cuteToastBounceIn {
-    0% { opacity: 0; transform: translateX(-50%) translateY(-14px) scale(0.94); }
-    65% { opacity: 1; transform: translateX(-50%) translateY(2px) scale(1.01); }
+    0% { opacity: 0; transform: translateX(-50%) translateY(16px) scale(0.94); }
+    65% { opacity: 1; transform: translateX(-50%) translateY(-2px) scale(1.01); }
     100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
 }
 
@@ -15407,4 +15407,313 @@ body[data-theme="dark"] .slider-notch.current,
 /* Ensure message text scales crisply inside preview and real bubbles */
 .font-preview-bubble {
     transition: border-radius 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease, padding 0.18s ease;
+}
+
+/* ====================================
+   V17: EXTRA THEMES (Lavender, Matcha, Midnight)
+==================================== */
+body[data-theme="lavender"],
+[data-theme="lavender"] {
+    --bg-main: linear-gradient(145deg, #f5f3ff 0%, #ede9fe 55%, #e9d5ff 100%);
+    --bg-screen: #f7f4ff;
+    --text-primary: #2e1065;
+    --text-secondary: #6d28d9;
+    --text-inverse: #ffffff;
+    --accent: #7c3aed;
+    --accent-hover: #6d28d9;
+    --accent-gradient: linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%);
+    --tick-read: #7c3aed;
+    --header-bg: rgba(247, 244, 255, 0.92);
+    --header-card-bg: rgba(255, 255, 255, 0.95);
+    --message-my: #ddd6fe;
+    --message-my-text: #2e1065;
+    --message-other: #ffffff;
+    --message-other-text: #2e1065;
+    --input-bg: #ede9fe;
+    --modal-bg: rgba(247, 244, 255, 0.98);
+    --border-color: #ddd6fe;
+    --shadow-color: rgba(124, 58, 237, 0.11);
+    --bg-img-chat: radial-gradient(#c4b5fd 1.2px, transparent 1.2px);
+    --bg-img-size: 20px 20px;
+}
+
+body[data-theme="matcha"],
+[data-theme="matcha"] {
+    --bg-main: linear-gradient(145deg, #f6f4ec 0%, #eae6d5 100%);
+    --bg-screen: #f5f2e8;
+    --text-primary: #2b3a1a;
+    --text-secondary: #5c6f3e;
+    --text-inverse: #ffffff;
+    --accent: #5f7a38;
+    --accent-hover: #4a622a;
+    --accent-gradient: linear-gradient(135deg, #8aa164 0%, #5f7a38 100%);
+    --tick-read: #5f7a38;
+    --header-bg: rgba(245, 242, 232, 0.92);
+    --header-card-bg: rgba(252, 250, 244, 0.96);
+    --message-my: #dce4c7;
+    --message-my-text: #253315;
+    --message-other: #fcfaf4;
+    --message-other-text: #2b3a1a;
+    --input-bg: #eae6d7;
+    --modal-bg: rgba(245, 242, 232, 0.98);
+    --border-color: #d7d2be;
+    --shadow-color: rgba(74, 98, 42, 0.11);
+    --bg-img-chat: radial-gradient(#c2cca8 1.2px, transparent 1.2px);
+    --bg-img-size: 20px 20px;
+}
+
+body[data-theme="midnight"],
+[data-theme="midnight"] {
+    --bg-main: linear-gradient(145deg, #0b1120 0%, #0f172a 100%);
+    --bg-screen: #0d1526;
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --text-inverse: #082f49;
+    --accent: #38bdf8;
+    --accent-hover: #0ea5e9;
+    --accent-gradient: linear-gradient(135deg, #7dd3fc 0%, #0284c7 100%);
+    --tick-read: #38bdf8;
+    --header-bg: rgba(13, 21, 38, 0.92);
+    --header-card-bg: rgba(19, 30, 52, 0.96);
+    --message-my: #164e63;
+    --message-my-text: #e0f2fe;
+    --message-other: #17233a;
+    --message-other-text: #e2e8f0;
+    --input-bg: #17233a;
+    --modal-bg: rgba(13, 21, 38, 0.98);
+    --border-color: #1e314f;
+    --shadow-color: rgba(2, 6, 23, 0.45);
+    --bg-img-chat: radial-gradient(#24395a 1.2px, transparent 1.2px);
+    --bg-img-size: 20px 20px;
+}
+
+.clean-theme-segmented {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    gap: 5px;
+    padding: 4px 3px;
+}
+
+/* Lightbox zoom feel */
+.lightbox-img-wrap {
+    touch-action: none;
+}
+
+.lightbox-img-wrap img {
+    will-change: transform;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.lightbox-img-wrap.is-zoomed img {
+    cursor: grab;
+}
+
+/* Group "Seen" Mini Avatars */
+.seen-avatar-strip {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 3px 2px 0 4px;
+}
+
+.seen-avatar-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1.5px solid var(--bg-screen);
+    margin-left: -4px;
+    background: var(--input-bg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.seen-avatar-dot:first-child {
+    margin-left: 0;
+}
+
+/* Account Transfer Link & Modal */
+.login-transfer-link {
+    margin-top: 10px;
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 0;
+}
+
+.login-transfer-link:hover {
+    color: var(--accent);
+}
+
+.transfer-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 8px;
+}
+
+.transfer-desc {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    text-align: center;
+    margin: 0;
+}
+
+.transfer-code-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--input-bg);
+    border: 1px dashed var(--accent);
+}
+
+.transfer-code-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: var(--text-primary);
+}
+
+.transfer-code-timer {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.transfer-input {
+    width: 100%;
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1.5px solid var(--border-color);
+    background: var(--input-bg);
+    color: var(--text-primary);
+    outline: none;
+}
+
+.transfer-input:focus {
+    border-color: var(--accent);
+}
+
+/* 5-Letter Word Guess ("WORD") Game */
+.arcade-word-view,
+#arcade-word-view {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+#arcade-word-view.hidden {
+    display: none;
+}
+
+.arcade-word-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 38px);
+    gap: 4px;
+    justify-content: center;
+}
+
+.word-tile {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    border: 1.8px solid var(--border-color);
+    background: var(--header-card-bg);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 800;
+    text-transform: uppercase;
+    transition: transform 0.14s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.word-tile.filled {
+    border-color: var(--accent);
+    transform: scale(1.04);
+}
+
+.word-tile.correct {
+    background: #10b981;
+    border-color: #10b981;
+    color: #ffffff;
+}
+
+.word-tile.present {
+    background: #f59e0b;
+    border-color: #f59e0b;
+    color: #ffffff;
+}
+
+.word-tile.absent {
+    background: var(--input-bg);
+    border-color: transparent;
+    color: var(--text-secondary);
+}
+
+.arcade-word-kb {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    max-width: 340px;
+}
+
+.word-kb-row {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+}
+
+.word-key {
+    min-width: 26px;
+    height: 32px;
+    padding: 0 5px;
+    border: none;
+    border-radius: 7px;
+    background: var(--header-card-bg);
+    color: var(--text-primary);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 1px 2px var(--shadow-color);
+}
+
+.word-key.wide {
+    min-width: 44px;
+    font-size: 11px;
+    background: var(--input-bg);
+}
+
+.word-key.correct {
+    background: #10b981;
+    color: #ffffff;
+}
+
+.word-key.present {
+    background: #f59e0b;
+    color: #ffffff;
+}
+
+.word-key.absent {
+    opacity: 0.42;
 }

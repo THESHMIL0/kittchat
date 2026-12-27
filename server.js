@@ -556,6 +556,96 @@ app.post('/api/push/send-test', (req, res) => {
     }
 });
 
+const transferCodes = new Map(); // sha256(code) -> { userId, expiresAt }
+const TRANSFER_CODE_TTL_MS = 15 * 60 * 1000;
+const TRANSFER_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateTransferCode() {
+    const bytes = crypto.randomBytes(8);
+    let raw = '';
+    for (let i = 0; i < 8; i++) raw += TRANSFER_ALPHABET[bytes[i] % TRANSFER_ALPHABET.length];
+    return `${raw.slice(0, 4)}-${raw.slice(4)}`;
+}
+
+function hashTransferCode(code) {
+    return crypto.createHash('sha256').update(String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '')).digest('hex');
+}
+
+function cleanupExpiredTransferCodes() {
+    const now = Date.now();
+    for (const [h, rec] of transferCodes.entries()) {
+        if (!rec || rec.expiresAt <= now) transferCodes.delete(h);
+    }
+}
+
+const transferLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 8,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many transfer attempts. Try again later.' }
+});
+
+app.post('/api/account/transfer/create', transferLimiter, (req, res) => {
+    const { userId, authToken } = req.body || {};
+    if (!verifyUserToken(userId, authToken)) {
+        return res.status(401).json({ error: 'Invalid or missing session credentials' });
+    }
+    const safeUid = sanitizeId(userId, 64);
+    if (!safeUid) return res.status(400).json({ error: 'Invalid user ID' });
+    cleanupExpiredTransferCodes();
+    for (const [h, rec] of transferCodes.entries()) {
+        if (rec && rec.userId === safeUid) transferCodes.delete(h);
+    }
+    const code = generateTransferCode();
+    const expiresAt = Date.now() + TRANSFER_CODE_TTL_MS;
+    transferCodes.set(hashTransferCode(code), { userId: safeUid, expiresAt });
+    res.json({ ok: true, code, expiresAt });
+});
+
+app.post('/api/account/transfer/claim', transferLimiter, (req, res) => {
+    cleanupExpiredTransferCodes();
+    const rawCode = String((req.body && req.body.code) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (rawCode.length !== 8) {
+        return res.status(400).json({ error: 'Enter a valid 8-character transfer code.' });
+    }
+    const targetHash = hashTransferCode(rawCode);
+    let matchedKey = null;
+    let matchedRec = null;
+    const targetBuf = Buffer.from(targetHash, 'hex');
+    for (const [storedHash, rec] of transferCodes.entries()) {
+        const storedBuf = Buffer.from(storedHash, 'hex');
+        if (storedBuf.length === targetBuf.length && crypto.timingSafeEqual(storedBuf, targetBuf)) {
+            matchedKey = storedHash;
+            matchedRec = rec;
+        }
+    }
+    if (!matchedKey || !matchedRec || matchedRec.expiresAt <= Date.now()) {
+        return res.status(404).json({ error: 'Invalid or expired transfer code.' });
+    }
+    // Single-use: consume immediately
+    transferCodes.delete(matchedKey);
+    const uid = matchedRec.userId;
+    const userRec = usersStore.get(uid);
+    if (!userRec || userRec.name === 'Deleted User') {
+        return res.status(404).json({ error: 'Account no longer exists.' });
+    }
+    const newAuthToken = crypto.randomBytes(24).toString('hex');
+    userSecrets.set(uid, hashToken(newAuthToken));
+    saveChatDataNow();
+    res.json({
+        ok: true,
+        authToken: newAuthToken,
+        user: {
+            id: uid,
+            name: userRec.name || 'User',
+            avatar: userRec.avatar || '/avatars/cat-mint.png',
+            about: userRec.about || '',
+            color: userRec.bubbleColor || '#dcf8c6'
+        }
+    });
+});
+
 app.post('/api/account/delete', (req, res) => {
     const { userId, authToken } = req.body || {};
     if (!verifyUserToken(userId, authToken)) {
@@ -1158,12 +1248,13 @@ const MAX_PAIR_STATS = 2000;
 const roomTypingSockets = new Map(); // roomId -> Map<socketId, userName>
 const userNotes = new Map(); // userId -> { text, expiresAt } (24h status notes)
 const MAX_NOTES = 1000;
-const LEADERBOARD_CAPS = { '2048': 131072, sim: 200, snk: 500, min: 9999 };
+const LEADERBOARD_CAPS = { '2048': 131072, sim: 200, snk: 500, min: 9999, word: 600 };
 const gameLeaderboard = {
     '2048': new Map(),
     sim: new Map(),
     snk: new Map(),
-    min: new Map()
+    min: new Map(),
+    word: new Map()
 };
 
 function getSafeNotesForViewer(viewerUid) {
@@ -1490,7 +1581,8 @@ function saveChatDataNow() {
                 '2048': Array.from(gameLeaderboard['2048'].entries()).slice(-100),
                 sim: Array.from(gameLeaderboard.sim.entries()).slice(-100),
                 snk: Array.from(gameLeaderboard.snk.entries()).slice(-100),
-                min: Array.from(gameLeaderboard.min.entries()).slice(-100)
+                min: Array.from(gameLeaderboard.min.entries()).slice(-100),
+                word: Array.from(gameLeaderboard.word.entries()).slice(-100)
             }
         };
         atomicWriteJson(DATA_FILE, payload);
@@ -4391,6 +4483,10 @@ io.on('connection', (socket) => {
                                 m.readAt = Date.now();
                                 m.readBy = m.readBy || [];
                                 if (!m.readBy.includes(sessionUser.name)) m.readBy.push(sessionUser.name);
+                                m.readByAvatars = (m.readByAvatars && typeof m.readByAvatars === 'object') ? m.readByAvatars : {};
+                                if (Object.keys(m.readByAvatars).length < 6 && !m.readByAvatars[verifiedUserId]) {
+                                    m.readByAvatars[verifiedUserId] = { name: sessionUser.name, avatar: sessionUser.avatar || '' };
+                                }
                                 h.data = JSON.stringify(m);
                                 readMsgIds.push(m.id);
                             }
@@ -4417,6 +4513,8 @@ io.on('connection', (socket) => {
                 roomId: targetRoomId,
                 msgIds: readMsgIds,
                 reader: sessionUser.name,
+                readerId: verifiedUserId,
+                readerAvatar: sessionUser.avatar || '',
                 readAt: Date.now()
             });
         }
