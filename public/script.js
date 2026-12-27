@@ -8718,7 +8718,7 @@ if (lightboxCloseBtn) {
             } else if (state.game === 'word') {
                 const wb = parseInt(localStorage.getItem('kittchat_word_streak') || '0', 10) || 0;
                 if (lbl) lbl.textContent = 'WORD';
-                if (cur) cur.textContent = '5L';
+                if (cur) cur.textContent = '6';
                 if (bst) bst.textContent = wb > 0 ? String(wb) : '--';
             } else if (state.game === 'dash') {
                 const db = parseInt(localStorage.getItem('kittchat_dash_best') || '0', 10) || 0;
@@ -10328,6 +10328,9 @@ if (lightboxCloseBtn) {
     function switchArcadeGame(gameKey) {
         clearPendingAi();
         state.game = gameKey;
+        const GAME_LABELS = { xox: 'XOX', c4: 'FOUR', rps: 'RPS', mem: 'MATCH', '2048': '2048', sim: 'PULSE', snk: 'SNAKE', min: 'MINES', word: 'WORD', dash: 'DASH', tint: 'TINT' };
+        const lblEl = $('play-ai-game-label');
+        if (lblEl) lblEl.textContent = GAME_LABELS[gameKey] || String(gameKey || '').toUpperCase();
         document.querySelectorAll('.play-ai-game-pill').forEach(btn => {
             const active = btn.dataset.game === gameKey;
             btn.classList.toggle('active', active);

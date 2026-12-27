@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.50">
+    <link rel="stylesheet" href="style.css?v=6.51">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -391,17 +391,31 @@
                         </span>
                     </div>
                     <span id="play-ai-pb-chip" class="play-ai-pb-chip hidden" title="Personal best"></span>
-                    <button id="play-ai-lb-btn" class="pai-ghost-icon-btn" type="button"
-                        title="Leaderboard" aria-label="Leaderboard">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
-                            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
-                            <path d="M4 22h16"/>
-                            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
-                            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
-                            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
-                        </svg>
-                    </button>
+                    <div class="pai-dock-actions" role="group" aria-label="Game actions">
+                        <button id="play-ai-new-round-btn" class="pai-ghost-icon-btn play-ai-replay-orb" type="button" title="New game" aria-label="New game">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                                <polyline points="21 3 21 9 15 9"></polyline>
+                            </svg>
+                        </button>
+                        <button id="play-ai-share-btn" class="pai-ghost-icon-btn play-ai-share-btn hidden" type="button" title="Share score to chat" aria-label="Share score to chat">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="22" y1="2" x2="11" y2="13"></line>
+                                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                            </svg>
+                        </button>
+                        <button id="play-ai-lb-btn" class="pai-ghost-icon-btn" type="button"
+                            title="Leaderboard" aria-label="Leaderboard">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+                                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+                                <path d="M4 22h16"/>
+                                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+                                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+                                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Swipeable Curved Crown Dial Game Picker (6 Games) -->
@@ -499,6 +513,7 @@
                             </svg>
                         </button>
                     </div>
+                    <div id="play-ai-game-label" class="play-ai-game-label" aria-live="polite">XOX</div>
                     <div id="play-ai-dial-dots" class="play-ai-dial-dots" aria-hidden="true">
                         <i class="on" data-game="xox"></i>
                         <i data-game="c4"></i>
@@ -707,21 +722,6 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
-
-                    <div class="play-ai-footer-actions">
-                        <button id="play-ai-new-round-btn" class="play-ai-replay-orb" type="button" title="New game" aria-label="New game">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-                                <polyline points="21 3 21 9 15 9"></polyline>
-                            </svg>
-                        </button>
-                        <button id="play-ai-share-btn" class="pai-ghost-icon-btn play-ai-share-btn hidden" type="button" title="Share score to chat" aria-label="Share score to chat">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <line x1="22" y1="2" x2="11" y2="13"></line>
-                                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                            </svg>
-                        </button>
                     </div>
                 </div>
             </div>
@@ -3127,7 +3127,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=9.3" defer></script>
+    <script src="script.js?v=9.4" defer></script>
     <script src="js/v8-features.js?v=8.9" defer></script>
     <script src="js/v17-upgrades.js?v=1.3" defer></script>
 </body>

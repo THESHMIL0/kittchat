@@ -16351,7 +16351,113 @@ body[data-theme="midnight"],
 
     #room-list-screen.lobby-games-active .play-ai-replay-orb,
     #room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-replay-orb {
-        width: 40px !important;
-        height: 40px !important;
+        width: 30px !important;
+        height: 30px !important;
     }
+}
+
+/* v27: Unified Frosted Arcade Dock, 1-Word Dial Label & Crisper Board Craft */
+.play-ai-game-label {
+    order: 2;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: var(--text-secondary);
+    opacity: 0.72;
+    text-transform: uppercase;
+    margin-top: -2px;
+    line-height: 1.2;
+}
+
+.play-ai-dial-dots {
+    order: 3 !important;
+    gap: 5px !important;
+    height: 8px !important;
+}
+
+.play-ai-dial-dots i {
+    width: 4px !important;
+    height: 4px !important;
+    opacity: 0.2 !important;
+}
+
+.play-ai-dial-dots i.on {
+    width: 12px !important;
+    opacity: 0.92 !important;
+}
+
+.play-ai-scorebar {
+    background: color-mix(in srgb, var(--header-card-bg) 82%, transparent) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: 0 8px 24px -10px var(--shadow-color) !important;
+    padding: 5px 8px 5px 15px !important;
+    gap: 10px !important;
+}
+
+.pai-dock-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    border-left: 1px solid var(--border-color);
+    padding-left: 6px;
+    margin-left: 2px;
+}
+
+.play-ai-scorebar .play-ai-replay-orb {
+    width: 30px !important;
+    height: 30px !important;
+    background: transparent !important;
+    color: var(--text-secondary) !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+}
+
+.play-ai-scorebar .play-ai-replay-orb:hover {
+    background: color-mix(in srgb, var(--accent) 14%, transparent) !important;
+    color: var(--accent) !important;
+    transform: rotate(35deg) !important;
+}
+
+.play-ai-scorebar #play-ai-lb-btn {
+    border-left: none !important;
+    padding-left: 0 !important;
+    margin-left: 0 !important;
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 50% !important;
+}
+
+.play-ai-scorebar #play-ai-lb-btn:hover {
+    background: color-mix(in srgb, var(--accent) 14%, transparent) !important;
+    color: var(--accent) !important;
+}
+
+.play-ai-scorebar .play-ai-share-btn {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 50% !important;
+}
+
+.mem-card-back {
+    box-shadow: inset 0 0 0 1px var(--border-color), 0 4px 12px -8px rgba(0, 0, 0, 0.14);
+}
+
+.mem-card-back svg {
+    opacity: 0.34 !important;
+}
+
+.word-tile {
+    background: var(--header-card-bg);
+}
+
+.arcade-dash-arena,
+.arcade-tint-wrap {
+    background: color-mix(in srgb, var(--header-card-bg) 78%, transparent) !important;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 10px 28px -18px var(--shadow-color);
 }
