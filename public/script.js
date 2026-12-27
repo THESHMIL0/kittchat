@@ -126,6 +126,24 @@ function getInlineSvgAvatar(name) {
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
 }
 
+const CAT_AVATARS = [
+    '/avatars/cat-mint.png',
+    '/avatars/cat-butter.png',
+    '/avatars/cat-rose.png',
+    '/avatars/cat-sky.png',
+    '/avatars/cat-lavender.png',
+    '/avatars/cat-peach.png',
+    '/avatars/cat-blush.png',
+    '/avatars/cat-slate.png'
+];
+
+function getDefaultCatAvatar(name) {
+    const s = String(name || 'Alex');
+    let hash = 0;
+    for (let i = 0; i < s.length; i++) hash = ((hash << 5) - hash + s.charCodeAt(i)) | 0;
+    return CAT_AVATARS[Math.abs(hash) % CAT_AVATARS.length];
+}
+
 function getSafeAvatarUrl(avatar, name) {
     const cleanName = String(name || 'Alex').trim() || 'Alex';
     const alphaName = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -138,6 +156,9 @@ function getSafeAvatarUrl(avatar, name) {
         if (trimmed.includes('seed=ChitChatBot') || trimmed.includes('ChitChatBot') || trimmed.includes('bottts')) {
             return '/ai-icon.svg';
         }
+        if (/^\/avatars\/cat-[a-z0-9_-]+\.png$/i.test(trimmed)) {
+            return trimmed;
+        }
         const safeUrl = sanitizeUrl(trimmed);
         if (safeUrl && safeUrl !== 'undefined' && safeUrl !== 'null' && safeUrl.length > 5) {
             if (safeUrl === '/icon.svg' || safeUrl === '/ai-icon.svg' || safeUrl.startsWith('data:image/') || safeUrl.startsWith('https://api.dicebear.com/')) {
@@ -145,7 +166,7 @@ function getSafeAvatarUrl(avatar, name) {
             }
         }
     }
-    return `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(cleanName)}`;
+    return getDefaultCatAvatar(cleanName);
 }
 
 window.handleAvatarError = function(img, name) {
@@ -1445,7 +1466,7 @@ if (savedUser) {
         const parsedUser = JSON.parse(savedUser);
         currentUser = { ...currentUser, ...parsedUser, id: savedUserId };
         if (currentUser.avatar && currentUser.avatar.includes('bottts')) {
-            currentUser.avatar = `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(currentUser.name || 'Alex')}`;
+            currentUser.avatar = getDefaultCatAvatar(currentUser.name || 'Alex');
         }
         if (usernameInput) usernameInput.value = currentUser.name || '';
         syncUserAvatarUI();
@@ -1465,11 +1486,8 @@ const btnRandomAvatar = document.getElementById('btn-random-avatar');
 if (btnRandomAvatar) {
     btnRandomAvatar.onclick = () => {
         hapticFeedback('medium');
-        const randomSeed = Math.random().toString(36).substring(2, 8);
-        const styles = ['lorelei', 'adventurer', 'personas', 'avataaars'];
-        const randomStyle = styles[Math.floor(Math.random() * styles.length)];
-        const newUrl = `https://api.dicebear.com/7.x/${randomStyle}/svg?seed=${randomSeed}`;
-        currentUser.avatar = newUrl;
+        const others = CAT_AVATARS.filter(u => u !== currentUser.avatar);
+        currentUser.avatar = others[Math.floor(Math.random() * others.length)] || CAT_AVATARS[0];
         syncUserAvatarUI();
     };
 }
@@ -1881,11 +1899,8 @@ if (profileRandomBtn) {
         e.preventDefault();
         e.stopPropagation();
         hapticFeedback('medium');
-        const randomSeed = Math.random().toString(36).substring(2, 8);
-        const styles = ['lorelei', 'adventurer', 'personas', 'avataaars'];
-        const randomStyle = styles[Math.floor(Math.random() * styles.length)];
-        const newUrl = `https://api.dicebear.com/7.x/${randomStyle}/svg?seed=${randomSeed}`;
-        currentUser.avatar = newUrl;
+        const others = CAT_AVATARS.filter(u => u !== currentUser.avatar);
+        currentUser.avatar = others[Math.floor(Math.random() * others.length)] || CAT_AVATARS[0];
 
         syncUserAvatarUI();
         document.querySelectorAll('.avatar-preset-item').forEach(el => el.classList.remove('active'));
@@ -4326,11 +4341,41 @@ function sendMessage() {
 // ==========================
 // ✅ SAFE FILE UPLOAD CHECK
 // ==========================
-function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '', isViewOnce = false, caption = '') {
+let cloudMediaDisabled = false;
+async function maybeUploadMediaOffload(dataUrl, folder = 'chat') {
+    if (cloudMediaDisabled || !dataUrl || !dataUrl.startsWith('data:') || !currentUser || !currentUser.id || !currentUser.authToken) {
+        return dataUrl;
+    }
+    try {
+        const res = await fetch('/api/media/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                userId: currentUser.id,
+                authToken: currentUser.authToken,
+                dataUrl,
+                folder
+            })
+        });
+        if (res.status === 501) {
+            cloudMediaDisabled = true;
+            return dataUrl;
+        }
+        if (!res.ok) return dataUrl;
+        const json = await res.json();
+        if (json && json.ok && typeof json.url === 'string' && json.url.startsWith('https://')) {
+            return json.url;
+        }
+    } catch (e) { }
+    return dataUrl;
+}
+
+async function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '', isViewOnce = false, caption = '') {
     if (!dataUrl) return;
     const targetRoomId = activeRoomId || 'lobby';
     const safeAvatar = getSafeAvatarUrl(currentUser.avatar, currentUser.name || 'Alex');
     const senderName = currentUser.name || 'Alex';
+    const uploadedSrc = await maybeUploadMediaOffload(dataUrl, isVideo ? 'video' : 'image');
 
     const msgPayload = {
         userId: currentUser.id || ('usr_' + socket.id),
@@ -4338,7 +4383,7 @@ function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '', isVie
         avatar: safeAvatar,
         color: currentUser.color || '#dcf8c6',
         text: String(caption || '').trim().slice(0, 300),
-        uploadedImage: dataUrl,
+        uploadedImage: uploadedSrc,
         isVideo: !!isVideo,
         isViewOnce: !!(!isVideo && isViewOnce),
         time: formatTo12HourTime(new Date()),
@@ -4938,6 +4983,14 @@ if (pinnedContentEl) {
 }
 
 socket.on('chat message', (data) => {
+    // Deep audit: keep instant-open room cache synced for active & recently viewed rooms
+    if (data && data.roomId && roomHistoryCache.has(data.roomId)) {
+        const entry = roomHistoryCache.get(data.roomId);
+        if (entry && Array.isArray(entry.history) && !entry.history.some(m => m && m.id === data.id)) {
+            entry.history.push(data);
+            if (entry.history.length > 30) entry.history = entry.history.slice(-30);
+        }
+    }
     if (data.roomId && data.roomId !== activeRoomId) return;
     if (data.user && currentlyTyping.has(data.user)) {
         currentlyTyping.delete(data.user);
@@ -5029,6 +5082,21 @@ socket.on('update reactions', (data) => {
 socket.on('message edited', (data) => {
     const safeId = sanitizeId(data && data.id);
     if (!safeId) return;
+    // Update cached room history even when viewing another room
+    if (data.roomId && roomHistoryCache.has(data.roomId)) {
+        const entry = roomHistoryCache.get(data.roomId);
+        const hit = entry && Array.isArray(entry.history) ? entry.history.find(m => m && m.id === safeId) : null;
+        if (hit) {
+            if (data.isDeleted || data.newText === '🚫 Message deleted') {
+                hit.isDeleted = true;
+                hit.text = 'Message deleted';
+                hit.uploadedImage = '';
+            } else {
+                hit.text = data.newText;
+                hit.isEdited = true;
+            }
+        }
+    }
     if (data.roomId && activeRoomId && data.roomId !== activeRoomId) return;
     const el = document.getElementById(`msg-${safeId}`);
     if (el) {
@@ -5672,10 +5740,29 @@ if (socket) {
         messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' });
     }
 
+    function syncCachedGameUpdate(data) {
+        if (!data || !data.id || !data.roomId || !roomHistoryCache.has(data.roomId)) return;
+        const entry = roomHistoryCache.get(data.roomId);
+        if (!entry || !Array.isArray(entry.history)) return;
+        const idx = entry.history.findIndex(m => m && m.id === data.id);
+        if (idx !== -1) {
+            if (data._bump !== false) {
+                entry.history.splice(idx, 1);
+                entry.history.push(data);
+            } else {
+                entry.history[idx] = data;
+            }
+        } else if (data._bump !== false) {
+            entry.history.push(data);
+            if (entry.history.length > 30) entry.history = entry.history.slice(-30);
+        }
+    }
+
     socket.on('xox updated', (data) => {
         if (data && data.xox) {
             const safeId = sanitizeId(data.id);
             xoxGamesMap.set(data.id, data);
+            syncCachedGameUpdate(data);
             const li = safeId ? document.getElementById(`msg-${safeId}`) : null;
             if (li) {
                 const card = li.querySelector('.xox-game-card');
@@ -6605,6 +6692,19 @@ function sendChatGame(type) {
 if (socket) {
     socket.on('chat game updated', (data) => {
         if (!data || !data.id || !data.chatGame) return;
+        if (data.roomId && roomHistoryCache.has(data.roomId)) {
+            const entry = roomHistoryCache.get(data.roomId);
+            if (entry && Array.isArray(entry.history)) {
+                const idx = entry.history.findIndex(m => m && m.id === data.id);
+                if (idx !== -1) {
+                    if (data._bump !== false) { entry.history.splice(idx, 1); entry.history.push(data); }
+                    else entry.history[idx] = data;
+                } else if (data._bump !== false) {
+                    entry.history.push(data);
+                    if (entry.history.length > 30) entry.history = entry.history.slice(-30);
+                }
+            }
+        }
         if (data.roomId && activeRoomId && data.roomId !== activeRoomId) return;
         const safeId = sanitizeId(data.id);
         const li = safeId ? document.getElementById(`msg-${safeId}`) : null;
@@ -7339,15 +7439,16 @@ async function startRecording(e) {
                     const finalDuration = Math.max(1, recordingSeconds);
 
                     const reader = new FileReader();
-                    reader.onload = (event) => {
+                    reader.onload = async (event) => {
                         if (socket) {
+                            const audioSrc = await maybeUploadMediaOffload(event.target.result, 'audio');
                             socket.emit('chat message', {
                                 userId: currentUser.id,
                                 user: currentUser.name,
                                 avatar: currentUser.avatar,
                                 color: currentUser.color,
                                 text: '',
-                                uploadedImage: event.target.result,
+                                uploadedImage: audioSrc,
                                 isAudio: true,
                                 duration: finalDuration,
                                 waveform: normalizedWave,
@@ -10823,6 +10924,11 @@ if (lightboxCloseBtn) {
         socket.on('message expired', (p) => {
             const safeId = sanitizeId(p && p.id);
             if (!safeId) return;
+            for (const entry of roomHistoryCache.values()) {
+                if (entry && Array.isArray(entry.history)) {
+                    entry.history = entry.history.filter(m => !m || m.id !== safeId);
+                }
+            }
             const li = document.getElementById(`msg-${safeId}`);
             if (li) li.remove();
         });

@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.35">
+    <link rel="stylesheet" href="style.css?v=6.37">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -143,7 +143,7 @@
             <!-- Avatar Selection Section -->
             <div class="avatar-setup-section">
                 <div id="avatar-preview-container" class="avatar-preview-wrap">
-                    <img id="avatar-preview" src="https://api.dicebear.com/7.x/lorelei/svg?seed=Felix" alt="Avatar"
+                    <img id="avatar-preview" src="/avatars/cat-mint.png" alt="Avatar"
                         title="Avatar" data-fallback-name="User">
                     <button type="button" id="btn-trigger-upload" class="edit-avatar-btn" title="Upload Photo"
                         aria-label="Upload Photo">
@@ -212,7 +212,7 @@
         <div class="app-header lobby-header">
             <div class="lobby-title-wrap">
                 <div class="lobby-user-profile-trigger" id="lobby-profile-btn" title="View Profile">
-                    <img id="lobby-user-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=Felix"
+                    <img id="lobby-user-avatar" src="/avatars/cat-mint.png"
                         alt="User Avatar" class="lobby-user-avatar-img" title="User Avatar" data-fallback-name="User">
                     <span class="lobby-user-online-pulse"></span>
                 </div>
@@ -396,13 +396,6 @@
                             <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
                             <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
                             <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
-                        </svg>
-                    </button>
-                    <button id="play-ai-reset-scores-btn" class="pai-ghost-icon-btn" type="button"
-                        title="Reset scores" aria-label="Reset scores">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="1 4 1 10 7 10"></polyline>
-                            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
                         </svg>
                     </button>
                 </div>
@@ -849,7 +842,7 @@
             <!-- Floating Animated Typing Indicator Bubble near Messages -->
             <div id="floating-typing-bubble" class="floating-typing-bubble hidden">
                 <div class="typing-bubble-avatar-wrap">
-                    <img id="floating-typing-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=KittChat"
+                    <img id="floating-typing-avatar" src="/avatars/cat-mint.png"
                         alt="User Avatar" title="User Avatar" data-fallback-name="KittChat">
                 </div>
                 <div class="typing-bubble-content">
@@ -1169,7 +1162,7 @@
                 <div class="profile-avatar-hero">
                     <div id="settings-avatar-container" title="Click to upload custom photo">
                         <div class="avatar-ring-glow"></div>
-                        <img id="settings-avatar-preview" src="https://api.dicebear.com/7.x/lorelei/svg?seed=Felix"
+                        <img id="settings-avatar-preview" src="/avatars/cat-mint.png"
                             alt="User Avatar" title="User Avatar" data-fallback-name="User">
                         <div class="edit-icon-badge">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -1465,7 +1458,7 @@
         <div class="modal-content form-modal view-profile-card">
             <div class="modal-drag-pill"></div>
             <div class="view-profile-avatar-wrap">
-                <img id="view-profile-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=User" alt="User Avatar"
+                <img id="view-profile-avatar" src="/avatars/cat-mint.png" alt="User Avatar"
                     class="view-profile-avatar-img" data-fallback-name="User">
             </div>
             <h3 id="view-profile-name">User Profile</h3>
@@ -2012,7 +2005,7 @@
             <!-- Profile Tile -->
             <div id="settings-profile-card" class="clean-profile-tile" role="button" tabindex="0">
                 <div class="clean-avatar-wrap">
-                    <img id="settings-card-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=Felix"
+                    <img id="settings-card-avatar" src="/avatars/cat-mint.png"
                         alt="User Avatar" title="User Avatar" data-fallback-name="User">
                     <span class="clean-online-dot"></span>
                 </div>
@@ -2105,8 +2098,17 @@
                             <label for="custom-accent-input" class="clean-label">Accent</label>
                         </div>
                         <div class="clean-row-actions accent-picker-actions">
-                            <input type="color" id="custom-accent-input" class="custom-accent-input" value="#22c55e" aria-label="Pick custom accent color">
-                            <button type="button" id="reset-accent-btn" class="clean-subtle-btn" aria-label="Reset accent color">Reset</button>
+                            <button type="button" class="accent-swatch-btn" data-accent="#10b981" style="background:#10b981;" title="Emerald" aria-label="Emerald accent"></button>
+                            <button type="button" class="accent-swatch-btn" data-accent="#0ea5e9" style="background:#0ea5e9;" title="Ocean" aria-label="Ocean accent"></button>
+                            <button type="button" class="accent-swatch-btn" data-accent="#8b5cf6" style="background:#8b5cf6;" title="Plum" aria-label="Plum accent"></button>
+                            <button type="button" class="accent-swatch-btn" data-accent="#f97316" style="background:#f97316;" title="Sunset" aria-label="Sunset accent"></button>
+                            <button type="button" class="accent-swatch-btn" data-accent="#ec4899" style="background:#ec4899;" title="Rose" aria-label="Rose accent"></button>
+                            <span class="accent-picker-ring" title="Custom color">
+                                <input type="color" id="custom-accent-input" class="custom-accent-input" value="#10b981" aria-label="Pick custom accent color">
+                            </span>
+                            <button type="button" id="reset-accent-btn" class="accent-reset-icon-btn" title="Reset accent" aria-label="Reset accent color">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+                            </button>
                         </div>
                     </div>
 
@@ -2589,7 +2591,7 @@
     <!-- In-App Interactive Notification Banner -->
     <div id="in-app-notification-banner" class="in-app-notif-banner hidden">
         <div class="notif-banner-avatar-wrap">
-            <img id="notif-banner-avatar" src="https://api.dicebear.com/7.x/lorelei/svg?seed=KittChat"
+            <img id="notif-banner-avatar" src="/avatars/cat-mint.png"
                 alt="Notification Avatar" title="Notification Avatar" data-fallback-name="KittChat">
         </div>
         <div class="notif-banner-content">
@@ -2885,12 +2887,20 @@
             <div class="modal-drag-pill"></div>
             <div class="modal-header-between">
                 <h3 id="lb-modal-title">Leaderboard</h3>
-                <button id="close-lb-modal-btn" class="icon-btn" title="Close" aria-label="Close" type="button">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <button id="play-ai-reset-scores-btn" class="icon-btn" type="button" title="Reset scores" aria-label="Reset scores">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="1 4 1 10 7 10"></polyline>
+                            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                        </svg>
+                    </button>
+                    <button id="close-lb-modal-btn" class="icon-btn" title="Close" aria-label="Close" type="button">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
             </div>
             <div class="lb-tabs" role="tablist" aria-label="Leaderboard games">
                 <button type="button" class="lb-tab active" data-lb-game="2048" role="tab" aria-selected="true">2048</button>
@@ -2902,8 +2912,8 @@
         </div>
     </div>
 
-    <script src="script.js?v=8.0" defer></script>
-    <script src="js/v8-features.js?v=8.4" defer></script>
+    <script src="script.js?v=8.1" defer></script>
+    <script src="js/v8-features.js?v=8.5" defer></script>
 </body>
 
 </html>

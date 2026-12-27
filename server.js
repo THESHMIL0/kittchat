@@ -1764,6 +1764,33 @@ function sanitizeMood(val) {
     return ALLOWED_MOODS.has(s) ? s : '';
 }
 
+const CAT_AVATARS = [
+    '/avatars/cat-mint.png',
+    '/avatars/cat-butter.png',
+    '/avatars/cat-rose.png',
+    '/avatars/cat-sky.png',
+    '/avatars/cat-lavender.png',
+    '/avatars/cat-peach.png',
+    '/avatars/cat-blush.png',
+    '/avatars/cat-slate.png'
+];
+
+function getDefaultCatAvatar(name) {
+    const s = String(name || 'Alex');
+    let hash = 0;
+    for (let i = 0; i < s.length; i++) hash = ((hash << 5) - hash + s.charCodeAt(i)) | 0;
+    return CAT_AVATARS[Math.abs(hash) % CAT_AVATARS.length];
+}
+
+function sanitizeCloudMediaUrl(rawUrl) {
+    if (!mediaStore.isConfigured() || typeof rawUrl !== 'string') return '';
+    const trimmed = rawUrl.trim();
+    const base = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+    if (!base || !trimmed.startsWith(`${base}/storage/v1/object/public/`)) return '';
+    if (trimmed.length > 512) return '';
+    return sanitizeSafeExternalUrl(trimmed);
+}
+
 function getSafeServerAvatar(avatar, name) {
     const cleanName = normalizeName(name || 'Alex') || 'Alex';
     if (cleanName === '🤖 Bot' || isReservedBotName(cleanName)) {
@@ -1771,7 +1798,7 @@ function getSafeServerAvatar(avatar, name) {
     }
     if (avatar && typeof avatar === 'string') {
         const trimmed = avatar.trim();
-        if (trimmed === '/icon.svg' || trimmed === '/ai-icon.svg') {
+        if (trimmed === '/icon.svg' || trimmed === '/ai-icon.svg' || /^\/avatars\/cat-[a-z0-9_-]+\.png$/i.test(trimmed)) {
             return trimmed;
         }
         if (trimmed.includes('seed=ChitChatBot') || trimmed.includes('ChitChatBot') || trimmed.includes('bottts')) {
@@ -1787,7 +1814,7 @@ function getSafeServerAvatar(avatar, name) {
             return safeExternal;
         }
     }
-    return `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(cleanName)}`;
+    return getDefaultCatAvatar(cleanName);
 }
 
 function getSafeRoomLogo(logo) {
@@ -3070,13 +3097,13 @@ io.on('connection', (socket) => {
                     stickerLabel = normalizeName(data.stickerLabel || 'Cat Sticker').substring(0, 32) || 'Cat Sticker';
                 }
             } else if (data.isAudio) {
-                safeMedia = sanitizeMediaDataUrl(data.uploadedImage, ['audio']);
+                safeMedia = sanitizeMediaDataUrl(data.uploadedImage, ['audio']) || sanitizeCloudMediaUrl(data.uploadedImage);
                 isAudio = !!safeMedia;
             } else if (data.isVideo) {
-                safeMedia = sanitizeMediaDataUrl(data.uploadedImage, ['video']);
+                safeMedia = sanitizeMediaDataUrl(data.uploadedImage, ['video']) || sanitizeCloudMediaUrl(data.uploadedImage);
                 isVideo = !!safeMedia;
             } else {
-                safeMedia = sanitizeMediaDataUrl(data.uploadedImage, ['image']);
+                safeMedia = sanitizeMediaDataUrl(data.uploadedImage, ['image']) || sanitizeCloudMediaUrl(data.uploadedImage);
             }
             if (!safeMedia) {
                 return socket.emit('action error', 'Unsupported or unsafe media format.');

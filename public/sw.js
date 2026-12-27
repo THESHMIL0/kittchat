@@ -1,5 +1,5 @@
 // Service Worker for KittChat PWA: Offline App Shell + Web Push Notifications
-const CACHE_NAME = 'kittchat-shell-v9';
+const CACHE_NAME = 'kittchat-shell-v11';
 const PRECACHE_URLS = [
     '/',
     '/manifest.json?v=5.1',
@@ -7,7 +7,15 @@ const PRECACHE_URLS = [
     '/icon-192.png?v=5.0',
     '/icon-512.png?v=5.0',
     '/ai-icon.svg',
-    '/js/v8-features.js?v=8.4',
+    '/js/v8-features.js?v=8.5',
+    '/avatars/cat-mint.png',
+    '/avatars/cat-butter.png',
+    '/avatars/cat-rose.png',
+    '/avatars/cat-sky.png',
+    '/avatars/cat-lavender.png',
+    '/avatars/cat-peach.png',
+    '/avatars/cat-blush.png',
+    '/avatars/cat-slate.png',
     '/stickers/cat-bonk.png',
     '/stickers/cat-cool.png',
     '/stickers/cat-huh.png',

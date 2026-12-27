@@ -338,21 +338,36 @@
     }
     function applyCustomAccent(hex) {
         const root = document.documentElement;
-        if (typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex)) {
-            root.style.setProperty('--accent', hex);
-            root.style.setProperty('--accent-hover', darkenHex(hex, 24));
-            root.style.setProperty('--tick-read', hex);
-            if (accentInput) accentInput.value = hex;
+        const activeHex = (typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex)) ? hex.toLowerCase() : '';
+        if (activeHex) {
+            root.style.setProperty('--accent', activeHex);
+            root.style.setProperty('--accent-hover', darkenHex(activeHex, 24));
+            root.style.setProperty('--tick-read', activeHex);
+            if (accentInput) accentInput.value = activeHex;
         } else {
             root.style.removeProperty('--accent');
             root.style.removeProperty('--accent-hover');
             root.style.removeProperty('--tick-read');
         }
+        document.querySelectorAll('.accent-swatch-btn').forEach(btn => {
+            const sw = (btn.dataset.accent || '').toLowerCase();
+            btn.classList.toggle('active', activeHex ? sw === activeHex : sw === '#10b981');
+        });
     }
     try {
         const savedAccent = localStorage.getItem(ACCENT_KEY);
         if (savedAccent && /^#[0-9a-fA-F]{6}$/.test(savedAccent)) applyCustomAccent(savedAccent);
+        else applyCustomAccent('');
     } catch (e) { }
+    document.querySelectorAll('.accent-swatch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const hex = String(btn.dataset.accent || '');
+            if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
+                applyCustomAccent(hex);
+                try { localStorage.setItem(ACCENT_KEY, hex); } catch (err) { }
+            }
+        });
+    });
     if (accentInput) {
         accentInput.addEventListener('input', (e) => {
             const val = String(e.target.value || '');

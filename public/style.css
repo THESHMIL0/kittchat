@@ -15065,3 +15065,90 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     0% { opacity: 0.65; transform: translateY(14px) scale(0.985); }
     100% { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+/* Upgrade B: Curated Accent Swatches + Conic Custom Ring + Soft Icon Reset */
+.accent-picker-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.accent-swatch-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--bg-screen);
+    box-shadow: 0 0 0 1.5px rgba(6, 78, 59, 0.14);
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.accent-swatch-btn.active {
+    box-shadow: 0 0 0 2px var(--accent);
+    transform: scale(1.1);
+}
+
+.accent-swatch-btn:active { transform: scale(0.92); }
+
+.accent-picker-ring {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: conic-gradient(#10b981, #0ea5e9, #8b5cf6, #ec4899, #f97316, #10b981);
+    border: 2px solid var(--bg-screen);
+    box-shadow: 0 0 0 1.5px rgba(6, 78, 59, 0.14);
+    position: relative;
+    overflow: hidden;
+    display: inline-block;
+    cursor: pointer;
+}
+
+.accent-picker-ring .custom-accent-input {
+    position: absolute;
+    inset: -6px;
+    width: 34px;
+    height: 34px;
+    opacity: 0;
+    cursor: pointer;
+    border: none;
+    padding: 0;
+}
+
+.accent-reset-icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: var(--input-bg);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s ease, color 0.14s ease;
+}
+
+.accent-reset-icon-btn:hover { color: var(--accent); }
+.accent-reset-icon-btn:active { transform: scale(0.92); }
+
+/* Upgrade C: Clean Balanced Play AI Scorebar Capsule */
+.play-ai-scorebar {
+    width: fit-content !important;
+    max-width: calc(100% - 24px) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    gap: 10px !important;
+    padding: 6px 12px 6px 16px !important;
+    border-radius: 999px !important;
+    background: var(--header-card-bg) !important;
+    box-shadow: 0 4px 14px var(--shadow-color) !important;
+}
+
+.play-ai-scorebar #play-ai-lb-btn {
+    border-left: 1px solid var(--border-color);
+    border-radius: 0;
+    padding-left: 12px;
+    margin-left: 2px;
+    height: 22px;
+}
