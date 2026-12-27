@@ -1373,84 +1373,51 @@ function getFlirtSvgDataUrl(customColor) {
     return `url("data:image/svg+xml,${svg}")`;
 }
 
+const WALLPAPER_ALIASES = {
+    'doodle': 'cat-sketch',
+    'cute-paws': 'paw-trail',
+    'constellation': 'night-sky'
+};
+
 const WALLPAPER_PATTERNS = {
     'default': {
-        name: 'Default Clean',
+        name: 'Default',
         bgImage: 'radial-gradient(rgba(100, 116, 139, 0.22) 1.2px, transparent 1.2px)',
         bgSize: '18px 18px',
         bgRepeat: 'repeat'
     },
-    'doodle': {
-        name: 'Chat Doodles',
-        bgImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' fill='none' stroke='rgba(148,163,184,0.24)' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 26a8 8 0 0 1 8-8h14a8 8 0 0 1 8 8v5a8 8 0 0 1-8 8h-5l-7 5v-5h-2a8 8 0 0 1-8-8z'/%3E%3Cpath d='M72 32l24-12-11 23-4-9z'/%3E%3Cpath d='M72 32l9 2'/%3E%3Cpath d='M18 80h16v8a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z'/%3E%3Cpath d='M34 82a3.5 3.5 0 0 1 0 7'/%3E%3Cpath d='M88 84a3.5 3.5 0 1 0-3.5-3.5v-12l13-3.5v12a3.5 3.5 0 1 0-3.5-3.5'/%3E%3Cpath d='M58 58c-2.5-3.5-7-2.5-7 1.5 0 3.5 7 7 7 7s7-3.5 7-7c0-4-4.5-5-7-1.5z'/%3E%3Cpath d='M58 12v6M55 15h6'/%3E%3Ccircle cx='104' cy='104' r='8'/%3E%3Ccircle cx='101.5' cy='102.5' r='.8' fill='rgba(148,163,184,0.24)'/%3E%3Ccircle cx='106.5' cy='102.5' r='.8' fill='rgba(148,163,184,0.24)'/%3E%3Cpath d='M101.5 106q2.5 2 5 0'/%3E%3Cpath d='M10 52l4 4 6-8'/%3E%3Cpath d='M68 96q6-4 12 0t12 0'/%3E%3C/svg%3E")`,
+    'cat-sketch': {
+        name: 'Cat Sketch',
         bgSize: '120px 120px',
-        bgRepeat: 'repeat'
+        bgRepeat: 'repeat',
+        themeImages: {
+            emerald: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMjAnIGhlaWdodD0nMTIwJyBmaWxsPSdub25lJyBzdHJva2U9JyMwNjRlM2InIHN0cm9rZS1vcGFjaXR5PScwLjE0JyBzdHJva2Utd2lkdGg9JzEuOCcgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNMTggNDYgTDIwIDI2IEwzMCAzNSBMNDAgMjYgTDQyIDQ2Jy8+PGNpcmNsZSBjeD0nMjUnIGN5PSc0MScgcj0nMS4zJyBmaWxsPScjMDY0ZTNiJyBmaWxsLW9wYWNpdHk9JzAuMTQnIHN0cm9rZT0nbm9uZScvPjxjaXJjbGUgY3g9JzM1JyBjeT0nNDEnIHI9JzEuMycgZmlsbD0nIzA2NGUzYicgZmlsbC1vcGFjaXR5PScwLjE0JyBzdHJva2U9J25vbmUnLz48cGF0aCBkPSdNNzQgMTAwIEw3NiA4MiBMODYgOTAgTDk2IDgyIEw5OCAxMDAnLz48cGF0aCBkPSdNODIgOTQgcTQgMyA4IDAnLz48cGF0aCBkPSdNOTIgMjYgdjggTTg4IDMwIGg4JyBzdHJva2U9JyMxMGI5ODEnIHN0cm9rZS1vcGFjaXR5PScwLjI2Jy8+PGNpcmNsZSBjeD0nMjYnIGN5PSc5Micgcj0nMi44JyBzdHJva2U9JyNmNTllMGInIHN0cm9rZS1vcGFjaXR5PScwLjI2Jy8+PC9zdmc+")',
+            light: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMjAnIGhlaWdodD0nMTIwJyBmaWxsPSdub25lJyBzdHJva2U9JyMwNjRlM2InIHN0cm9rZS1vcGFjaXR5PScwLjE0JyBzdHJva2Utd2lkdGg9JzEuOCcgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNMTggNDYgTDIwIDI2IEwzMCAzNSBMNDAgMjYgTDQyIDQ2Jy8+PGNpcmNsZSBjeD0nMjUnIGN5PSc0MScgcj0nMS4zJyBmaWxsPScjMDY0ZTNiJyBmaWxsLW9wYWNpdHk9JzAuMTQnIHN0cm9rZT0nbm9uZScvPjxjaXJjbGUgY3g9JzM1JyBjeT0nNDEnIHI9JzEuMycgZmlsbD0nIzA2NGUzYicgZmlsbC1vcGFjaXR5PScwLjE0JyBzdHJva2U9J25vbmUnLz48cGF0aCBkPSdNNzQgMTAwIEw3NiA4MiBMODYgOTAgTDk2IDgyIEw5OCAxMDAnLz48cGF0aCBkPSdNODIgOTQgcTQgMyA4IDAnLz48cGF0aCBkPSdNOTIgMjYgdjggTTg4IDMwIGg4JyBzdHJva2U9JyMxMGI5ODEnIHN0cm9rZS1vcGFjaXR5PScwLjI2Jy8+PGNpcmNsZSBjeD0nMjYnIGN5PSc5Micgcj0nMi44JyBzdHJva2U9JyNmNTllMGInIHN0cm9rZS1vcGFjaXR5PScwLjI2Jy8+PC9zdmc+")',
+            dark: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMjAnIGhlaWdodD0nMTIwJyBmaWxsPSdub25lJyBzdHJva2U9JyM2ZWU3YjcnIHN0cm9rZS1vcGFjaXR5PScwLjEzJyBzdHJva2Utd2lkdGg9JzEuOCcgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNMTggNDYgTDIwIDI2IEwzMCAzNSBMNDAgMjYgTDQyIDQ2Jy8+PGNpcmNsZSBjeD0nMjUnIGN5PSc0MScgcj0nMS4zJyBmaWxsPScjNmVlN2I3JyBmaWxsLW9wYWNpdHk9JzAuMTMnIHN0cm9rZT0nbm9uZScvPjxjaXJjbGUgY3g9JzM1JyBjeT0nNDEnIHI9JzEuMycgZmlsbD0nIzZlZTdiNycgZmlsbC1vcGFjaXR5PScwLjEzJyBzdHJva2U9J25vbmUnLz48cGF0aCBkPSdNNzQgMTAwIEw3NiA4MiBMODYgOTAgTDk2IDgyIEw5OCAxMDAnLz48cGF0aCBkPSdNODIgOTQgcTQgMyA4IDAnLz48cGF0aCBkPSdNOTIgMjYgdjggTTg4IDMwIGg4JyBzdHJva2U9JyMzNGQzOTknIHN0cm9rZS1vcGFjaXR5PScwLjI1Jy8+PGNpcmNsZSBjeD0nMjYnIGN5PSc5Micgcj0nMi44JyBzdHJva2U9JyNmZGU2OGEnIHN0cm9rZS1vcGFjaXR5PScwLjI1Jy8+PC9zdmc+")',
+            pink: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMjAnIGhlaWdodD0nMTIwJyBmaWxsPSdub25lJyBzdHJva2U9JyNiZTE4NWQnIHN0cm9rZS1vcGFjaXR5PScwLjEzJyBzdHJva2Utd2lkdGg9JzEuOCcgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJz48cGF0aCBkPSdNMTggNDYgTDIwIDI2IEwzMCAzNSBMNDAgMjYgTDQyIDQ2Jy8+PGNpcmNsZSBjeD0nMjUnIGN5PSc0MScgcj0nMS4zJyBmaWxsPScjYmUxODVkJyBmaWxsLW9wYWNpdHk9JzAuMTMnIHN0cm9rZT0nbm9uZScvPjxjaXJjbGUgY3g9JzM1JyBjeT0nNDEnIHI9JzEuMycgZmlsbD0nI2JlMTg1ZCcgZmlsbC1vcGFjaXR5PScwLjEzJyBzdHJva2U9J25vbmUnLz48cGF0aCBkPSdNNzQgMTAwIEw3NiA4MiBMODYgOTAgTDk2IDgyIEw5OCAxMDAnLz48cGF0aCBkPSdNODIgOTQgcTQgMyA4IDAnLz48cGF0aCBkPSdNOTIgMjYgdjggTTg4IDMwIGg4JyBzdHJva2U9JyNlYzQ4OTknIHN0cm9rZS1vcGFjaXR5PScwLjI1Jy8+PGNpcmNsZSBjeD0nMjYnIGN5PSc5Micgcj0nMi44JyBzdHJva2U9JyNmNTllMGInIHN0cm9rZS1vcGFjaXR5PScwLjI1Jy8+PC9zdmc+")'
+        }
     },
-    'constellation': {
-        name: 'Starry Sky',
-        bgImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' fill='none'%3E%3Cpath d='M20 12a11 11 0 1 0 11 11 9 9 0 0 1-11-11z' fill='rgba(168,85,247,0.22)' stroke='rgba(168,85,247,0.3)' stroke-width='1'/%3E%3Cpath d='M52 24l22 10 10-14m-10 14l-6 24-18 14m18-14l18 10' stroke='rgba(148,163,184,0.2)' stroke-width='1.2' stroke-dasharray='3 2'/%3E%3Ccircle cx='52' cy='24' r='2' fill='rgba(168,85,247,0.45)'/%3E%3Ccircle cx='74' cy='34' r='2.2' fill='rgba(148,85,247,0.5)'/%3E%3Ccircle cx='84' cy='20' r='1.8' fill='rgba(168,85,247,0.4)'/%3E%3Ccircle cx='68' cy='58' r='2' fill='rgba(168,85,247,0.45)'/%3E%3Ccircle cx='50' cy='72' r='1.8' fill='rgba(168,85,247,0.4)'/%3E%3Ccircle cx='86' cy='68' r='2.2' fill='rgba(168,85,247,0.5)'/%3E%3Cpath d='M16 60q0 6-6 6 6 0 6 6 0-6 6-6-6 0-6-6z' fill='rgba(234,179,8,0.35)'/%3E%3Cpath d='M38 42q0 4-4 4 4 0 4 4 0-4 4-4-4 0-4-4z' fill='rgba(234,179,8,0.28)'/%3E%3Ccircle cx='18' cy='88' r='1' fill='rgba(148,163,184,0.25)'/%3E%3Ccircle cx='82' cy='90' r='1.2' fill='rgba(148,163,184,0.25)'/%3E%3Ccircle cx='34' cy='18' r='1' fill='rgba(148,163,184,0.25)'/%3E%3C/svg%3E")`,
-        bgSize: '100px 100px',
-        bgRepeat: 'repeat'
+    'paw-trail': {
+        name: 'Paw Trail',
+        bgSize: '96px 96px',
+        bgRepeat: 'repeat',
+        themeImages: {
+            emerald: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc5NicgaGVpZ2h0PSc5NicgZmlsbD0nIzA2NGUzYicgZmlsbC1vcGFjaXR5PScwLjEnPjxnIHRyYW5zZm9ybT0ndHJhbnNsYXRlKDE4IDE4KSByb3RhdGUoLTE4KSc+PGVsbGlwc2UgY3g9JzEwJyBjeT0nMTQnIHJ4PSc1LjgnIHJ5PSc0LjgnLz48Y2lyY2xlIGN4PSc0JyBjeT0nNycgcj0nMi4zJy8+PGNpcmNsZSBjeD0nMTAnIGN5PSc1JyByPScyLjMnLz48Y2lyY2xlIGN4PScxNicgY3k9JzcnIHI9JzIuMycvPjwvZz48ZyB0cmFuc2Zvcm09J3RyYW5zbGF0ZSg1OCA1Nikgcm90YXRlKDE0KSc+PGVsbGlwc2UgY3g9JzEwJyBjeT0nMTQnIHJ4PSc1LjgnIHJ5PSc0LjgnLz48Y2lyY2xlIGN4PSc0JyBjeT0nNycgcj0nMi4zJy8+PGNpcmNsZSBjeD0nMTAnIGN5PSc1JyByPScyLjMnLz48Y2lyY2xlIGN4PScxNicgY3k9JzcnIHI9JzIuMycvPjwvZz48L3N2Zz4=")',
+            light: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc5NicgaGVpZ2h0PSc5NicgZmlsbD0nIzA2NGUzYicgZmlsbC1vcGFjaXR5PScwLjEnPjxnIHRyYW5zZm9ybT0ndHJhbnNsYXRlKDE4IDE4KSByb3RhdGUoLTE4KSc+PGVsbGlwc2UgY3g9JzEwJyBjeT0nMTQnIHJ4PSc1LjgnIHJ5PSc0LjgnLz48Y2lyY2xlIGN4PSc0JyBjeT0nNycgcj0nMi4zJy8+PGNpcmNsZSBjeD0nMTAnIGN5PSc1JyByPScyLjMnLz48Y2lyY2xlIGN4PScxNicgY3k9JzcnIHI9JzIuMycvPjwvZz48ZyB0cmFuc2Zvcm09J3RyYW5zbGF0ZSg1OCA1Nikgcm90YXRlKDE0KSc+PGVsbGlwc2UgY3g9JzEwJyBjeT0nMTQnIHJ4PSc1LjgnIHJ5PSc0LjgnLz48Y2lyY2xlIGN4PSc0JyBjeT0nNycgcj0nMi4zJy8+PGNpcmNsZSBjeD0nMTAnIGN5PSc1JyByPScyLjMnLz48Y2lyY2xlIGN4PScxNicgY3k9JzcnIHI9JzIuMycvPjwvZz48L3N2Zz4=")',
+            dark: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc5NicgaGVpZ2h0PSc5NicgZmlsbD0nIzZlZTdiNycgZmlsbC1vcGFjaXR5PScwLjExJz48ZyB0cmFuc2Zvcm09J3RyYW5zbGF0ZSgxOCAxOCkgcm90YXRlKC0xOCknPjxlbGxpcHNlIGN4PScxMCcgY3k9JzE0JyByeD0nNS44JyByeT0nNC44Jy8+PGNpcmNsZSBjeD0nNCcgY3k9JzcnIHI9JzIuMycvPjxjaXJjbGUgY3g9JzEwJyBjeT0nNScgcj0nMi4zJy8+PGNpcmNsZSBjeD0nMTYnIGN5PSc3JyByPScyLjMnLz48L2c+PGcgdHJhbnNmb3JtPSd0cmFuc2xhdGUoNTggNTYpIHJvdGF0ZSgxNCknPjxlbGxpcHNlIGN4PScxMCcgY3k9JzE0JyByeD0nNS44JyByeT0nNC44Jy8+PGNpcmNsZSBjeD0nNCcgY3k9JzcnIHI9JzIuMycvPjxjaXJjbGUgY3g9JzEwJyBjeT0nNScgcj0nMi4zJy8+PGNpcmNsZSBjeD0nMTYnIGN5PSc3JyByPScyLjMnLz48L2c+PC9zdmc+")',
+            pink: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc5NicgaGVpZ2h0PSc5NicgZmlsbD0nI2RiMjc3NycgZmlsbC1vcGFjaXR5PScwLjExJz48ZyB0cmFuc2Zvcm09J3RyYW5zbGF0ZSgxOCAxOCkgcm90YXRlKC0xOCknPjxlbGxpcHNlIGN4PScxMCcgY3k9JzE0JyByeD0nNS44JyByeT0nNC44Jy8+PGNpcmNsZSBjeD0nNCcgY3k9JzcnIHI9JzIuMycvPjxjaXJjbGUgY3g9JzEwJyBjeT0nNScgcj0nMi4zJy8+PGNpcmNsZSBjeD0nMTYnIGN5PSc3JyByPScyLjMnLz48L2c+PGcgdHJhbnNmb3JtPSd0cmFuc2xhdGUoNTggNTYpIHJvdGF0ZSgxNCknPjxlbGxpcHNlIGN4PScxMCcgY3k9JzE0JyByeD0nNS44JyByeT0nNC44Jy8+PGNpcmNsZSBjeD0nNCcgY3k9JzcnIHI9JzIuMycvPjxjaXJjbGUgY3g9JzEwJyBjeT0nNScgcj0nMi4zJy8+PGNpcmNsZSBjeD0nMTYnIGN5PSc3JyByPScyLjMnLz48L2c+PC9zdmc+")'
+        }
     },
-    'botanical': {
-        name: 'Botanical',
-        bgImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' fill='none' stroke='rgba(34,197,94,0.26)' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M25 85q20-25 35-55'/%3E%3Cpath d='M36 68q-10-2-12-8 8-2 15 4'/%3E%3Cpath d='M42 56q10-4 15 2-4 8-12 4'/%3E%3Cpath d='M48 44q-9-3-10-9 8-1 13 5'/%3E%3Cpath d='M54 34q8-4 12 1-3 7-10 4'/%3E%3Cpath d='M80 82c-8-12-2-22 0-28 6 6 8 16 0 28z'/%3E%3Cpath d='M80 82l-5 8'/%3E%3Cpath d='M20 22c-4-4 2-10 6-6 4-4 10 2 6 6 4 4-2 10-6 6-4 4-10-2-6-6z'/%3E%3C/svg%3E")`,
-        bgSize: '100px 100px',
-        bgRepeat: 'repeat'
-    },
-    'cute-paws': {
-        name: 'Paws & Pets',
-        bgImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80' fill='rgba(244,63,94,0.22)'%3E%3Cellipse cx='26' cy='32' rx='6' ry='5'/%3E%3Ccircle cx='18' cy='22' r='2.5'/%3E%3Ccircle cx='23.5' cy='18' r='2.5'/%3E%3Ccircle cx='29' cy='18' r='2.5'/%3E%3Ccircle cx='34' cy='22' r='2.5'/%3E%3Cg transform='rotate(25 60 58)'%3E%3Cellipse cx='60' cy='58' rx='6' ry='5'/%3E%3Ccircle cx='52' cy='48' r='2.5'/%3E%3Ccircle cx='57.5' cy='44' r='2.5'/%3E%3Ccircle cx='63' cy='44' r='2.5'/%3E%3Ccircle cx='68' cy='48' r='2.5'/%3E%3C/g%3E%3Cpath d='M62 20c-2-3-6-2-6 1.5 0 3 6 6 6 6s6-3 6-6c0-3.5-4-4.5-6-1.5z'/%3E%3Cpath d='M16 64q2-6 8-6 6 0 8 6m-16-6l-3-4 6 1m10-1l6-1-3 4' fill='none' stroke='rgba(244,63,94,0.25)' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E")`,
-        bgSize: '80px 80px',
-        bgRepeat: 'repeat'
-    },
-    'cyber-grid': {
-        name: 'Cyber Mesh',
-        bgImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60' fill='none'%3E%3Cpath d='M0 30h60M30 0v60' stroke='rgba(56,189,248,0.18)' stroke-width='1'/%3E%3Cpath d='M26 30h8M30 26v8' stroke='rgba(56,189,248,0.45)' stroke-width='1.4'/%3E%3Ccircle cx='0' cy='0' r='2' fill='rgba(56,189,248,0.3)'/%3E%3Ccircle cx='60' cy='0' r='2' fill='rgba(56,189,248,0.3)'/%3E%3Ccircle cx='0' cy='60' r='2' fill='rgba(56,189,248,0.3)'/%3E%3Ccircle cx='60' cy='60' r='2' fill='rgba(56,189,248,0.3)'/%3E%3Cpath d='M8 8h6v6' stroke='rgba(56,189,248,0.25)' stroke-width='1'/%3E%3Cpath d='M52 52h-6v-6' stroke='rgba(56,189,248,0.25)' stroke-width='1'/%3E%3C/svg%3E")`,
-        bgSize: '60px 60px',
-        bgRepeat: 'repeat'
-    },
-    'waves': {
-        name: 'Zen Waves',
-        bgImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40' viewBox='0 0 80 40' fill='none' stroke='rgba(148,163,184,0.22)' stroke-width='1.2'%3E%3Cpath d='M0 40a40 40 0 0 1 80 0'/%3E%3Cpath d='M10 40a30 30 0 0 1 60 0'/%3E%3Cpath d='M20 40a20 20 0 0 1 40 0'/%3E%3Cpath d='M30 40a10 10 0 0 1 20 0'/%3E%3Cpath d='M-40 40a40 40 0 0 1 80 0'/%3E%3Cpath d='M-30 40a30 30 0 0 1 60 0'/%3E%3Cpath d='M-20 40a20 20 0 0 1 40 0'/%3E%3Cpath d='M-10 40a10 10 0 0 1 20 0'/%3E%3Cpath d='M40 0a40 40 0 0 1 80 0'/%3E%3Cpath d='M50 0a30 30 0 0 1 60 0'/%3E%3Cpath d='M60 0a20 20 0 0 1 40 0'/%3E%3Cpath d='M70 0a10 10 0 0 1 20 0'/%3E%3Cpath d='M-40 0a40 40 0 0 1 80 0'/%3E%3Cpath d='M-30 0a30 30 0 0 1 60 0'/%3E%3Cpath d='M-20 0a20 20 0 0 1 40 0'/%3E%3Cpath d='M-10 0a10 10 0 0 1 20 0'/%3E%3C/svg%3E")`,
-        bgSize: '80px 40px',
-        bgRepeat: 'repeat'
-    },
-    'tokyo-rain': {
-        name: 'Tokyo Rain',
-        bgImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80' fill='none' stroke='rgba(96,165,250,0.24)' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M18 6l-6 18M54 12l-6 18M76 34l-6 18M26 48l-6 18M62 58l-6 18'/%3E%3Cellipse cx='48' cy='32' rx='7' ry='2' stroke='rgba(96,165,250,0.22)'/%3E%3Cellipse cx='20' cy='68' rx='6' ry='1.8' stroke='rgba(96,165,250,0.22)'/%3E%3Ccircle cx='12' cy='25' r='1' fill='rgba(96,165,250,0.3)'/%3E%3Ccircle cx='56' cy='78' r='1' fill='rgba(96,165,250,0.3)'/%3E%3C/svg%3E")`,
-        bgSize: '80px 80px',
-        bgRepeat: 'repeat'
-    },
-    'cozy-cafe': {
-        name: 'Cozy Cafe',
-        bgImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80' fill='none' stroke='rgba(245,158,11,0.28)' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 28h22v14a10 10 0 0 1-10 10h-2a10 10 0 0 1-10-10z' fill='rgba(245,158,11,0.08)'/%3E%3Cpath d='M38 32h5a4 4 0 0 1 0 8h-5'/%3E%3Cpath d='M22 18c1-4-1-6 0-10M30 18c1-4-1-6 0-10' stroke='rgba(251,191,36,0.25)' stroke-width='1.3'/%3E%3Cpath d='M58 24a7 5 30 1 0 1 7z' fill='rgba(245,158,11,0.22)' stroke='none'/%3E%3Cpath d='M56 22q4 5 1 10' stroke='rgba(254,243,199,0.25)' stroke-width='1'/%3E%3Cpath d='M50 56c6-4 14-2 18 4-4 6-12 5-18-4z' fill='rgba(245,158,11,0.1)' stroke='rgba(245,158,11,0.28)'/%3E%3Cpath d='M26 62c-2-3-6-2-6 1.5 0 3 6 6 6 6s6-3 6-6c0-3.5-4-4.5-6-1.5z' fill='rgba(245,158,11,0.14)' stroke='rgba(245,158,11,0.28)' stroke-width='1'/%3E%3C/svg%3E")`,
-        bgSize: '80px 80px',
-        bgRepeat: 'repeat'
-    },
-    'sweetheart': {
-        name: 'Sweetheart',
-        get bgImage() {
-            return getSweetheartSvgDataUrl();
-        },
-        bgSize: 'min(70vw, 280px) min(70vw, 280px)',
-        bgRepeat: 'no-repeat',
-        bgPosition: 'center center'
-    },
-    'flirt': {
-        name: 'Flirt',
-        get bgImage() {
-            return getFlirtSvgDataUrl();
-        },
-        bgSize: 'cover',
-        bgRepeat: 'no-repeat',
-        bgPosition: 'center center'
-    },
-    'thinking-of-you': {
-        name: 'Thinking of you',
-        bgImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M22 20 C17 12, 6 14, 6 24 C6 34, 22 46, 22 46 C22 46, 38 34, 38 24 C38 14, 27 12, 22 20 Z' fill='rgba(99,102,241,0.26)'/%3E%3Cpath d='M48 38 C44 32, 35 33, 35 40 C35 47, 48 56, 48 56 C48 56, 61 47, 61 40 C61 33, 52 32, 48 38 Z' fill='rgba(168,85,247,0.22)'/%3E%3Cg transform='translate(46, 14)'%3E%3Ccircle cx='0' cy='0' r='2' fill='rgba(140,140,170,0.35)'/%3E%3Ccircle cx='0' cy='-5' r='2.2' fill='none' stroke='rgba(140,140,170,0.35)' stroke-width='1'/%3E%3Ccircle cx='5' cy='0' r='2.2' fill='none' stroke='rgba(140,140,170,0.35)' stroke-width='1'/%3E%3Ccircle cx='0' cy='5' r='2.2' fill='none' stroke='rgba(140,140,170,0.35)' stroke-width='1'/%3E%3Ccircle cx='-5' cy='0' r='2.2' fill='none' stroke='rgba(140,140,170,0.35)' stroke-width='1'/%3E%3C/g%3E%3Cg transform='translate(12, 48)'%3E%3Ccircle cx='0' cy='0' r='1.8' fill='rgba(140,140,170,0.3)'/%3E%3Ccircle cx='0' cy='-4.5' r='2' fill='none' stroke='rgba(140,140,170,0.3)' stroke-width='1'/%3E%3Ccircle cx='4.5' cy='0' r='2' fill='none' stroke='rgba(140,140,170,0.3)' stroke-width='1'/%3E%3Ccircle cx='0' cy='4.5' r='2' fill='none' stroke='rgba(140,140,170,0.3)' stroke-width='1'/%3E%3Ccircle cx='-4.5' cy='0' r='2' fill='none' stroke='rgba(140,140,170,0.3)' stroke-width='1'/%3E%3C/g%3E%3Cpath d='M26 44 Q 34 40, 40 48 T 52 44' fill='none' stroke='rgba(140,140,170,0.25)' stroke-width='1.2' stroke-linecap='round'/%3E%3Cpath d='M10 26 Q 16 18, 26 12' fill='none' stroke='rgba(140,140,170,0.22)' stroke-width='1' stroke-dasharray='2,2'/%3E%3Ccircle cx='28' cy='12' r='1.2' fill='rgba(168,85,247,0.3)'/%3E%3C/svg%3E")`,
-        bgSize: '64px 64px',
-        bgRepeat: 'repeat'
+    'night-sky': {
+        name: 'Night Sky',
+        bgSize: '110px 110px',
+        bgRepeat: 'repeat',
+        themeImages: {
+            emerald: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMTAnIGhlaWdodD0nMTEwJyBmaWxsPSdub25lJz48cGF0aCBkPSdNMjIgMjIgbDE2IDggbC03IDE4JyBzdHJva2U9JyM2MzY2ZjEnIHN0cm9rZS1vcGFjaXR5PScwLjE4JyBzdHJva2Utd2lkdGg9JzEuMycvPjxjaXJjbGUgY3g9JzIyJyBjeT0nMjInIHI9JzIuMScgZmlsbD0nIzYzNjZmMScgZmlsbC1vcGFjaXR5PScwLjI4Jy8+PGNpcmNsZSBjeD0nMzgnIGN5PSczMCcgcj0nMS43JyBmaWxsPScjNjM2NmYxJyBmaWxsLW9wYWNpdHk9JzAuMjgnLz48Y2lyY2xlIGN4PSczMScgY3k9JzQ4JyByPScxLjcnIGZpbGw9JyM2MzY2ZjEnIGZpbGwtb3BhY2l0eT0nMC4yNCcvPjxwYXRoIGQ9J003OCA2NiBhOSA5IDAgMSAwIDggMTMgYTcgNyAwIDEgMSAtOCAtMTMgeicgZmlsbD0nIzgxOGNmOCcgZmlsbC1vcGFjaXR5PScwLjI0Jy8+PGNpcmNsZSBjeD0nNzgnIGN5PScyNicgcj0nMS41JyBmaWxsPScjNjM2NmYxJyBmaWxsLW9wYWNpdHk9JzAuMjMnLz48Y2lyY2xlIGN4PScyMicgY3k9Jzg2JyByPScxLjUnIGZpbGw9JyM2MzY2ZjEnIGZpbGwtb3BhY2l0eT0nMC4yMycvPjwvc3ZnPg==")',
+            light: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMTAnIGhlaWdodD0nMTEwJyBmaWxsPSdub25lJz48cGF0aCBkPSdNMjIgMjIgbDE2IDggbC03IDE4JyBzdHJva2U9JyM2MzY2ZjEnIHN0cm9rZS1vcGFjaXR5PScwLjE4JyBzdHJva2Utd2lkdGg9JzEuMycvPjxjaXJjbGUgY3g9JzIyJyBjeT0nMjInIHI9JzIuMScgZmlsbD0nIzYzNjZmMScgZmlsbC1vcGFjaXR5PScwLjI4Jy8+PGNpcmNsZSBjeD0nMzgnIGN5PSczMCcgcj0nMS43JyBmaWxsPScjNjM2NmYxJyBmaWxsLW9wYWNpdHk9JzAuMjgnLz48Y2lyY2xlIGN4PSczMScgY3k9JzQ4JyByPScxLjcnIGZpbGw9JyM2MzY2ZjEnIGZpbGwtb3BhY2l0eT0nMC4yNCcvPjxwYXRoIGQ9J003OCA2NiBhOSA5IDAgMSAwIDggMTMgYTcgNyAwIDEgMSAtOCAtMTMgeicgZmlsbD0nIzgxOGNmOCcgZmlsbC1vcGFjaXR5PScwLjI0Jy8+PGNpcmNsZSBjeD0nNzgnIGN5PScyNicgcj0nMS41JyBmaWxsPScjNjM2NmYxJyBmaWxsLW9wYWNpdHk9JzAuMjMnLz48Y2lyY2xlIGN4PScyMicgY3k9Jzg2JyByPScxLjUnIGZpbGw9JyM2MzY2ZjEnIGZpbGwtb3BhY2l0eT0nMC4yMycvPjwvc3ZnPg==")',
+            dark: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMTAnIGhlaWdodD0nMTEwJyBmaWxsPSdub25lJz48cGF0aCBkPSdNMjIgMjIgbDE2IDggbC03IDE4JyBzdHJva2U9JyNhNWI0ZmMnIHN0cm9rZS1vcGFjaXR5PScwLjIyJyBzdHJva2Utd2lkdGg9JzEuMycvPjxjaXJjbGUgY3g9JzIyJyBjeT0nMjInIHI9JzIuMScgZmlsbD0nI2M3ZDJmZScgZmlsbC1vcGFjaXR5PScwLjMyJy8+PGNpcmNsZSBjeD0nMzgnIGN5PSczMCcgcj0nMS43JyBmaWxsPScjYzdkMmZlJyBmaWxsLW9wYWNpdHk9JzAuMzInLz48Y2lyY2xlIGN4PSczMScgY3k9JzQ4JyByPScxLjcnIGZpbGw9JyNjN2QyZmUnIGZpbGwtb3BhY2l0eT0nMC4yOCcvPjxwYXRoIGQ9J003OCA2NiBhOSA5IDAgMSAwIDggMTMgYTcgNyAwIDEgMSAtOCAtMTMgeicgZmlsbD0nI2E1YjRmYycgZmlsbC1vcGFjaXR5PScwLjI4Jy8+PGNpcmNsZSBjeD0nNzgnIGN5PScyNicgcj0nMS41JyBmaWxsPScjYzdkMmZlJyBmaWxsLW9wYWNpdHk9JzAuMjcnLz48Y2lyY2xlIGN4PScyMicgY3k9Jzg2JyByPScxLjUnIGZpbGw9JyNjN2QyZmUnIGZpbGwtb3BhY2l0eT0nMC4yNycvPjwvc3ZnPg==")',
+            pink: 'url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxMTAnIGhlaWdodD0nMTEwJyBmaWxsPSdub25lJz48cGF0aCBkPSdNMjIgMjIgbDE2IDggbC03IDE4JyBzdHJva2U9JyNjMDg0ZmMnIHN0cm9rZS1vcGFjaXR5PScwLjE4JyBzdHJva2Utd2lkdGg9JzEuMycvPjxjaXJjbGUgY3g9JzIyJyBjeT0nMjInIHI9JzIuMScgZmlsbD0nI2VjNDg5OScgZmlsbC1vcGFjaXR5PScwLjI4Jy8+PGNpcmNsZSBjeD0nMzgnIGN5PSczMCcgcj0nMS43JyBmaWxsPScjZWM0ODk5JyBmaWxsLW9wYWNpdHk9JzAuMjgnLz48Y2lyY2xlIGN4PSczMScgY3k9JzQ4JyByPScxLjcnIGZpbGw9JyNlYzQ4OTknIGZpbGwtb3BhY2l0eT0nMC4yNCcvPjxwYXRoIGQ9J003OCA2NiBhOSA5IDAgMSAwIDggMTMgYTcgNyAwIDEgMSAtOCAtMTMgeicgZmlsbD0nI2E4NTVmNycgZmlsbC1vcGFjaXR5PScwLjI0Jy8+PGNpcmNsZSBjeD0nNzgnIGN5PScyNicgcj0nMS41JyBmaWxsPScjZWM0ODk5JyBmaWxsLW9wYWNpdHk9JzAuMjMnLz48Y2lyY2xlIGN4PScyMicgY3k9Jzg2JyByPScxLjUnIGZpbGw9JyNlYzQ4OTknIGZpbGwtb3BhY2l0eT0nMC4yMycvPjwvc3ZnPg==")'
+        }
     }
 };
 
@@ -3828,11 +3795,12 @@ function applyChatWallpaper(wallpaperVal) {
         return;
     }
 
-    const patternKey = wallpaperVal.replace('pattern:', '');
+    const rawKey = wallpaperVal.replace('pattern:', '');
+    const patternKey = WALLPAPER_ALIASES[rawKey] || rawKey;
     if (WALLPAPER_PATTERNS[patternKey]) {
         const p = WALLPAPER_PATTERNS[patternKey];
         chatScreen.classList.add('has-custom-wallpaper');
-        const themedBg = adaptWallpaperForTheme(p.bgImage, currentTheme);
+        const themedBg = (p.themeImages && p.themeImages[currentTheme]) || adaptWallpaperForTheme(p.bgImage, currentTheme);
         chatScreen.style.setProperty('background-image', themedBg, 'important');
         chatScreen.style.setProperty('background-size', p.bgSize, 'important');
         chatScreen.style.setProperty('background-repeat', p.bgRepeat || 'repeat', 'important');
@@ -3858,7 +3826,7 @@ function applyChatWallpaper(wallpaperVal) {
         const pKey = activeWp ? activeWp.replace('pattern:', '') : 'default';
         if (WALLPAPER_PATTERNS[pKey]) {
             const p = WALLPAPER_PATTERNS[pKey];
-            const themedBg = adaptWallpaperForTheme(p.bgImage, currentTheme);
+            const themedBg = (p.themeImages && p.themeImages[currentTheme]) || adaptWallpaperForTheme(p.bgImage, currentTheme);
             chatScreen.style.setProperty('background-image', themedBg, 'important');
             chatScreen.style.setProperty('background-size', p.bgSize, 'important');
             chatScreen.style.setProperty('background-repeat', p.bgRepeat || 'repeat', 'important');
