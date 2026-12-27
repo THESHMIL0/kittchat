@@ -112,6 +112,47 @@ async function deleteObjectByUrl(publicUrl) {
     }
 }
 
+async function listFolder(folder = 'image', limit = 100) {
+    if (!isConfigured()) return [];
+    const safeFolder = String(folder || 'image').replace(/[^a-zA-Z0-9_-]/g, '');
+    const endpoint = `${SUPABASE_URL}/storage/v1/object/list/${encodeURIComponent(SUPABASE_BUCKET)}`;
+    const headers = { 'apikey': SUPABASE_SERVICE_ROLE_KEY, 'Content-Type': 'application/json' };
+    if (!SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_')) headers['Authorization'] = `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`;
+    try {
+        const res = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify({ prefix: safeFolder, limit: Math.min(200, limit) }) });
+        if (!res.ok) return [];
+        const rows = await res.json();
+        return Array.isArray(rows) ? rows.filter(r => r && r.name && !r.name.endsWith('/')).map(r => ({
+            key: `${safeFolder}/${r.name}`,
+            createdAt: r.created_at ? new Date(r.created_at).getTime() : 0
+        })) : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+async function pruneOrphans(liveUrlsSet, graceMs = 24 * 60 * 60 * 1000) {
+    if (!isConfigured()) return { ok: false, pruned: 0 };
+    const now = Date.now();
+    const liveKeys = new Set();
+    for (const u of liveUrlsSet) {
+        const k = extractObjectKey(u);
+        if (k) liveKeys.add(k);
+    }
+    let pruned = 0;
+    for (const folder of ['image', 'audio', 'video']) {
+        const items = await listFolder(folder, 150);
+        for (const it of items) {
+            if (!liveKeys.has(it.key) && it.createdAt > 0 && (now - it.createdAt) > graceMs) {
+                const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/${encodeURIComponent(SUPABASE_BUCKET)}/${it.key}`;
+                const d = await deleteObjectByUrl(publicUrl);
+                if (d.ok) pruned++;
+            }
+        }
+    }
+    return { ok: true, pruned };
+}
+
 module.exports = {
     isConfigured,
     getStatus,
@@ -119,5 +160,7 @@ module.exports = {
     extractObjectKey,
     uploadDataUrl,
     deleteObjectByUrl,
+    listFolder,
+    pruneOrphans,
     MAX_UPLOAD_BYTES
 };

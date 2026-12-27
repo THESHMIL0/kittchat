@@ -165,7 +165,7 @@ function getSafeAvatarUrl(avatar, name) {
         if (trimmed.includes('seed=ChitChatBot') || trimmed.includes('ChitChatBot') || trimmed.includes('bottts')) {
             return '/ai-icon.svg';
         }
-        if (/^\/avatars\/cat-[a-z0-9_-]+\.png$/i.test(trimmed)) {
+        if (/^\/avatars\/cat-[a-z0-9_-]+\.png$/i.test(trimmed) || /^\/avatars\/cat2-[a-z0-9_-]+\.svg$/i.test(trimmed)) {
             return trimmed;
         }
         const safeUrl = sanitizeUrl(trimmed);
@@ -4592,6 +4592,9 @@ async function sendMediaMessage(dataUrl, isVideo = false, originalFileName = '',
     const targetRoomId = activeRoomId || 'lobby';
     const safeAvatar = getSafeAvatarUrl(currentUser.avatar, currentUser.name || 'Alex');
     const senderName = currentUser.name || 'Alex';
+    if (!isVideo && typeof window.__v28MaybeCompressImage === 'function') {
+        dataUrl = await window.__v28MaybeCompressImage(dataUrl);
+    }
     // Server offloads regular media directly to Supabase Storage inside 'chat message' (1 hop, skips view-once)
     const uploadedSrc = dataUrl;
 
@@ -5784,6 +5787,13 @@ function getMessageInnerHTML(data, isMe, isStacked) {
             content = `${contentText ? `<span class="message-text" style="display:block; margin-bottom:6px;">${contentText}</span>` : ''}<img src="${escapeHTML(imgSrc)}" class="chat-sticker" alt="${escapeHTML(safeStickerLabel)}" loading="eager" draggable="false">`;
         }
         else content = `${contentText ? `<span class="message-text" style="display:block; margin-bottom:6px;">${contentText}</span>` : ''}<img src="${escapeHTML(imgSrc)}" class="chat-image" alt="Photo" loading="eager">`;
+    }
+    else if (data.reminder && data.reminder.label) {
+        content = `<div class="v28-reminder-pill"><span>${escapeHTML(data.reminder.label)}</span><span class="v28-rem-time" data-ends="${Number(data.reminder.endsAt) || 0}">--</span></div>`;
+    }
+    else if (data.tournament && data.tournament.m1 && data.tournament.m2) {
+        const t = data.tournament;
+        content = `<div class="v28-tourney-card"><div class="v28-tourney-head">Tournament</div><div class="v28-tourney-match"><span>${escapeHTML(t.m1[0])}</span><span>vs</span><span>${escapeHTML(t.m1[1])}</span></div><div class="v28-tourney-match"><span>${escapeHTML(t.m2[0])}</span><span>vs</span><span>${escapeHTML(t.m2[1])}</span></div></div>`;
     }
     else { content = `<span class="message-text">${contentText}</span>`; }
 
@@ -8691,7 +8701,7 @@ if (lightboxCloseBtn) {
         const duo = $('pai-duo-score-group');
         const solo = $('pai-solo-score-group');
         const pbChip = $('play-ai-pb-chip');
-        const isSolo = ['2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint'].includes(state.game);
+        const isSolo = ['2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint', 'slide', 'flood', 'scram', 'beat'].includes(state.game);
         if (duo) duo.classList.toggle('hidden', isSolo);
         if (solo) solo.classList.toggle('hidden', !isSolo);
         if (pbChip && isSolo) pbChip.classList.add('hidden');
@@ -8730,6 +8740,26 @@ if (lightboxCloseBtn) {
                 if (lbl) lbl.textContent = 'TINT';
                 if (cur) cur.textContent = '20s';
                 if (bst) bst.textContent = tb > 0 ? String(tb) : '--';
+            } else if (state.game === 'slide') {
+                const sb = parseInt(localStorage.getItem('v28_slide_best') || '0', 10) || 0;
+                if (lbl) lbl.textContent = 'SLIDE';
+                if (cur) cur.textContent = '3×3';
+                if (bst) bst.textContent = sb > 0 ? String(sb) : '--';
+            } else if (state.game === 'flood') {
+                const fb = parseInt(localStorage.getItem('v28_flood_best') || '0', 10) || 0;
+                if (lbl) lbl.textContent = 'FLOOD';
+                if (cur) cur.textContent = '8×8';
+                if (bst) bst.textContent = fb > 0 ? String(fb) : '--';
+            } else if (state.game === 'scram') {
+                const wb = parseInt(localStorage.getItem('v28_scram_best') || '0', 10) || 0;
+                if (lbl) lbl.textContent = 'SCRAM';
+                if (cur) cur.textContent = 'DAY';
+                if (bst) bst.textContent = wb > 0 ? String(wb) : '--';
+            } else if (state.game === 'beat') {
+                const bb = parseInt(localStorage.getItem('v28_beat_best') || '0', 10) || 0;
+                if (lbl) lbl.textContent = 'BEAT';
+                if (cur) cur.textContent = 'TAP';
+                if (bst) bst.textContent = bb > 0 ? String(bb) : '--';
             }
         }
         const shareBtn = $('play-ai-share-btn');
@@ -10280,8 +10310,8 @@ if (lightboxCloseBtn) {
         renderMinesArcade();
     }
 
-    // --- CURVED CROWN DIAL ENGINE (Infinite Rotary Wheel — 11 Games) ---
-    const DIAL_GAMES = ['xox', 'c4', 'rps', 'mem', '2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint'];
+    // --- CURVED CROWN DIAL ENGINE (Infinite Rotary Wheel — 15 Games) ---
+    const DIAL_GAMES = ['xox', 'c4', 'rps', 'mem', '2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint', 'slide', 'flood', 'scram', 'beat'];
     const DIAL_STEP_PX = 66;
     let dialPos = 0;
     let dialSuppressClick = false;
@@ -10328,7 +10358,7 @@ if (lightboxCloseBtn) {
     function switchArcadeGame(gameKey) {
         clearPendingAi();
         state.game = gameKey;
-        const GAME_LABELS = { xox: 'XOX', c4: 'FOUR', rps: 'RPS', mem: 'MATCH', '2048': '2048', sim: 'PULSE', snk: 'SNAKE', min: 'MINES', word: 'WORD', dash: 'DASH', tint: 'TINT' };
+        const GAME_LABELS = { xox: 'XOX', c4: 'FOUR', rps: 'RPS', mem: 'MATCH', '2048': '2048', sim: 'PULSE', snk: 'SNAKE', min: 'MINES', word: 'WORD', dash: 'DASH', tint: 'TINT', slide: 'SLIDE', flood: 'FLOOD', scram: 'SCRAM', beat: 'BEAT' };
         const lblEl = $('play-ai-game-label');
         if (lblEl) lblEl.textContent = GAME_LABELS[gameKey] || String(gameKey || '').toUpperCase();
         document.querySelectorAll('.play-ai-game-pill').forEach(btn => {
@@ -10348,7 +10378,11 @@ if (lightboxCloseBtn) {
             min: $('arcade-min-view'),
             word: $('arcade-word-view'),
             dash: $('arcade-dash-view'),
-            tint: $('arcade-tint-view')
+            tint: $('arcade-tint-view'),
+            slide: $('arcade-slide-view'),
+            flood: $('arcade-flood-view'),
+            scram: $('arcade-scram-view'),
+            beat: $('arcade-beat-view')
         };
         Object.keys(views).forEach(k => { if (views[k]) views[k].classList.toggle('hidden', k !== gameKey); });
 
@@ -10359,10 +10393,10 @@ if (lightboxCloseBtn) {
         const replay = $('play-ai-new-round-btn');
         if (replay) replay.classList.remove('is-pulse');
 
-        if (diffWrap) diffWrap.classList.toggle('invisible-slot', gameKey === '2048' || gameKey === 'word' || gameKey === 'dash' || gameKey === 'tint');
+        if (diffWrap) diffWrap.classList.toggle('invisible-slot', ['2048', 'word', 'dash', 'tint', 'slide', 'flood', 'scram', 'beat'].includes(gameKey));
         if (starterBtn) {
             const showStarter = gameKey === 'xox' || gameKey === 'c4' || gameKey === 'mem';
-            starterBtn.classList.toggle('hidden', gameKey === '2048' || gameKey === 'min' || gameKey === 'word' || gameKey === 'dash' || gameKey === 'tint');
+            starterBtn.classList.toggle('hidden', ['2048', 'min', 'word', 'dash', 'tint', 'slide', 'flood', 'scram', 'beat'].includes(gameKey));
             starterBtn.classList.toggle('invisible-slot', !showStarter);
         }
         if (undoBtn) undoBtn.classList.toggle('hidden', gameKey !== '2048');
@@ -10430,6 +10464,14 @@ if (lightboxCloseBtn) {
             if (typeof window.initReactionDashGame === 'function') window.initReactionDashGame();
         } else if (gameKey === 'tint') {
             if (typeof window.initTintGame === 'function') window.initTintGame();
+        } else if (gameKey === 'slide') {
+            if (typeof window.initSlideGame === 'function') window.initSlideGame();
+        } else if (gameKey === 'flood') {
+            if (typeof window.initFloodGame === 'function') window.initFloodGame();
+        } else if (gameKey === 'scram') {
+            if (typeof window.initScramGame === 'function') window.initScramGame();
+        } else if (gameKey === 'beat') {
+            if (typeof window.initBeatGame === 'function') window.initBeatGame();
         }
         if (typeof window.__syncPlayAiPb === 'function') window.__syncPlayAiPb(gameKey);
     }
@@ -10597,6 +10639,10 @@ if (lightboxCloseBtn) {
                 else if (state.game === 'word' && typeof window.resetWordGuessGame === 'function') window.resetWordGuessGame();
                 else if (state.game === 'dash' && typeof window.resetReactionDashGame === 'function') window.resetReactionDashGame();
                 else if (state.game === 'tint' && typeof window.resetTintGame === 'function') window.resetTintGame();
+                else if (state.game === 'slide' && typeof window.resetSlideGame === 'function') window.resetSlideGame();
+                else if (state.game === 'flood' && typeof window.resetFloodGame === 'function') window.resetFloodGame();
+                else if (state.game === 'scram' && typeof window.resetScramGame === 'function') window.resetScramGame();
+                else if (state.game === 'beat' && typeof window.resetBeatGame === 'function') window.resetBeatGame();
             });
         }
 

@@ -8,7 +8,7 @@
 
     window.__statusNotesCache = window.__statusNotesCache || {};
     window.__lobbySearchQuery = window.__lobbySearchQuery || '';
-    window.__leaderboardCache = window.__leaderboardCache || { '2048': [], sim: [], snk: [], min: [], word: [], dash: [], tint: [] };
+    window.__leaderboardCache = window.__leaderboardCache || { '2048': [], sim: [], snk: [], min: [], word: [], dash: [], tint: [], slide: [], flood: [], scram: [], beat: [] };
 
     // ---------------------------------------------------------
     // 1. Safe Rich Text Formatting (called AFTER escapeHTML!)
@@ -283,7 +283,7 @@
     function syncPlayAiPb(gameKey) {
         const chip = document.getElementById('play-ai-pb-chip');
         const g = gameKey || 'xox';
-        const soloGames = ['2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint'];
+        const soloGames = ['2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint', 'slide', 'flood', 'scram', 'beat'];
         if (!soloGames.includes(g)) {
             if (chip) chip.classList.add('hidden');
             return;
@@ -328,14 +328,14 @@
         lbList.innerHTML = rows.map((r, i) => `
             <div class="lb-row${r.userId === myId ? ' is-me' : ''}">
                 <span class="lb-rank">${i + 1}</span>
-                <span class="lb-name">${escapeHTML(r.name || 'Guest')}</span>
+                <span class="lb-name">${escapeHTML(r.name || 'Guest')}${Number(r.streak) > 1 ? `<span class="v28-streak-fire">${Number(r.streak)}d</span>` : ''}</span>
                 <span class="lb-score">${Number(r.score) || 0}${suffix}</span>
             </div>
         `).join('');
     }
     window.__submitArcadeScore = function (game, score) {
         const n = Math.floor(Number(score) || 0);
-        if (socket && n > 0 && ['2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint'].includes(game)) {
+        if (socket && n > 0 && ['2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint', 'slide', 'flood', 'scram', 'beat'].includes(game)) {
             socket.emit('submit game score', { game, score: n });
         }
         syncPlayAiPb(game);
