@@ -14520,11 +14520,16 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 
 .lb-tabs {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
     padding: 4px;
     border-radius: 999px;
     background: var(--input-bg);
+}
+
+#transfer-code-modal .lb-tabs {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
 }
 
 .lb-tab {
