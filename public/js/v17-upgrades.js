@@ -504,4 +504,138 @@
 
     window.initWordGuessGame = initWordGuessGame;
     window.resetWordGuessGame = resetWordGuessGame;
+
+    // ---------------------------------------------------------
+    // 6. Room Cat Avatar Picker inside #create-room-modal
+    // ---------------------------------------------------------
+    const roomAvPicker = document.getElementById('room-avatar-picker');
+    if (roomAvPicker) {
+        roomAvPicker.addEventListener('click', (e) => {
+            const btn = e.target.closest('.room-av-opt');
+            if (!btn) return;
+            roomAvPicker.querySelectorAll('.room-av-opt').forEach(b => b.classList.toggle('active', b === btn));
+            if (typeof hapticFeedback === 'function') hapticFeedback('light');
+        });
+    }
+
+    // ---------------------------------------------------------
+    // 7. Reaction Dash ("DASH") 15-Second Speed Tap Arcade Game
+    // ---------------------------------------------------------
+    const DASH_AVATARS = [
+        '/avatars/cat-mint.png', '/avatars/cat-butter.png', '/avatars/cat-rose.png', '/avatars/cat-sky.png',
+        '/avatars/cat-lavender.png', '/avatars/cat-peach.png', '/avatars/cat-blush.png', '/avatars/cat-slate.png'
+    ];
+    const BEST_DASH_KEY = 'kittchat_dash_best';
+    const ds = {
+        phase: 'idle',
+        score: 0,
+        leftSec: 15,
+        best: parseInt(localStorage.getItem(BEST_DASH_KEY) || '0', 10) || 0,
+        timer: null,
+        bound: false
+    };
+
+    function moveDashTarget() {
+        const arena = document.getElementById('arcade-dash-arena');
+        const target = document.getElementById('dash-target-btn');
+        if (!arena || !target) return;
+        const size = 56;
+        const maxX = Math.max(8, arena.clientWidth - size - 8);
+        const maxY = Math.max(8, arena.clientHeight - size - 8);
+        const x = 4 + Math.floor(Math.random() * maxX);
+        const y = 4 + Math.floor(Math.random() * maxY);
+        const img = target.querySelector('img');
+        if (img) img.src = DASH_AVATARS[Math.floor(Math.random() * DASH_AVATARS.length)];
+        target.style.left = `${x}px`;
+        target.style.top = `${y}px`;
+    }
+
+    function updateDashStatus() {
+        const st = document.getElementById('play-ai-status');
+        if (!st) return;
+        if (ds.phase === 'playing') st.textContent = `${ds.score} · ${ds.leftSec}s`;
+        else if (ds.phase === 'over') st.textContent = `${ds.score} pts`;
+        else st.textContent = ds.best > 0 ? `Best ${ds.best}` : '15s';
+    }
+
+    function finishDashGame() {
+        ds.phase = 'over';
+        if (ds.timer) { clearInterval(ds.timer); ds.timer = null; }
+        const startBtn = document.getElementById('dash-start-btn');
+        const target = document.getElementById('dash-target-btn');
+        if (target) target.classList.add('hidden');
+        if (startBtn) {
+            startBtn.textContent = 'Play Again';
+            startBtn.classList.remove('hidden');
+        }
+        if (ds.score > ds.best) {
+            ds.best = ds.score;
+            localStorage.setItem(BEST_DASH_KEY, String(ds.score));
+        }
+        if (ds.score > 0 && typeof window.__submitArcadeScore === 'function') {
+            window.__submitArcadeScore('dash', ds.score);
+        }
+        try { if (typeof playUiSound === 'function') playUiSound('celebrate'); } catch (e) { }
+        showToast(`${ds.score} taps`, { type: 'success' });
+        updateDashStatus();
+    }
+
+    function startDashGame() {
+        if (ds.timer) { clearInterval(ds.timer); ds.timer = null; }
+        ds.phase = 'playing';
+        ds.score = 0;
+        ds.leftSec = 15;
+        const startBtn = document.getElementById('dash-start-btn');
+        const target = document.getElementById('dash-target-btn');
+        if (startBtn) startBtn.classList.add('hidden');
+        if (target) {
+            target.classList.remove('hidden');
+            moveDashTarget();
+        }
+        updateDashStatus();
+        ds.timer = setInterval(() => {
+            ds.leftSec--;
+            if (ds.leftSec <= 0) finishDashGame();
+            else updateDashStatus();
+        }, 1000);
+    }
+
+    function resetReactionDashGame() {
+        if (ds.timer) { clearInterval(ds.timer); ds.timer = null; }
+        ds.phase = 'idle';
+        ds.score = 0;
+        ds.leftSec = 15;
+        const startBtn = document.getElementById('dash-start-btn');
+        const target = document.getElementById('dash-target-btn');
+        if (target) target.classList.add('hidden');
+        if (startBtn) {
+            startBtn.textContent = 'Start 15s';
+            startBtn.classList.remove('hidden');
+        }
+        updateDashStatus();
+    }
+
+    function initReactionDashGame() {
+        if (!ds.bound) {
+            ds.bound = true;
+            const startBtn = document.getElementById('dash-start-btn');
+            const target = document.getElementById('dash-target-btn');
+            if (startBtn) startBtn.addEventListener('click', startDashGame);
+            if (target) {
+                target.addEventListener('pointerdown', (e) => {
+                    if (ds.phase !== 'playing') return;
+                    e.preventDefault();
+                    ds.score++;
+                    if (typeof hapticFeedback === 'function') hapticFeedback('light');
+                    try { if (typeof playUiSound === 'function') playUiSound('pop'); } catch (err) { }
+                    moveDashTarget();
+                    updateDashStatus();
+                });
+            }
+        }
+        updateDashStatus();
+    }
+
+    window.initReactionDashGame = initReactionDashGame;
+    window.resetReactionDashGame = resetReactionDashGame;
 })();

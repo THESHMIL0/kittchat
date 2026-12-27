@@ -2448,7 +2448,7 @@ function renderRoomList() {
             const li = document.createElement('li');
             li.className = 'room-card-item';
 
-            const safeLogoUrl = sanitizeUrl(room.logo, true) || `https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(room.id || 'room')}`;
+            const safeLogoUrl = sanitizeUrl(room.logo, true) || getDefaultCatAvatar(room.name || room.id || 'room');
             const unreadCount = Object.prototype.hasOwnProperty.call(unreadCounts, room.id) ? (unreadCounts[room.id] || 0) : 0;
             const badgeHTML = unreadCount > 0 ? `<span class="unread-badge-pill">${unreadCount}</span>` : '';
 
@@ -2600,7 +2600,9 @@ if (createRoomSubmit) {
         const isPrivate = privInp ? privInp.checked : false;
         const password = passInp ? passInp.value : '';
         if (name) {
-            if (socket) socket.emit('create room', { name, isPrivate, password });
+            const pickedAv = document.querySelector('#room-avatar-picker .room-av-opt.active');
+            const logo = pickedAv ? (pickedAv.dataset.av || '') : '';
+            if (socket) socket.emit('create room', { name, isPrivate, password, logo });
             if (createRoomModal) createRoomModal.classList.add('hidden');
         }
     };
@@ -3518,7 +3520,7 @@ function updateGroupHeader(room) {
     const peer = (room && room.peer) ? room.peer : null;
     const safeLogo = isDM
         ? getSafeAvatarUrl(peer?.avatar || room.logo, peer?.name || room.name || 'Friend')
-        : (sanitizeUrl(room.logo) || `https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(room.id || 'room')}`);
+        : (sanitizeUrl(room.logo) || getDefaultCatAvatar(room.name || room.id || 'room'));
     if (currentRoomName) currentRoomName.textContent = (isDM && peer?.name) ? peer.name : room.name;
     if (currentRoomLogo) currentRoomLogo.src = safeLogo;
     if (infoRoomLogo && (room.logo || isDM)) infoRoomLogo.src = safeLogo;
@@ -10124,8 +10126,8 @@ if (lightboxCloseBtn) {
         renderMinesArcade();
     }
 
-    // --- CURVED CROWN DIAL ENGINE (Infinite Rotary Wheel — 9 Games) ---
-    const DIAL_GAMES = ['xox', 'c4', 'rps', 'mem', '2048', 'sim', 'snk', 'min', 'word'];
+    // --- CURVED CROWN DIAL ENGINE (Infinite Rotary Wheel — 10 Games) ---
+    const DIAL_GAMES = ['xox', 'c4', 'rps', 'mem', '2048', 'sim', 'snk', 'min', 'word', 'dash'];
     const DIAL_STEP_PX = 66;
     let dialPos = 0;
     let dialSuppressClick = false;
@@ -10187,7 +10189,8 @@ if (lightboxCloseBtn) {
             sim: $('arcade-sim-view'),
             snk: $('arcade-snk-view'),
             min: $('arcade-min-view'),
-            word: $('arcade-word-view')
+            word: $('arcade-word-view'),
+            dash: $('arcade-dash-view')
         };
         Object.keys(views).forEach(k => { if (views[k]) views[k].classList.toggle('hidden', k !== gameKey); });
 
@@ -10198,10 +10201,10 @@ if (lightboxCloseBtn) {
         const replay = $('play-ai-new-round-btn');
         if (replay) replay.classList.remove('is-pulse');
 
-        if (diffWrap) diffWrap.classList.toggle('invisible-slot', gameKey === '2048' || gameKey === 'word');
+        if (diffWrap) diffWrap.classList.toggle('invisible-slot', gameKey === '2048' || gameKey === 'word' || gameKey === 'dash');
         if (starterBtn) {
             const showStarter = gameKey === 'xox' || gameKey === 'c4' || gameKey === 'mem';
-            starterBtn.classList.toggle('hidden', gameKey === '2048' || gameKey === 'min' || gameKey === 'word');
+            starterBtn.classList.toggle('hidden', gameKey === '2048' || gameKey === 'min' || gameKey === 'word' || gameKey === 'dash');
             starterBtn.classList.toggle('invisible-slot', !showStarter);
         }
         if (undoBtn) undoBtn.classList.toggle('hidden', gameKey !== '2048');
@@ -10265,6 +10268,8 @@ if (lightboxCloseBtn) {
             }
         } else if (gameKey === 'word') {
             if (typeof window.initWordGuessGame === 'function') window.initWordGuessGame();
+        } else if (gameKey === 'dash') {
+            if (typeof window.initReactionDashGame === 'function') window.initReactionDashGame();
         }
     }
 
@@ -10429,6 +10434,7 @@ if (lightboxCloseBtn) {
                 else if (state.game === 'snk') startSnakeGame();
                 else if (state.game === 'min') resetMinesArcade();
                 else if (state.game === 'word' && typeof window.resetWordGuessGame === 'function') window.resetWordGuessGame();
+                else if (state.game === 'dash' && typeof window.resetReactionDashGame === 'function') window.resetReactionDashGame();
             });
         }
 

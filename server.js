@@ -593,6 +593,10 @@ app.post('/api/account/transfer/create', transferLimiter, (req, res) => {
     }
     const safeUid = sanitizeId(userId, 64);
     if (!safeUid) return res.status(400).json({ error: 'Invalid user ID' });
+    const userRec = usersStore.get(safeUid);
+    if (!userRec || userRec.name === 'Deleted User') {
+        return res.status(404).json({ error: 'Account profile is not ready yet.' });
+    }
     cleanupExpiredTransferCodes();
     for (const [h, rec] of transferCodes.entries()) {
         if (rec && rec.userId === safeUid) transferCodes.delete(h);
@@ -630,8 +634,8 @@ app.post('/api/account/transfer/claim', transferLimiter, (req, res) => {
     if (!userRec || userRec.name === 'Deleted User') {
         return res.status(404).json({ error: 'Account no longer exists.' });
     }
-    const newAuthToken = crypto.randomBytes(24).toString('hex');
-    userSecrets.set(uid, hashToken(newAuthToken));
+    const newAuthToken = crypto.randomBytes(32).toString('hex');
+    userSecrets.set(uid, hashSessionToken(newAuthToken));
     saveChatDataNow();
     res.json({
         ok: true,
@@ -1162,7 +1166,7 @@ function ensureRoomModFields(room) {
     room.isLocked = !!room.isLocked;
     room.slowModeSec = [0, 3, 10, 30].includes(Number(room.slowModeSec)) ? Number(room.slowModeSec) : 0;
     room.profanityFilter = !!room.profanityFilter;
-    room.disappearSeconds = [0, 3600, 86400].includes(Number(room.disappearSeconds)) ? Number(room.disappearSeconds) : 0;
+    room.disappearSeconds = [0, 3600, 86400, 604800].includes(Number(room.disappearSeconds)) ? Number(room.disappearSeconds) : 0;
     return room;
 }
 
@@ -1248,13 +1252,14 @@ const MAX_PAIR_STATS = 2000;
 const roomTypingSockets = new Map(); // roomId -> Map<socketId, userName>
 const userNotes = new Map(); // userId -> { text, expiresAt } (24h status notes)
 const MAX_NOTES = 1000;
-const LEADERBOARD_CAPS = { '2048': 131072, sim: 200, snk: 500, min: 9999, word: 600 };
+const LEADERBOARD_CAPS = { '2048': 131072, sim: 200, snk: 500, min: 9999, word: 600, dash: 200 };
 const gameLeaderboard = {
     '2048': new Map(),
     sim: new Map(),
     snk: new Map(),
     min: new Map(),
-    word: new Map()
+    word: new Map(),
+    dash: new Map()
 };
 
 function getSafeNotesForViewer(viewerUid) {
@@ -1582,7 +1587,8 @@ function saveChatDataNow() {
                 sim: Array.from(gameLeaderboard.sim.entries()).slice(-100),
                 snk: Array.from(gameLeaderboard.snk.entries()).slice(-100),
                 min: Array.from(gameLeaderboard.min.entries()).slice(-100),
-                word: Array.from(gameLeaderboard.word.entries()).slice(-100)
+                word: Array.from(gameLeaderboard.word.entries()).slice(-100),
+                dash: Array.from(gameLeaderboard.dash.entries()).slice(-100)
             }
         };
         atomicWriteJson(DATA_FILE, payload);
@@ -2005,6 +2011,7 @@ function getSafeRoomLogo(logo) {
     if (!logo || typeof logo !== 'string') return '';
     const trimmed = logo.trim();
     if (trimmed === '/icon.svg' || trimmed === '/ai-icon.svg') return trimmed;
+    if (/^\/avatars\/cat-[a-z0-9_-]+\.png$/i.test(trimmed)) return trimmed;
     const safeRaster = sanitizeMediaDataUrl(trimmed, ['image']);
     if (safeRaster && safeRaster.length <= 500000) return safeRaster;
     const safeExternal = sanitizeSafeExternalUrl(trimmed);
@@ -2653,12 +2660,13 @@ io.on('connection', (socket) => {
             return socket.emit('safety notice', room.profanityFilter ? 'Profanity filter enabled.' : 'Profanity filter disabled.');
         }
         if (action === 'set_disappear') {
-            const sec = [0, 3600, 86400].includes(Number(payload.value)) ? Number(payload.value) : 0;
+            const sec = [0, 3600, 86400, 604800].includes(Number(payload.value)) ? Number(payload.value) : 0;
             room.disappearSeconds = sec;
             scheduleDataSave();
             io.to(roomId).emit('room mod updated', getRoomPublicMeta(room, null));
             socket.emit('room mod updated', getRoomPublicMeta(room, verifiedUserId));
-            return socket.emit('safety notice', sec > 0 ? `Disappearing messages set to ${sec === 3600 ? '1 hour' : '24 hours'}.` : 'Disappearing messages turned off.');
+            const label = sec === 3600 ? '1 hour' : (sec === 86400 ? '24 hours' : (sec === 604800 ? '7 days' : ''));
+            return socket.emit('safety notice', sec > 0 ? `Disappearing messages set to ${label}.` : 'Disappearing messages turned off.');
         }
         if (action === 'rotate_password') {
             if (!room.isPrivate) {
@@ -2877,7 +2885,7 @@ io.on('connection', (socket) => {
 
         const roomId = 'room_' + Date.now() + '_' + crypto.randomBytes(4).toString('hex');
         const hashedPassword = isPrivate ? await hashPassword(rawPassword) : '';
-        const cleanLogo = getSafeRoomLogo(data.logo);
+        const cleanLogo = getSafeRoomLogo(data.logo) || getDefaultCatAvatar(cleanName);
         const creatorId = verifiedUserId;
 
         if (isPrivate) {
@@ -4553,7 +4561,7 @@ io.on('connection', (socket) => {
         const matchedUid = isBot ? 'BOT' : (matched?.userId || matched?.id || null);
         const defaultAvatar = isBot
             ? '/ai-icon.svg'
-            : `https://api.dicebear.com/7.x/lorelei/svg?seed=${encodeURIComponent(displayName)}`;
+            : getDefaultCatAvatar(displayName);
 
         const finalAvatar = getSafeServerAvatar(matched?.avatar, displayName) || defaultAvatar;
         const finalAbout = (matched && matched.about) ? matched.about : (isBot ? 'Official AI Assistant' : 'Hey there! I am using KittChat.');
