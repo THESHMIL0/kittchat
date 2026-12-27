@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=6.51">
-    <link rel="stylesheet" href="css/v28-mega.css?v=1.1">
+    <link rel="stylesheet" href="css/v28-mega.css?v=1.2">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -289,13 +289,6 @@
             </div>
 
             <div id="rooms-tab-panel" class="lobby-tab-panel">
-                <div id="v28-filter-chips" class="v28-filter-chips" role="tablist" aria-label="Filter rooms">
-                    <button type="button" class="v28-chip active" data-lfilter="all">All</button>
-                    <button type="button" class="v28-chip" data-lfilter="public">Public</button>
-                    <button type="button" class="v28-chip" data-lfilter="private">Private</button>
-                    <button type="button" class="v28-chip" data-lfilter="unread">Unread</button>
-                    <button type="button" class="v28-chip" data-lfilter="games">Games</button>
-                </div>
                 <div class="dm-search-wrap lobby-room-search-wrap">
                     <svg class="dm-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -305,6 +298,13 @@
                     <label for="lobby-search-input" class="sr-only">Search rooms</label>
                     <input type="search" id="lobby-search-input" placeholder="Search rooms"
                         autocomplete="off" maxlength="40">
+                </div>
+                <div id="v28-filter-chips" class="v28-filter-chips" role="tablist" aria-label="Filter rooms">
+                    <button type="button" class="v28-chip active" data-lfilter="all">All</button>
+                    <button type="button" class="v28-chip" data-lfilter="public">Public</button>
+                    <button type="button" class="v28-chip" data-lfilter="private">Private</button>
+                    <button type="button" class="v28-chip" data-lfilter="unread">Unread</button>
+                    <button type="button" class="v28-chip" data-lfilter="games">Games</button>
                 </div>
                 <ul id="rooms-ul"></ul>
                 <div id="empty-rooms-state" class="empty-rooms-card hidden">
@@ -767,8 +767,10 @@
                                 <div id="scram-hint" class="scram-hint">Daily cat word</div>
                                 <div class="scram-input-row">
                                     <label for="scram-input" class="sr-only">Unscrambled word</label>
-                                    <input id="scram-input" class="scram-input" type="text" placeholder="Type word..." maxlength="14" autocomplete="off">
-                                    <button id="scram-go-btn" class="primary-btn dash-start-btn" type="button">OK</button>
+                                    <input id="scram-input" class="scram-input scram-input-upper" type="text" placeholder="Guess..." maxlength="14" autocomplete="off">
+                                    <button id="scram-go-btn" class="v29-round-send" type="button" aria-label="Submit guess">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -779,7 +781,7 @@
                                 <div class="beat-target-ring">
                                     <div id="beat-shrink-ring" class="beat-shrink-ring"></div>
                                 </div>
-                                <span id="beat-hint-lbl" class="scram-hint">Tap to start</span>
+                                <span id="beat-hint-lbl" class="scram-hint">Tap</span>
                             </div>
                         </div>
                     </div>
@@ -2644,8 +2646,8 @@
                                 </svg>
                             </div>
                             <div>
-                                <span class="clean-label">Extras &amp; Studio</span>
-                                <span class="clean-sublabel">Fonts, avatars, sessions, badges &amp; E2EE</span>
+                                <span class="clean-label">Studio</span>
+                                <span class="clean-sublabel">Fonts, avatars &amp; tools</span>
                             </div>
                         </div>
                     </div>
@@ -3217,71 +3219,129 @@
     <!-- v28 Privacy Blur Veil -->
     <div id="privacy-blur-veil" class="v28-privacy-veil hidden" aria-hidden="true"><span>KittChat</span></div>
 
-    <!-- v28 Extras & Studio Hub Modal -->
+    <!-- v29 Studio Hub Modal (3 Clean Tabs) -->
     <div id="v28-studio-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="v28-studio-title">
-        <div class="modal-content form-modal" style="max-height:84vh;overflow-y:auto;">
+        <div class="modal-content form-modal v29-studio-sheet">
             <div class="modal-drag-pill"></div>
             <div class="modal-header-between">
-                <h3 id="v28-studio-title">Extras &amp; Studio</h3>
-                <button id="close-v28-studio-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+                <h3 id="v28-studio-title">Studio</h3>
+                <button id="close-v28-studio-btn" class="icon-btn" type="button" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
-            <div class="v28-section-lbl">Cat Avatar Pack #2</div>
-            <div id="v28-avatar2-grid" class="v28-avatar2-grid"></div>
-            <div class="v28-section-lbl">Font</div>
-            <div class="v28-pill-group">
-                <button type="button" class="v28-chip" data-v28-font="jakarta">Jakarta</button>
-                <button type="button" class="v28-chip" data-v28-font="inter">Inter</button>
-                <button type="button" class="v28-chip" data-v28-font="dm">DM</button>
-                <button type="button" class="v28-chip" data-v28-font="mono">Mono</button>
-                <button type="button" class="v28-chip" data-v28-font="serif">Serif</button>
+            <div id="v29-studio-tabs" class="lb-tabs v29-studio-tabs" role="tablist" aria-label="Studio sections">
+                <button type="button" class="lb-tab active" data-st-tab="look" role="tab" aria-selected="true">Look</button>
+                <button type="button" class="lb-tab" data-st-tab="avatars" role="tab" aria-selected="false">Avatars</button>
+                <button type="button" class="lb-tab" data-st-tab="tools" role="tab" aria-selected="false">Tools</button>
             </div>
-            <div class="v28-section-lbl">Composer</div>
-            <div class="v28-pill-group">
-                <button type="button" class="v28-chip" data-v28-comp="glass">Glass</button>
-                <button type="button" class="v28-chip" data-v28-comp="solid">Solid</button>
-                <button type="button" class="v28-chip" data-v28-comp="outline">Outline</button>
+
+            <div class="v29-studio-pane" data-st-pane="look">
+                <div class="v29-pref-block">
+                    <span class="v29-pref-lbl">Font</span>
+                    <div class="v29-seg">
+                        <button type="button" class="v28-chip" data-v28-font="jakarta">Jakarta</button>
+                        <button type="button" class="v28-chip" data-v28-font="inter">Inter</button>
+                        <button type="button" class="v28-chip" data-v28-font="dm">DM</button>
+                        <button type="button" class="v28-chip" data-v28-font="mono">Mono</button>
+                        <button type="button" class="v28-chip" data-v28-font="serif">Serif</button>
+                    </div>
+                </div>
+                <div class="v29-pref-block">
+                    <span class="v29-pref-lbl">Composer</span>
+                    <div class="v29-seg">
+                        <button type="button" class="v28-chip" data-v28-comp="glass">Glass</button>
+                        <button type="button" class="v28-chip" data-v28-comp="solid">Solid</button>
+                        <button type="button" class="v28-chip" data-v28-comp="outline">Outline</button>
+                    </div>
+                </div>
+                <div class="v29-pref-block">
+                    <span class="v29-pref-lbl">Pattern</span>
+                    <div class="v29-seg">
+                        <button type="button" class="v28-chip" data-v28-wp="">None</button>
+                        <button type="button" class="v28-chip" data-v28-wp="starlight">Stars</button>
+                        <button type="button" class="v28-chip" data-v28-wp="rainy">Rain</button>
+                        <button type="button" class="v28-chip" data-v28-wp="paper">Paper</button>
+                        <button type="button" class="v28-chip" data-v28-wp="matcha-swirl">Matcha</button>
+                    </div>
+                </div>
+                <div class="v29-pref-block">
+                    <span class="v29-pref-lbl">Sound</span>
+                    <div class="v29-seg">
+                        <button type="button" class="v28-chip" data-v28-snd="soft">Soft</button>
+                        <button type="button" class="v28-chip" data-v28-snd="click">Click</button>
+                        <button type="button" class="v28-chip" data-v28-snd="chime">Chime</button>
+                        <button type="button" class="v28-chip" data-v28-snd="bubble">Bubble</button>
+                        <button type="button" class="v28-chip" data-v28-snd="mute">Mute</button>
+                    </div>
+                </div>
+                <div class="v29-divider"></div>
+                <div class="v29-pref-row">
+                    <span class="v29-pref-lbl">Theme</span>
+                    <div class="v29-seg">
+                        <button type="button" class="v28-chip" data-v28-auto="manual">Manual</button>
+                        <button type="button" class="v28-chip" data-v28-auto="system">System</button>
+                        <button type="button" class="v28-chip" data-v28-auto="schedule">Night</button>
+                    </div>
+                </div>
+                <div class="v29-pref-row">
+                    <span class="v29-pref-lbl">Photos</span>
+                    <div class="v29-seg">
+                        <button type="button" class="v28-chip" data-v28-cmp="high">HD</button>
+                        <button type="button" class="v28-chip" data-v28-cmp="saver">Saver</button>
+                    </div>
+                </div>
             </div>
-            <div class="v28-section-lbl">Seasonal Wallpaper</div>
-            <div class="v28-pill-group">
-                <button type="button" class="v28-chip" data-v28-wp="">None</button>
-                <button type="button" class="v28-chip" data-v28-wp="starlight">Stars</button>
-                <button type="button" class="v28-chip" data-v28-wp="rainy">Rain</button>
-                <button type="button" class="v28-chip" data-v28-wp="paper">Paper</button>
-                <button type="button" class="v28-chip" data-v28-wp="matcha-swirl">Matcha</button>
+
+            <div class="v29-studio-pane hidden" data-st-pane="avatars">
+                <div id="v28-avatar2-grid" class="v28-avatar2-grid"></div>
             </div>
-            <div class="v28-section-lbl">Sound Pack</div>
-            <div class="v28-pill-group">
-                <button type="button" class="v28-chip" data-v28-snd="soft">Soft</button>
-                <button type="button" class="v28-chip" data-v28-snd="click">Click</button>
-                <button type="button" class="v28-chip" data-v28-snd="chime">Chime</button>
-                <button type="button" class="v28-chip" data-v28-snd="bubble">Bubble</button>
-                <button type="button" class="v28-chip" data-v28-snd="mute">Mute</button>
+
+            <div class="v29-studio-pane hidden" data-st-pane="tools">
+                <div class="v29-tool-list">
+                    <button type="button" class="v29-tool-item" id="v28-open-bookmarks">
+                        <span class="v29-tool-lead"><span class="v29-tool-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span>Bookmarks</span>
+                        <svg class="v29-tool-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                    <button type="button" class="v29-tool-item" id="v28-open-sticker-maker">
+                        <span class="v29-tool-lead"><span class="v29-tool-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span>Sticker Maker</span>
+                        <svg class="v29-tool-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                    <button type="button" class="v29-tool-item" id="v28-open-achievements">
+                        <span class="v29-tool-lead"><span class="v29-tool-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg></span>Badges</span>
+                        <svg class="v29-tool-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                    <button type="button" class="v29-tool-item" id="v28-open-sessions">
+                        <span class="v29-tool-lead"><span class="v29-tool-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>Sessions</span>
+                        <svg class="v29-tool-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                    <button type="button" class="v29-tool-item" id="v28-download-card">
+                        <span class="v29-tool-lead"><span class="v29-tool-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h6"/></svg></span>Contact Card</span>
+                        <svg class="v29-tool-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                    <button type="button" class="v29-tool-item" id="v28-open-onb">
+                        <span class="v29-tool-lead"><span class="v29-tool-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg></span>Tour</span>
+                        <svg class="v29-tool-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                </div>
+                <div class="v29-divider"></div>
+                <div class="v29-pref-row">
+                    <span class="v29-pref-lbl">Auto-lock</span>
+                    <div class="v29-seg">
+                        <button type="button" class="v28-chip" data-v28-lock="0">Now</button>
+                        <button type="button" class="v28-chip" data-v28-lock="1">1m</button>
+                        <button type="button" class="v28-chip" data-v28-lock="5">5m</button>
+                        <button type="button" class="v28-chip" data-v28-lock="30">30m</button>
+                    </div>
+                </div>
+                <label class="v29-switch-row">
+                    <span>Privacy Blur</span>
+                    <span class="v29-switch"><input type="checkbox" id="v28-toggle-veil"><span class="v29-switch-track"></span></span>
+                </label>
+                <div id="v28-storage-breakdown" class="v29-storage-foot"></div>
             </div>
-            <div class="v28-section-lbl">Auto Theme / Image Saver / Auto-Lock</div>
-            <div class="v28-pill-group">
-                <button type="button" class="v28-chip" data-v28-auto="manual">Manual</button>
-                <button type="button" class="v28-chip" data-v28-auto="system">System</button>
-                <button type="button" class="v28-chip" data-v28-auto="schedule">Night</button>
-                <button type="button" class="v28-chip" data-v28-cmp="high">HD</button>
-                <button type="button" class="v28-chip" data-v28-cmp="saver">Saver</button>
-            </div>
-            <div class="v28-pill-group">
-                <button type="button" class="v28-chip" data-v28-lock="0">Lock Now</button>
-                <button type="button" class="v28-chip" data-v28-lock="1">1m</button>
-                <button type="button" class="v28-chip" data-v28-lock="5">5m</button>
-                <button type="button" class="v28-chip" data-v28-lock="30">30m</button>
-                <button type="button" class="v28-chip" id="v28-toggle-veil">Blur Veil</button>
-            </div>
-            <div class="v28-section-lbl">Tools</div>
-            <div class="v28-pill-group">
-                <button type="button" class="v28-chip" id="v28-open-bookmarks">Bookmarks</button>
-                <button type="button" class="v28-chip" id="v28-open-sticker-maker">Sticker Maker</button>
-                <button type="button" class="v28-chip" id="v28-open-achievements">Badges</button>
-                <button type="button" class="v28-chip" id="v28-open-sessions">Sessions</button>
-                <button type="button" class="v28-chip" id="v28-download-card">QR Card</button>
-                <button type="button" class="v28-chip" id="v28-open-onb">Tour</button>
-            </div>
-            <div id="v28-storage-breakdown" class="v28-row" style="font-size:12px;color:var(--text-secondary)"></div>
         </div>
     </div>
 
@@ -3291,13 +3351,20 @@
             <div class="modal-drag-pill"></div>
             <div class="modal-header-between">
                 <h3 id="v28-thread-title">Thread</h3>
-                <button id="close-thread-modal-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+                <button id="close-thread-modal-btn" class="icon-btn" type="button" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
             <div id="v28-thread-list" class="v28-list"></div>
-            <div class="scram-input-row" style="margin-top:10px;">
+            <div class="scram-input-row v29-thread-row">
                 <label for="v28-thread-input" class="sr-only">Thread reply</label>
-                <input id="v28-thread-input" class="scram-input" type="text" placeholder="Reply in thread..." maxlength="500">
-                <button id="v28-thread-send" class="primary-btn dash-start-btn" type="button">Send</button>
+                <input id="v28-thread-input" class="scram-input" type="text" placeholder="Reply..." maxlength="500">
+                <button id="v28-thread-send" class="v29-round-send" type="button" aria-label="Send reply">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                </button>
             </div>
         </div>
     </div>
@@ -3308,7 +3375,12 @@
             <div class="modal-drag-pill"></div>
             <div class="modal-header-between">
                 <h3 id="v28-bm-title">Bookmarks</h3>
-                <button id="close-bookmarks-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+                <button id="close-bookmarks-btn" class="icon-btn" type="button" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
             <div id="v28-bookmarks-list" class="v28-list"></div>
         </div>
@@ -3320,7 +3392,12 @@
             <div class="modal-drag-pill"></div>
             <div class="modal-header-between">
                 <h3 id="v28-sess-title">Sessions</h3>
-                <button id="close-sessions-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+                <button id="close-sessions-btn" class="icon-btn" type="button" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
             <div id="v28-sessions-list" class="v28-list"></div>
         </div>
@@ -3332,7 +3409,12 @@
             <div class="modal-drag-pill"></div>
             <div class="modal-header-between">
                 <h3 id="v28-ach-title">Badges</h3>
-                <button id="close-achievements-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+                <button id="close-achievements-btn" class="icon-btn" type="button" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
             <div id="v28-achievements-grid" class="v28-badge-grid"></div>
         </div>
@@ -3340,16 +3422,26 @@
 
     <!-- v28 Custom Sticker Maker Modal -->
     <div id="sticker-maker-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="v28-stk-title">
-        <div class="modal-content form-modal" style="text-align:center;">
+        <div class="modal-content form-modal v29-sticker-sheet">
             <div class="modal-drag-pill"></div>
             <div class="modal-header-between">
                 <h3 id="v28-stk-title">Sticker Maker</h3>
-                <button id="close-sticker-maker-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+                <button id="close-sticker-maker-btn" class="icon-btn" type="button" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
-            <canvas id="v28-sticker-canvas" class="v28-sticker-canvas" width="180" height="180"></canvas>
-            <label for="v28-sticker-file" class="sr-only">Choose photo</label>
-            <input type="file" id="v28-sticker-file" accept="image/*" style="margin-bottom:10px;">
-            <button id="v28-save-sticker-btn" class="primary-btn" type="button">Save Sticker</button>
+            <canvas id="v28-sticker-canvas" class="v28-sticker-canvas" width="180" height="180" aria-label="Tap to choose photo"></canvas>
+            <input type="file" id="v28-sticker-file" class="v29-file-hidden" accept="image/*">
+            <div class="v29-stk-actions">
+                <label for="v28-sticker-file" class="v29-file-btn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <span id="v29-sticker-pick-lbl">Photo</span>
+                </label>
+                <button id="v28-save-sticker-btn" class="primary-btn" type="button">Save</button>
+            </div>
         </div>
     </div>
 
@@ -3359,12 +3451,20 @@
             <div class="modal-drag-pill"></div>
             <div class="modal-header-between">
                 <h3 id="v28-sendopt-title">Send Later</h3>
-                <button id="close-send-opts-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+                <button id="close-send-opts-btn" class="icon-btn" type="button" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
-            <label class="v28-row" style="cursor:pointer;"><input type="checkbox" id="v28-silent-check"><span>Silent (no push alert)</span></label>
-            <div class="v28-pill-group" style="margin-top:12px;">
-                <button type="button" class="v28-chip" data-sched-ms="600000">In 10m</button>
-                <button type="button" class="v28-chip" data-sched-ms="3600000">In 1h</button>
+            <label class="v29-switch-row">
+                <span>Silent</span>
+                <span class="v29-switch"><input type="checkbox" id="v28-silent-check"><span class="v29-switch-track"></span></span>
+            </label>
+            <div class="v29-sched-grid">
+                <button type="button" class="v28-chip" data-sched-ms="600000">10m</button>
+                <button type="button" class="v28-chip" data-sched-ms="3600000">1h</button>
                 <button type="button" class="v28-chip" data-sched-ms="86400000">Tomorrow</button>
             </div>
         </div>
@@ -3375,11 +3475,12 @@
         <div class="modal-content form-modal">
             <div class="modal-drag-pill"></div>
             <div class="v28-onb-slide">
-                <div class="v28-onb-icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+                <div class="v28-onb-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
                 <h3 id="v28-onb-title">Clean Chat</h3>
                 <p id="v28-onb-sub" class="confirm-sheet-desc">Rooms, DMs, voice notes &amp; cat stickers.</p>
                 <div id="v28-onb-dots" class="v28-onb-dots"></div>
                 <button id="v28-onb-next" class="primary-btn" type="button">Next</button>
+                <button id="v29-onb-skip" class="v29-onb-skip" type="button">Skip</button>
             </div>
         </div>
     </div>
@@ -3387,7 +3488,7 @@
     <script src="script.js?v=9.6" defer></script>
     <script src="js/v8-features.js?v=9.0" defer></script>
     <script src="js/v17-upgrades.js?v=1.3" defer></script>
-    <script src="js/v28-mega.js?v=1.0" defer></script>
+    <script src="js/v28-mega.js?v=1.1" defer></script>
 </body>
 
 </html>

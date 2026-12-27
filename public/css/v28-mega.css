@@ -1,37 +1,40 @@
 /* ==========================================================================
-   KittChat v28 — Modular Mega Upgrade Styles (Editorial Minimal across all 7 themes)
+   KittChat v29 — Cleaned Editorial Minimal Styles (all 7 themes)
    ========================================================================== */
 
-/* #13 Lobby Filter Chips */
+/* Lobby Filter Chips (borderless soft pills below search) */
 .v28-filter-chips {
     display: flex;
     gap: 6px;
     overflow-x: auto;
     scrollbar-width: none;
-    padding: 2px 2px 6px;
-    margin-bottom: 2px;
+    padding: 0 6px 10px;
+    margin: -2px 0 2px;
 }
 .v28-filter-chips::-webkit-scrollbar { display: none; }
 .v28-chip {
     flex: 0 0 auto;
-    height: 28px;
+    height: 29px;
     padding: 0 12px;
     border-radius: 999px;
-    border: 1px solid var(--border-color);
-    background: transparent;
+    border: none;
+    background: var(--input-bg);
     color: var(--text-secondary);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background 0.16s ease, color 0.16s ease, transform 0.1s ease;
 }
+.v28-chip:active { transform: scale(0.95); }
 .v28-chip.active {
     background: var(--accent);
-    color: #fff;
-    border-color: var(--accent);
+    color: var(--text-inverse, #fff);
+}
+[data-theme="dark"] .v28-chip.active {
+    color: #0b0f14;
 }
 
-/* #14 Pin indicator + #1 Archive row */
+/* Pin icon on room rows — ultra-subtle unless pinned */
 .v28-pin-btn {
     border: none;
     background: transparent;
@@ -39,10 +42,15 @@
     padding: 4px;
     border-radius: 8px;
     cursor: pointer;
-    opacity: 0.55;
+    opacity: 0.2;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    transition: opacity 0.15s ease, color 0.15s ease;
+}
+.v28-pin-btn:hover,
+.v28-pin-btn:focus-visible {
+    opacity: 0.7;
 }
 .v28-pin-btn.pinned {
     color: var(--accent);
@@ -62,7 +70,7 @@
     margin-bottom: 6px;
 }
 
-/* #3 Slash command autocomplete */
+/* Slash command autocomplete */
 .v28-slash-popup {
     position: absolute;
     left: 12px;
@@ -70,7 +78,7 @@
     bottom: calc(100% + 6px);
     background: var(--header-card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 16px;
+    border-radius: 18px;
     box-shadow: 0 12px 28px var(--shadow-color);
     padding: 6px;
     display: flex;
@@ -84,9 +92,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 12px;
+    padding: 9px 12px;
     border: none;
-    border-radius: 10px;
+    border-radius: 12px;
     background: transparent;
     color: var(--text-primary);
     font-size: 13px;
@@ -95,9 +103,9 @@
 }
 .v28-slash-item:hover { background: var(--input-bg); }
 .v28-slash-cmd { font-weight: 700; color: var(--accent); }
-.v28-slash-desc { font-size: 11px; color: var(--text-secondary); }
+.v28-slash-desc { font-size: 11.5px; color: var(--text-secondary); }
 
-/* #4 Hex swatch dot */
+/* Hex swatch dot */
 .v28-hex-dot {
     display: inline-block;
     width: 10px;
@@ -108,7 +116,7 @@
     border: 1px solid rgba(0, 0, 0, 0.2);
 }
 
-/* #5 Scheduled bar & #16 Welcome banner */
+/* Scheduled bar & Welcome banner */
 .v28-sched-bar,
 .v28-welcome-bar {
     display: flex;
@@ -117,19 +125,31 @@
     gap: 8px;
     padding: 7px 14px;
     font-size: 12px;
-    background: color-mix(in srgb, var(--accent) 10%, var(--header-card-bg));
+    font-weight: 500;
+    background: color-mix(in srgb, var(--accent) 9%, var(--header-card-bg));
     border-bottom: 1px solid var(--border-color);
     color: var(--text-primary);
 }
 .v28-welcome-close {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 auto;
     border: none;
+    border-radius: 50%;
     background: transparent;
     color: var(--text-secondary);
     cursor: pointer;
-    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+.v28-welcome-close:hover {
+    background: color-mix(in srgb, var(--text-secondary) 12%, transparent);
+    color: var(--text-primary);
 }
 
-/* #6 Smart consecutive message grouping */
+/* Smart consecutive message grouping */
 #messages li.v28-grouped-mid {
     margin-top: -3px !important;
 }
@@ -137,7 +157,7 @@
     display: none !important;
 }
 
-/* #9 Reminder countdown pill */
+/* Reminder countdown pill */
 .v28-reminder-pill {
     display: inline-flex;
     align-items: center;
@@ -154,7 +174,7 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* #11 Activity status chip */
+/* Activity status chip */
 .v28-activity-chip {
     display: inline-flex;
     align-items: center;
@@ -169,7 +189,7 @@
     vertical-align: middle;
 }
 
-/* #21 Animated cat sticker wiggle */
+/* Animated cat sticker wiggle */
 @keyframes v28StickerPop {
     0% { transform: scale(1) rotate(0deg); }
     30% { transform: scale(1.16) rotate(-5deg); }
@@ -180,13 +200,13 @@
     animation: v28StickerPop 0.42s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
 
-/* #24 Font pairings */
+/* Font pairings */
 body[data-font="inter"] { font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif !important; }
 body[data-font="dm"] { font-family: 'DM Sans', 'Plus Jakarta Sans', system-ui, sans-serif !important; }
 body[data-font="mono"] { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace !important; }
 body[data-font="serif"] { font-family: Georgia, 'Times New Roman', serif !important; }
 
-/* #26 Composer styles */
+/* Composer styles */
 body[data-composer="solid"] .input-pill {
     background: var(--header-card-bg) !important;
     border: 1px solid var(--border-color) !important;
@@ -203,7 +223,7 @@ body[data-composer="glass"] .input-pill {
     border: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent) !important;
 }
 
-/* #29 Seasonal CSS Wallpapers */
+/* Seasonal CSS Wallpapers */
 body[data-wp-seasonal="starlight"] #chat-screen #messages {
     background-image: radial-gradient(circle at 18% 22%, rgba(255,255,255,0.45) 1px, transparent 1.5px), radial-gradient(circle at 72% 40%, rgba(139,92,246,0.35) 1.5px, transparent 2px), radial-gradient(circle at 40% 78%, rgba(56,189,248,0.3) 1px, transparent 1.8px) !important;
     background-size: 96px 96px, 128px 128px, 110px 110px !important;
@@ -218,7 +238,7 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
     background-image: radial-gradient(circle at 0% 100%, color-mix(in srgb, #6b8f4e 14%, transparent) 0%, transparent 45%), radial-gradient(circle at 100% 0%, color-mix(in srgb, #a3be8c 16%, transparent) 0%, transparent 45%) !important;
 }
 
-/* #36 Tournament bracket card */
+/* Tournament bracket card */
 .v28-tourney-card {
     display: flex;
     flex-direction: column;
@@ -237,17 +257,17 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 5px 9px;
+    padding: 6px 10px;
     border-radius: 10px;
     background: var(--input-bg);
     font-size: 12px;
     font-weight: 600;
 }
 
-/* #40 Spectator mini cat reactions on game cards */
+/* Spectator mini cat reactions on game cards */
 .v28-spec-bar {
     display: flex;
-    gap: 4px;
+    gap: 5px;
     margin-top: 6px;
     justify-content: center;
 }
@@ -255,16 +275,25 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    border: 1px solid var(--border-color);
-    background: var(--header-card-bg);
+    border: none;
+    background: var(--input-bg);
     padding: 3px;
     cursor: pointer;
     transition: transform 0.1s ease;
 }
 .v28-spec-btn:active { transform: scale(0.86); }
 .v28-spec-btn img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.v28-burst-img {
+    position: absolute;
+    right: 12px;
+    top: -6px;
+    width: 28px;
+    height: 28px;
+    z-index: 5;
+    pointer-events: none;
+}
 
-/* #44 Blur privacy veil when app is backgrounded */
+/* Blur privacy veil when app is backgrounded */
 .v28-privacy-veil {
     position: fixed;
     inset: 0;
@@ -283,7 +312,7 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
 }
 .v28-privacy-veil.hidden { display: none !important; }
 
-/* #46 Retry dot on failed/queued messages */
+/* Retry dot on failed/queued messages */
 .v28-retry-btn {
     border: none;
     border-radius: 999px;
@@ -296,44 +325,270 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
     margin-left: 6px;
 }
 
-/* #23 Cat Avatar Pack #2 picker & #22 Custom Sticker Maker */
+/* ==========================================================================
+   Studio Modal (Clean 3-Tab Editorial Layout)
+   ========================================================================== */
+.v29-studio-sheet {
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+.v29-studio-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin-bottom: 14px;
+}
+.v29-studio-pane {
+    overflow-y: auto;
+    scrollbar-width: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 4px;
+}
+.v29-studio-pane::-webkit-scrollbar { display: none; }
+.v29-studio-pane.hidden { display: none !important; }
+
+.v29-pref-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.v29-pref-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 2px;
+}
+.v29-pref-lbl {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+    flex: 0 0 auto;
+}
+.v29-seg {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.v29-seg::-webkit-scrollbar { display: none; }
+.v29-seg .v28-chip {
+    height: 30px;
+    padding: 0 11px;
+    font-size: 11.5px;
+}
+
+/* Cat Avatar Pack #2 Grid */
 .v28-avatar2-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-    padding: 6px 0;
+    gap: 12px;
+    padding: 6px 2px 10px;
 }
 .v28-av2-btn {
     border: 2px solid transparent;
     border-radius: 50%;
-    padding: 3px;
+    padding: 4px;
     background: var(--input-bg);
     cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.v28-av2-btn.active { border-color: var(--accent); }
+.v28-av2-btn:active { transform: scale(0.92); }
+.v28-av2-btn.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
 .v28-av2-btn img { width: 100%; aspect-ratio: 1; border-radius: 50%; display: block; }
 
-.v28-sticker-canvas {
-    width: 180px;
-    height: 180px;
-    margin: 10px auto;
-    display: block;
-    border-radius: 26px;
-    background: var(--input-bg);
-    border: 2px dashed var(--border-color);
+/* Tools tab — Settings-style minimal rows */
+.v29-tool-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.v29-tool-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 10px 8px;
+    border: none;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.14s ease;
+}
+.v29-tool-item:hover { background: var(--input-bg); }
+.v29-tool-lead {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.v29-tool-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--accent) 11%, var(--input-bg));
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+}
+.v29-tool-chev {
+    color: var(--text-secondary);
+    opacity: 0.45;
+}
+.v29-divider {
+    height: 1px;
+    background: var(--border-color);
+    opacity: 0.65;
+    margin: 4px 6px;
+}
+.v29-storage-foot {
+    text-align: center;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    padding: 8px 4px 2px;
+    opacity: 0.85;
 }
 
-/* #30 Onboarding 3-slide sheet */
+/* Native-style pill switch for Silent Send & Blur Veil */
+.v29-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--input-bg);
+    cursor: pointer;
+    user-select: none;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.v29-switch {
+    position: relative;
+    width: 42px;
+    height: 24px;
+    flex: 0 0 auto;
+}
+.v29-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.v29-switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-secondary) 26%, transparent);
+    transition: background 0.18s ease;
+}
+.v29-switch-track::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    transition: transform 0.18s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+.v29-switch input:checked + .v29-switch-track {
+    background: var(--accent);
+}
+.v29-switch input:checked + .v29-switch-track::after {
+    transform: translateX(18px);
+}
+
+/* Send Later equal 3-up buttons */
+.v29-sched-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+}
+.v29-sched-grid .v28-chip {
+    height: 38px;
+    font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Custom Sticker Maker */
+.v29-sticker-sheet { text-align: center; }
+.v28-sticker-canvas {
+    width: 176px;
+    height: 176px;
+    margin: 6px auto 12px;
+    display: block;
+    border-radius: 28px;
+    background: var(--input-bg);
+    border: 2px dashed color-mix(in srgb, var(--accent) 32%, var(--border-color));
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.12s ease;
+}
+.v28-sticker-canvas:active { transform: scale(0.97); }
+.v29-file-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.v29-stk-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.v29-file-btn {
+    flex: 1;
+    height: 44px;
+    border-radius: 999px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 13.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: background 0.14s ease;
+}
+.v29-file-btn:hover { background: color-mix(in srgb, var(--accent) 12%, var(--input-bg)); }
+.v29-stk-actions .primary-btn {
+    flex: 1;
+    height: 44px;
+    margin: 0;
+}
+
+/* Onboarding 3-slide sheet */
 .v28-onb-slide {
     text-align: center;
-    padding: 20px 10px 14px;
+    padding: 18px 10px 10px;
 }
 .v28-onb-icon {
-    width: 68px;
-    height: 68px;
+    width: 64px;
+    height: 64px;
     margin: 0 auto 14px;
-    border-radius: 22px;
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
     color: var(--accent);
     display: flex;
     align-items: center;
@@ -343,19 +598,49 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
     display: flex;
     justify-content: center;
     gap: 6px;
-    margin: 10px 0 16px;
+    margin: 12px 0 18px;
 }
-.v28-onb-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border-color); display: inline-block; }
+.v28-onb-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border-color); display: inline-block; transition: width 0.2s ease; }
 .v28-onb-dots i.on { width: 16px; border-radius: 999px; background: var(--accent); }
+.v29-onb-skip {
+    margin-top: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 14px;
+}
 
-/* #31–#34 New Play AI Games (Slide, Flood, Scramble, Beat) */
+/* ==========================================================================
+   Play AI Dial Micro-Polish & New v28 Games (Slide, Flood, Scramble, Beat)
+   ========================================================================== */
+.play-ai-game-label {
+    margin-top: 2px !important;
+    margin-bottom: 1px !important;
+}
+.play-ai-dial-dots {
+    gap: 4px !important;
+    height: 7px !important;
+}
+.play-ai-dial-dots i {
+    width: 3.5px !important;
+    height: 3.5px !important;
+    opacity: 0.2 !important;
+}
+.play-ai-dial-dots i.on {
+    width: 11px !important;
+    opacity: 0.92 !important;
+}
+
 .arcade-slide-grid {
     display: grid;
     grid-template-columns: repeat(3, 76px);
     gap: 6px;
     justify-content: center;
     padding: 8px;
-    border-radius: 18px;
+    border-radius: 20px;
     background: var(--input-bg);
     border: 1px solid var(--border-color);
 }
@@ -369,7 +654,7 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
     cursor: pointer;
     overflow: hidden;
     position: relative;
-    box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.16);
+    box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.14);
     transition: transform 0.1s ease;
 }
 .slide-tile.empty { background: transparent; box-shadow: none; cursor: default; }
@@ -382,7 +667,7 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
     font-weight: 800;
     padding: 1px 4px;
     border-radius: 6px;
-    background: rgba(0, 0, 0, 0.55);
+    background: rgba(0, 0, 0, 0.5);
     color: #fff;
 }
 
@@ -390,73 +675,101 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
 }
 .arcade-flood-grid {
     display: grid;
     grid-template-columns: repeat(8, 28px);
     gap: 2px;
-    padding: 6px;
-    border-radius: 16px;
+    padding: 7px;
+    border-radius: 18px;
     background: var(--input-bg);
     border: 1px solid var(--border-color);
 }
 .flood-cell { width: 28px; height: 28px; border-radius: 6px; }
-.flood-palette { display: flex; gap: 8px; }
+.flood-palette { display: flex; gap: 10px; }
 .flood-swatch {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
-    border: 2.5px solid var(--header-card-bg);
-    box-shadow: 0 3px 10px var(--shadow-color);
+    border: 2px solid var(--header-card-bg);
+    box-shadow: 0 2px 8px var(--shadow-color);
     cursor: pointer;
+    transition: transform 0.12s ease;
 }
+.flood-swatch:active { transform: scale(0.88); }
 
 .arcade-scram-wrap {
-    width: min(290px, 82vw);
-    min-height: 210px;
-    border-radius: 22px;
-    background: color-mix(in srgb, var(--header-card-bg) 82%, transparent);
+    width: min(292px, 82vw);
+    min-height: 204px;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--header-card-bg) 86%, transparent);
     border: 1px solid var(--border-color);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 12px;
-    padding: 18px 14px;
+    padding: 20px 16px;
 }
 .scram-letters {
-    font-size: 28px;
+    font-size: 27px;
     font-weight: 900;
     letter-spacing: 0.18em;
     color: var(--accent);
 }
-.scram-hint { font-size: 12px; color: var(--text-secondary); }
-.scram-input-row { display: flex; gap: 6px; width: 100%; }
+.scram-hint { font-size: 12px; color: var(--text-secondary); font-weight: 500; }
+.scram-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+.v29-thread-row { margin-top: 10px; }
 .scram-input {
     flex: 1;
-    height: 38px;
+    min-width: 0;
+    height: 40px;
     border-radius: 999px;
-    border: 1px solid var(--border-color);
+    border: none;
     background: var(--input-bg);
     color: var(--text-primary);
-    padding: 0 14px;
+    padding: 0 15px;
     font-size: 14px;
-    text-transform: uppercase;
+    font-weight: 600;
     outline: none;
 }
+.scram-input::placeholder { color: var(--text-secondary); opacity: 0.72; }
+.scram-input-upper { text-transform: uppercase; letter-spacing: 0.06em; }
+.scram-input-upper::placeholder { text-transform: none; letter-spacing: 0; }
+.v29-round-send {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
+    border: none;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--text-inverse, #fff);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 60%, transparent);
+    transition: transform 0.12s ease;
+}
+.v29-round-send:active { transform: scale(0.92); }
+[data-theme="dark"] .v29-round-send { color: #0b0f14; }
 
 .arcade-beat-arena {
     width: min(260px, 76vw);
-    height: 230px;
+    height: 224px;
     border-radius: 24px;
-    background: color-mix(in srgb, var(--header-card-bg) 82%, transparent);
+    background: color-mix(in srgb, var(--header-card-bg) 86%, transparent);
     border: 1px solid var(--border-color);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 12px;
     position: relative;
     cursor: pointer;
     touch-action: manipulation;
@@ -481,35 +794,50 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
 }
 #beat-hint-lbl {
     position: absolute;
-    bottom: 12px;
+    bottom: 13px;
     left: 0;
     right: 0;
     text-align: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.72;
 }
 
-/* #38 Achievement badges */
+/* Achievement badges (soft tinted, crisp SVG icons) */
 .v28-badge-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 8px;
-    margin-top: 8px;
+    margin-top: 6px;
 }
 .v28-badge-item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: 9px;
+    padding: 11px 12px;
     border-radius: 14px;
     background: var(--input-bg);
     font-size: 13px;
     font-weight: 600;
     color: var(--text-secondary);
-    opacity: 0.55;
+    opacity: 0.58;
 }
 .v28-badge-item.done {
     opacity: 1;
     color: var(--text-primary);
-    box-shadow: inset 0 0 0 1.5px var(--accent);
+    background: color-mix(in srgb, var(--accent) 13%, var(--input-bg));
+}
+.v29-badge-ic {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    flex: 0 0 auto;
+}
+.v28-badge-item.done .v29-badge-ic {
+    color: var(--accent);
 }
 .v28-streak-fire {
     font-size: 11px;
@@ -518,43 +846,61 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
     margin-left: 4px;
 }
 
-/* Compact rows for Studio / Storage / Sessions */
+/* Compact rows for Thread / Bookmarks / Sessions */
 .v28-list {
     display: flex;
     flex-direction: column;
     gap: 6px;
     max-height: 280px;
     overflow-y: auto;
-    margin-top: 8px;
+    margin-top: 4px;
 }
 .v28-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 9px 12px;
-    border-radius: 12px;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
     background: var(--input-bg);
     font-size: 13px;
 }
-.v28-pill-group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 6px 0 10px;
+.v29-row-body {
+    min-width: 0;
+    flex: 1;
 }
-.v28-section-lbl {
-    font-size: 10.5px;
-    font-weight: 800;
-    letter-spacing: 0.1em;
+.v29-row-title {
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.v29-row-sub {
+    font-size: 11.5px;
     color: var(--text-secondary);
-    margin: 10px 0 4px;
-    text-transform: uppercase;
+    margin-top: 2px;
 }
+.v29-row-tag {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 11%, transparent);
+    padding: 1px 7px;
+    border-radius: 999px;
+    margin-top: 4px;
+}
+.v29-row-meta {
+    font-size: 11px;
+    color: var(--text-secondary);
+    flex: 0 0 auto;
+}
+
 @media (max-height: 790px) {
     .arcade-slide-grid { grid-template-columns: repeat(3, 66px); gap: 5px; }
     .slide-tile { width: 66px; height: 66px; }
     .arcade-flood-grid { grid-template-columns: repeat(8, 24px); }
     .flood-cell { width: 24px; height: 24px; }
-    .arcade-beat-arena { height: 200px; }
+    .arcade-beat-arena { height: 196px; }
 }

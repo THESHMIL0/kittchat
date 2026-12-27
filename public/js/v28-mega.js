@@ -46,6 +46,9 @@
         '/avatars/cat-mint.png', '/avatars/cat-butter.png', '/avatars/cat-rose.png', '/avatars/cat-sky.png',
         '/avatars/cat-lavender.png', '/avatars/cat-peach.png', '/avatars/cat-blush.png', '/avatars/cat-slate.png'
     ];
+    const SVG_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    const SVG_STAR_ON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+    const SVG_RING_OFF = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>';
 
     // ---------------------------------------------------------
     // #24 Fonts, #25 Auto Theme, #26 Composer Style, #29 Seasonal Wallpapers
@@ -438,8 +441,8 @@
             if (!threadList || !d || d.parentId !== activeThreadParent) return;
             const rows = Array.isArray(d.replies) ? d.replies : [];
             threadList.innerHTML = rows.length
-                ? rows.map(r => `<div class="v28-row"><div><strong>${esc(r.user || 'User')}</strong><div style="font-size:12px;color:var(--text-secondary)">${esc(r.text || '')}</div></div><span style="font-size:11px;color:var(--text-secondary)">${esc(r.time || '')}</span></div>`).join('')
-                : '<div class="lb-empty">No replies yet</div>';
+                ? rows.map(r => `<div class="v28-row"><div class="v29-row-body"><div class="v29-row-title">${esc(r.user || 'User')}</div><div class="v29-row-sub">${esc(r.text || '')}</div></div><span class="v29-row-meta">${esc(r.time || '')}</span></div>`).join('')
+                : '<div class="lb-empty">Empty</div>';
         });
         socket.on('spectate burst', (d) => {
             if (!d || !d.msgId || !d.slug) return;
@@ -447,8 +450,7 @@
             if (!li) return;
             const img = document.createElement('img');
             img.src = `/stickers/cat-${d.slug}.png`;
-            img.className = 'mini-cat-react v28-pop';
-            img.style.cssText = 'position:absolute;right:12px;top:-6px;width:28px;height:28px;z-index:5;pointer-events:none;';
+            img.className = 'mini-cat-react v28-pop v28-burst-img';
             li.appendChild(img);
             setTimeout(() => img.remove(), 900);
         });
@@ -456,7 +458,7 @@
             const grid = document.getElementById('v28-achievements-grid');
             if (!grid || !d) return;
             const list = Array.isArray(d.list) ? d.list : [];
-            grid.innerHTML = list.map(a => `<div class="v28-badge-item${a.done ? ' done' : ''}"><span>${a.done ? '★' : '○'}</span><span>${esc(a.label)}</span></div>`).join('');
+            grid.innerHTML = list.map(a => `<div class="v28-badge-item${a.done ? ' done' : ''}"><span class="v29-badge-ic">${a.done ? SVG_STAR_ON : SVG_RING_OFF}</span><span>${esc(a.label)}</span></div>`).join('');
         });
         socket.on('scheduled list', (list) => {
             const bar = document.getElementById('v28-sched-bar');
@@ -464,7 +466,7 @@
             const arr = Array.isArray(list) ? list : [];
             if (!arr.length) { bar.classList.add('hidden'); return; }
             const next = arr[0];
-            bar.innerHTML = `<span>Scheduled (${arr.length}): ${esc(next.text.slice(0, 26))}</span><button type="button" class="v28-welcome-close" data-cancel-sch="${esc(next.id)}">✕</button>`;
+            bar.innerHTML = `<span>Scheduled (${arr.length}): ${esc(next.text.slice(0, 26))}</span><button type="button" class="v28-welcome-close" data-cancel-sch="${esc(next.id)}" aria-label="Cancel">${SVG_X}</button>`;
             bar.classList.remove('hidden');
         });
         socket.on('room mod updated', (meta) => {
@@ -474,7 +476,7 @@
             if (wb && meta.welcomeNote && activeRoomId) {
                 const seen = readJson(LS.seenWelcome, {});
                 if (!seen[activeRoomId]) {
-                    wb.innerHTML = `<span>${esc(meta.welcomeNote)}</span><button type="button" class="v28-welcome-close" id="v28-dismiss-welcome">✕</button>`;
+                    wb.innerHTML = `<span>${esc(meta.welcomeNote)}</span><button type="button" class="v28-welcome-close" id="v28-dismiss-welcome" aria-label="Dismiss">${SVG_X}</button>`;
                     wb.classList.remove('hidden');
                 }
             }
@@ -483,7 +485,7 @@
     document.addEventListener('click', (e) => {
         const c = e.target.closest('[data-cancel-sch]');
         if (c && socket) socket.emit('cancel scheduled', { id: c.dataset.cancelSch });
-        if (e.target.id === 'v28-dismiss-welcome') {
+        if (e.target.closest('#v28-dismiss-welcome')) {
             const wb = document.getElementById('v28-welcome-bar');
             if (wb) wb.classList.add('hidden');
             if (activeRoomId) { const seen = readJson(LS.seenWelcome, {}); seen[activeRoomId] = 1; writeJson(LS.seenWelcome, seen); }
@@ -508,8 +510,8 @@
         const rows = readJson(LS.bookmarks, []);
         if (l) {
             l.innerHTML = rows.length
-                ? rows.map((r, i) => `<div class="v28-row"><div><div style="font-weight:600">${esc(r.text)}</div><div style="font-size:11px;color:var(--text-secondary)">${esc(r.col)}</div></div><button type="button" class="v28-welcome-close" data-del-bm="${i}">✕</button></div>`).join('')
-                : '<div class="lb-empty">No bookmarks yet</div>';
+                ? rows.map((r, i) => `<div class="v28-row"><div class="v29-row-body"><div class="v29-row-title">${esc(r.text)}</div><span class="v29-row-tag">${esc(r.col)}</span></div><button type="button" class="v28-welcome-close" data-del-bm="${i}" aria-label="Remove">${SVG_X}</button></div>`).join('')
+                : '<div class="lb-empty">Empty</div>';
         }
         openM(m);
     }
@@ -547,11 +549,16 @@
     // #22 Custom Sticker Maker
     const stkCanvas = document.getElementById('v28-sticker-canvas');
     const stkFile = document.getElementById('v28-sticker-file');
+    const stkPickLbl = document.getElementById('v29-sticker-pick-lbl');
     let pendingCustomSticker = '';
+    if (stkCanvas && stkFile) {
+        stkCanvas.addEventListener('click', () => stkFile.click());
+    }
     if (stkFile && stkCanvas) {
         stkFile.addEventListener('change', () => {
             const f = stkFile.files && stkFile.files[0];
             if (!f) return;
+            if (stkPickLbl) stkPickLbl.textContent = 'Change';
             const r = new FileReader();
             r.onload = () => {
                 const img = new Image();
@@ -596,13 +603,27 @@
         const stks = readJson(LS.customStickers, []).length;
         el.textContent = `${Math.round(totalBytes / 1024)} KB · ${drafts} drafts · ${bm} saved · ${stks} stickers`;
     }
+    function switchStudioTab(tab) {
+        if (!studioModal) return;
+        studioModal.querySelectorAll('[data-st-tab]').forEach(b => {
+            const on = b.dataset.stTab === tab;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        studioModal.querySelectorAll('[data-st-pane]').forEach(p => {
+            p.classList.toggle('hidden', p.dataset.stPane !== tab);
+        });
+    }
     if (openStudioBtn && studioModal) {
         openStudioBtn.addEventListener('click', () => {
             syncStorageBreakdown();
+            const curAv = (typeof currentUser !== 'undefined' && currentUser && currentUser.avatar) || '';
             const avGrid = document.getElementById('v28-avatar2-grid');
             if (avGrid) {
-                avGrid.innerHTML = CAT2_AVATARS.map(u => `<button type="button" class="v28-av2-btn" data-av2="${u}"><img src="${u}" alt="cat avatar"></button>`).join('');
+                avGrid.innerHTML = CAT2_AVATARS.map(u => `<button type="button" class="v28-av2-btn${u === curAv ? ' active' : ''}" data-av2="${u}" aria-label="Select avatar"><img src="${u}" alt="cat avatar"></button>`).join('');
             }
+            const veilChk = document.getElementById('v28-toggle-veil');
+            if (veilChk) veilChk.checked = localStorage.getItem(LS.blurVeil) === 'true';
             studioModal.querySelectorAll('[data-v28-font]').forEach(b => b.classList.toggle('active', b.dataset.v28Font === (localStorage.getItem(LS.font) || 'jakarta')));
             studioModal.querySelectorAll('[data-v28-comp]').forEach(b => b.classList.toggle('active', b.dataset.v28Comp === (localStorage.getItem(LS.composer) || 'glass')));
             studioModal.querySelectorAll('[data-v28-snd]').forEach(b => b.classList.toggle('active', b.dataset.v28Snd === (localStorage.getItem(LS.soundPack) || 'soft')));
@@ -610,13 +631,21 @@
             studioModal.querySelectorAll('[data-v28-auto]').forEach(b => b.classList.toggle('active', b.dataset.v28Auto === (localStorage.getItem(LS.autoTheme) || 'manual')));
             studioModal.querySelectorAll('[data-v28-cmp]').forEach(b => b.classList.toggle('active', b.dataset.v28Cmp === (localStorage.getItem(LS.compress) || 'high')));
             studioModal.querySelectorAll('[data-v28-lock]').forEach(b => b.classList.toggle('active', b.dataset.v28Lock === (localStorage.getItem(LS.autoLockMin) || '0')));
+            switchStudioTab('look');
             openM(studioModal);
         });
     }
     document.getElementById('close-v28-studio-btn')?.addEventListener('click', () => closeM(studioModal));
+    document.getElementById('v28-toggle-veil')?.addEventListener('change', (e) => {
+        const next = !!e.target.checked;
+        localStorage.setItem(LS.blurVeil, String(next));
+        toast(next ? 'Privacy blur ON' : 'Privacy blur OFF');
+    });
     if (studioModal) {
         studioModal.addEventListener('click', (e) => {
             if (e.target === studioModal) { closeM(studioModal); return; }
+            const tabBtn = e.target.closest('[data-st-tab]');
+            if (tabBtn) { switchStudioTab(tabBtn.dataset.stTab); return; }
             const t = e.target.closest('button');
             if (!t) return;
             if (t.dataset.v28Font) { localStorage.setItem(LS.font, t.dataset.v28Font); applyPrefs(); studioModal.querySelectorAll('[data-v28-font]').forEach(b => b.classList.toggle('active', b === t)); }
@@ -624,9 +653,10 @@
             if (t.dataset.v28Snd) { localStorage.setItem(LS.soundPack, t.dataset.v28Snd); window.__v28PlayTone('pop'); studioModal.querySelectorAll('[data-v28-snd]').forEach(b => b.classList.toggle('active', b === t)); }
             if (t.dataset.v28Wp !== undefined) { localStorage.setItem(LS.wpSeasonal, t.dataset.v28Wp); applyPrefs(); studioModal.querySelectorAll('[data-v28-wp]').forEach(b => b.classList.toggle('active', b === t)); }
             if (t.dataset.v28Auto) { localStorage.setItem(LS.autoTheme, t.dataset.v28Auto); applyPrefs(); studioModal.querySelectorAll('[data-v28-auto]').forEach(b => b.classList.toggle('active', b === t)); }
-            if (t.dataset.v28Cmp) { localStorage.setItem(LS.compress, t.dataset.v28Cmp); studioModal.querySelectorAll('[data-v28-cmp]').forEach(b => b.classList.toggle('active', b === t)); toast('Compression: ' + t.dataset.v28Cmp); }
+            if (t.dataset.v28Cmp) { localStorage.setItem(LS.compress, t.dataset.v28Cmp); studioModal.querySelectorAll('[data-v28-cmp]').forEach(b => b.classList.toggle('active', b === t)); toast('Photos: ' + t.dataset.v28Cmp); }
             if (t.dataset.v28Lock !== undefined) { localStorage.setItem(LS.autoLockMin, t.dataset.v28Lock); studioModal.querySelectorAll('[data-v28-lock]').forEach(b => b.classList.toggle('active', b === t)); }
             if (t.dataset.av2) {
+                studioModal.querySelectorAll('.v28-av2-btn').forEach(b => b.classList.toggle('active', b === t));
                 if (typeof currentUser !== 'undefined' && currentUser) {
                     currentUser.avatar = t.dataset.av2;
                     if (typeof saveUserLocally === 'function') saveUserLocally();
@@ -641,11 +671,6 @@
             if (t.id === 'v28-open-sessions') { closeM(studioModal); openSessions(); }
             if (t.id === 'v28-download-card') downloadContactCard();
             if (t.id === 'v28-open-onb') { closeM(studioModal); showOnboarding(0); }
-            if (t.id === 'v28-toggle-veil') {
-                const next = localStorage.getItem(LS.blurVeil) !== 'true';
-                localStorage.setItem(LS.blurVeil, String(next));
-                toast(next ? 'Privacy blur ON' : 'Privacy blur OFF');
-            }
         });
     }
 
@@ -660,7 +685,7 @@
             const r = await fetch('/api/sessions', { headers: { 'x-kitt-uid': uid, 'x-kitt-token': tok } });
             const d = await r.json();
             if (!d.ok || !Array.isArray(d.sessions)) throw new Error('failed');
-            listEl.innerHTML = d.sessions.map(s => `<div class="v28-row"><div><strong>${esc(s.device)}</strong><div style="font-size:11px;color:var(--text-secondary)">${esc(s.room)}</div></div><button type="button" class="clean-subtle-btn" data-rev-sid="${esc(s.socketId)}">Revoke</button></div>`).join('') || '<div class="lb-empty">No active sessions</div>';
+            listEl.innerHTML = d.sessions.map(s => `<div class="v28-row"><div class="v29-row-body"><div class="v29-row-title">${esc(s.device)}</div><div class="v29-row-sub">${esc(s.room)}</div></div><button type="button" class="clean-subtle-btn" data-rev-sid="${esc(s.socketId)}">Revoke</button></div>`).join('') || '<div class="lb-empty">Empty</div>';
         } catch (e) { if (listEl) listEl.innerHTML = '<div class="lb-empty">Unable to load</div>'; }
     }
     document.addEventListener('click', async (e) => {
@@ -704,14 +729,22 @@
         const t = document.getElementById('v28-onb-title');
         const s = document.getElementById('v28-onb-sub');
         const dots = document.getElementById('v28-onb-dots');
+        const nxt = document.getElementById('v28-onb-next');
+        const skip = document.getElementById('v29-onb-skip');
         if (t) t.textContent = ONB_SLIDES[onbIdx].title;
         if (s) s.textContent = ONB_SLIDES[onbIdx].sub;
         if (dots) dots.innerHTML = ONB_SLIDES.map((_, i) => `<i class="${i === onbIdx ? 'on' : ''}"></i>`).join('');
+        if (nxt) nxt.textContent = onbIdx === 2 ? 'Done' : 'Next';
+        if (skip) skip.classList.toggle('hidden', onbIdx === 2);
         openM(m);
     }
     document.getElementById('v28-onb-next')?.addEventListener('click', () => {
         if (onbIdx < 2) showOnboarding(onbIdx + 1);
         else { localStorage.setItem(LS.onbDone, '1'); closeM(document.getElementById('onboarding-modal')); }
+    });
+    document.getElementById('v29-onb-skip')?.addEventListener('click', () => {
+        localStorage.setItem(LS.onbDone, '1');
+        closeM(document.getElementById('onboarding-modal'));
     });
 
     // =====================================================================
@@ -931,7 +964,7 @@
         if (ring) { ring.style.width = '150px'; ring.style.height = '150px'; }
         document.getElementById('beat-hint-lbl')?.classList.remove('hidden');
         const st = document.getElementById('play-ai-status');
-        if (st) st.textContent = 'Tap to play';
+        if (st) st.textContent = 'Tap';
     };
 
     // #20 Birthday confetti on login if today matches stored MM-DD
