@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.47">
+    <link rel="stylesheet" href="style.css?v=6.48">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -1487,6 +1487,14 @@
                 <button class="react-btn react-btn-svg" data-emoji="😢" title="Sad" aria-label="React Sad" type="button"><svg viewBox="0 0 28 28" width="26" height="26" fill="none" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="#ede9fe"/><circle cx="14" cy="14" r="8" fill="#fff" stroke="#064e3b" stroke-width="1.9"/><path d="M10 12.5q1.5 1.2 3 0M15 12.5q1.5 1.2 3 0" stroke="#064e3b" stroke-width="1.6" stroke-linecap="round"/><path d="M11 17.5q3-2.2 6 0" stroke="#064e3b" stroke-width="1.6" stroke-linecap="round"/><path d="M10.5 14v3" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/></svg></button>
                 <button class="react-btn react-btn-svg" data-emoji="🔥" title="Fire" aria-label="React Fire" type="button"><svg viewBox="0 0 28 28" width="26" height="26" fill="none" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="#ffedd5"/><path d="M14.5 6.5c.5 3.2 4.5 5 4.5 9.2a5 5 0 1 1-10 0c0-2.4 1.2-4 2.4-5.2-.2 1.8 1 2.7 1.8 2.7-.2-2.2.3-4.6 1.3-6.7z" fill="#f97316" stroke="#064e3b" stroke-width="1.7" stroke-linejoin="round"/></svg></button>
             </div>
+            <div class="cat-reaction-bar" role="group" aria-label="Cat reactions">
+                <button class="cat-react-btn" data-cat-react="cat:love" type="button" title="Love" aria-label="React Love cat"><img src="/stickers/cat-love.png" alt=""></button>
+                <button class="cat-react-btn" data-cat-react="cat:laugh" type="button" title="Laugh" aria-label="React Laugh cat"><img src="/stickers/cat-laugh.png" alt=""></button>
+                <button class="cat-react-btn" data-cat-react="cat:cry" type="button" title="Cry" aria-label="React Cry cat"><img src="/stickers/cat-cry.png" alt=""></button>
+                <button class="cat-react-btn" data-cat-react="cat:bonk" type="button" title="Bonk" aria-label="React Bonk cat"><img src="/stickers/cat-bonk.png" alt=""></button>
+                <button class="cat-react-btn" data-cat-react="cat:gg" type="button" title="GG" aria-label="React GG cat"><img src="/stickers/cat-gg.png" alt=""></button>
+                <button class="cat-react-btn" data-cat-react="cat:thumbsup" type="button" title="Nice" aria-label="React Thumbs up cat"><img src="/stickers/cat-thumbsup.png" alt=""></button>
+            </div>
             <div class="menu-list">
                 <button id="opt-reply" class="menu-btn" title="Reply to message" aria-label="Reply to message"
                     type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -2542,6 +2550,22 @@
                         <button id="btn-clear-cache" class="clean-subtle-btn danger" title="Clear Offline Cache"
                             aria-label="Clear Offline Cache" type="button">Clear</button>
                     </div>
+
+                    <div id="btn-clear-drafts" class="clean-row clean-row-clickable" role="button" tabindex="0">
+                        <div class="clean-row-lead">
+                            <div class="clean-icon-box icon-storage">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 20h9"></path>
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <span class="clean-label">Drafts</span>
+                                <span class="clean-sublabel">Tap to clear unsent drafts</span>
+                            </div>
+                        </div>
+                        <span id="drafts-count-pill" class="safety-count-pill">0</span>
+                    </div>
                 </div>
             </div>
 
@@ -3071,6 +3095,25 @@
         </div>
     </div>
 
+    <!-- Quick Jump Modal (Ctrl+K / Cmd+K) -->
+    <div id="quick-jump-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="quick-jump-title">
+        <div class="modal-content form-modal quick-jump-content">
+            <div class="modal-drag-pill"></div>
+            <div class="modal-header-between">
+                <h3 id="quick-jump-title">Jump to chat</h3>
+                <button id="close-quick-jump-btn" class="icon-btn" type="button" title="Close" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <label for="quick-jump-input" class="sr-only">Search rooms and DMs</label>
+            <input type="search" id="quick-jump-input" class="quick-jump-input" placeholder="Search rooms &amp; DMs..." autocomplete="off">
+            <div id="quick-jump-list" class="quick-jump-list"></div>
+        </div>
+    </div>
+
     <!-- Reusable Minimal Confirm Sheet Modal -->
     <div id="confirm-sheet-modal" class="modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-sheet-title" aria-describedby="confirm-sheet-desc">
         <div class="modal-content form-modal confirm-sheet-content">
@@ -3084,9 +3127,9 @@
         </div>
     </div>
 
-    <script src="script.js?v=9.0" defer></script>
+    <script src="script.js?v=9.1" defer></script>
     <script src="js/v8-features.js?v=8.9" defer></script>
-    <script src="js/v17-upgrades.js?v=1.2" defer></script>
+    <script src="js/v17-upgrades.js?v=1.3" defer></script>
 </body>
 
 </html>

@@ -720,6 +720,17 @@ app.post('/api/account/delete', (req, res) => {
     for (const lbMap of Object.values(gameLeaderboard)) {
         lbMap.delete(safeUid);
     }
+    // Delete uploaded Supabase media belonging to this account's messages
+    if (mediaStore.isConfigured()) {
+        for (const h of historyStore) {
+            try {
+                const m = typeof h.data === 'string' ? JSON.parse(h.data) : h.data;
+                if (m && m.userId === safeUid && typeof m.uploadedImage === 'string' && m.uploadedImage.includes('/kittchat-media/')) {
+                    mediaStore.deleteObjectByUrl(m.uploadedImage).catch(() => { });
+                }
+            } catch (e) { }
+        }
+    }
     scheduleRoomActivityBroadcast();
     refreshDmPeersForUser(safeUid);
     scheduleDataSave();
@@ -2760,6 +2771,9 @@ io.on('connection', (socket) => {
         if (!data.viewedBy.includes(verifiedUserId)) {
             data.viewedBy.push(verifiedUserId);
             item.data = JSON.stringify(data);
+            if (pgStore.isEnabled()) {
+                pgStore.appendMessage(item).catch(() => { });
+            }
             scheduleDataSave();
         }
         socket.emit('view once consumed', { id: msgId, viewOnceCount: data.viewedBy.length });
@@ -3533,6 +3547,10 @@ io.on('connection', (socket) => {
             db.run("INSERT INTO history VALUES (?, ?, ?, ?)", [cleanMsg.id, roomId, nowMs, JSON.stringify(cleanMsg)], (err) => {
                 if (err) console.error('History insert error:', err.message);
             });
+            if (pgStore.isEnabled()) {
+                pgStore.appendMessage({ id: cleanMsg.id, roomId, timestamp: nowMs, data: cleanMsg })
+                    .catch(err => console.error('Postgres appendMessage error:', err.message));
+            }
         }
 
         if (cleanMsg.isViewOnce || cleanMsg.chatGame) {
@@ -3695,6 +3713,9 @@ io.on('connection', (socket) => {
                 }
             }
             item.data = JSON.stringify(data);
+            if (pgStore.isEnabled()) {
+                pgStore.appendMessage(item).catch(() => { });
+            }
             scheduleDataSave();
             emitPollUpdate(data);
         }
@@ -3726,6 +3747,9 @@ io.on('connection', (socket) => {
 
             data.poll.isClosed = true;
             item.data = JSON.stringify(data);
+            if (pgStore.isEnabled()) {
+                pgStore.appendMessage(item).catch(() => { });
+            }
             scheduleDataSave();
             emitPollUpdate(data);
         }
@@ -4261,10 +4285,12 @@ io.on('connection', (socket) => {
         if (!checkSocketRateLimit(socket.id, 12, 2000, 'react')) return;
         if (!isPlainObject(payload)) return;
 
+        const ALLOWED_CAT_REACTIONS = new Set(['cat:love', 'cat:laugh', 'cat:cry', 'cat:bonk', 'cat:gg', 'cat:thumbsup']);
         const msgId = sanitizeId(payload.msgId, 64);
         const rawEmoji = normalizeName(payload.emoji);
-        if (!msgId || !rawEmoji || rawEmoji.length > 24 || hasUnsafeKey(rawEmoji) || !/^[^\w<>"'`;&\\]{1,12}$/u.test(rawEmoji)) return;
-        const cleanEmoji = rawEmoji.substring(0, 12);
+        const isCatReact = ALLOWED_CAT_REACTIONS.has(rawEmoji);
+        if (!msgId || !rawEmoji || (!isCatReact && (rawEmoji.length > 24 || hasUnsafeKey(rawEmoji) || !/^[^\w<>"'`;&\\]{1,12}$/u.test(rawEmoji)))) return;
+        const cleanEmoji = isCatReact ? rawEmoji : rawEmoji.substring(0, 12);
         if (!cleanEmoji || hasUnsafeKey(cleanEmoji)) return;
 
         const item = historyById.get(msgId);
@@ -4301,6 +4327,9 @@ io.on('connection', (socket) => {
                 delete data.reactions[cleanEmoji];
             }
             item.data = JSON.stringify(data);
+            if (pgStore.isEnabled()) {
+                pgStore.appendMessage(item).catch(() => { });
+            }
             scheduleDataSave();
             if (data.isPrivateAI) {
                 emitToUserSockets(data.targetUserId || data.userId, 'update reactions', { id: msgId, reactions: data.reactions });
@@ -4353,6 +4382,9 @@ io.on('connection', (socket) => {
         data.text = cleanedText;
         data.isEdited = true;
         item.data = JSON.stringify(data);
+        if (pgStore.isEnabled()) {
+            pgStore.appendMessage(item).catch(() => { });
+        }
         scheduleDataSave();
         if (data.isPrivateAI) {
             emitToUserSockets(verifiedUserId, 'message edited', { id: msgId, roomId: data.roomId, newText: data.text, isEdited: true });
@@ -4393,6 +4425,9 @@ io.on('connection', (socket) => {
 
         if (idx !== -1) historyStore.splice(idx, 1);
         unindexHistoryItem(item);
+        if (data.uploadedImage && mediaStore.isConfigured()) {
+            mediaStore.deleteObjectByUrl(data.uploadedImage).catch(() => { });
+        }
         if (pgStore.isEnabled()) {
             pgStore.deleteMessage(msgId).catch(err => console.error('Postgres deleteMessage error:', err.message));
         }
@@ -4703,6 +4738,9 @@ setInterval(() => {
             if (m && m.expiresAt && m.expiresAt <= now) {
                 historyStore.splice(i, 1);
                 unindexHistoryItem(h);
+                if (m.uploadedImage && mediaStore.isConfigured()) {
+                    mediaStore.deleteObjectByUrl(m.uploadedImage).catch(() => { });
+                }
                 if (pgStore.isEnabled()) {
                     pgStore.deleteMessage(h.id).catch(() => { });
                 }
@@ -4740,6 +4778,34 @@ process.on('unhandledRejection', (reason) => {
 process.on('SIGINT', handleGracefulShutdown);
 process.on('SIGTERM', handleGracefulShutdown);
 
+async function migrateLegacyInlineMedia() {
+    if (!mediaStore.isConfigured()) return;
+    let migrated = 0;
+    for (let i = 0; i < historyStore.length && migrated < 25; i++) {
+        const item = historyStore[i];
+        if (!item) continue;
+        let m;
+        try { m = typeof item.data === 'string' ? JSON.parse(item.data) : item.data; } catch (e) { continue; }
+        if (!m || m.isViewOnce || m.isSticker || typeof m.uploadedImage !== 'string' || !m.uploadedImage.startsWith('data:')) continue;
+        const folder = m.isAudio ? 'audio' : (m.isVideo ? 'video' : 'image');
+        try {
+            const up = await mediaStore.uploadDataUrl(m.uploadedImage, folder);
+            if (up && up.ok && typeof up.url === 'string' && up.url.startsWith('https://')) {
+                m.uploadedImage = up.url;
+                item.data = JSON.stringify(m);
+                if (pgStore.isEnabled()) {
+                    pgStore.appendMessage(item).catch(() => { });
+                }
+                migrated++;
+            }
+        } catch (e) { }
+    }
+    if (migrated > 0) {
+        saveChatDataNow();
+        console.log(`[media] Migrated ${migrated} legacy inline media items to Supabase Storage.`);
+    }
+}
+
 const PORT = process.env.PORT || 3000;
 (async () => {
     const pgStatus = await pgStore.init();
@@ -4759,5 +4825,10 @@ const PORT = process.env.PORT || 3000;
     } else {
         console.log(`Storage mode: JSON (${pgStatus.reason || 'default'}).`);
     }
-    server.listen(PORT, '0.0.0.0', () => console.log(`🚀 Secure KittChat server running on http://0.0.0.0:${PORT} [media: ${mediaStore.getStatus()}]`));
+    server.listen(PORT, '0.0.0.0', () => {
+        console.log(`🚀 Secure KittChat server running on http://0.0.0.0:${PORT} [media: ${mediaStore.getStatus()}]`);
+        if (pgStore.isEnabled() && mediaStore.isConfigured()) {
+            setTimeout(() => { migrateLegacyInlineMedia().catch(() => { }); }, 3000).unref();
+        }
+    });
 })();

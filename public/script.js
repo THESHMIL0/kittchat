@@ -2442,6 +2442,7 @@ function renderDmInbox() {
             const safeAvatar = getSafeAvatarUrl(t.peerAvatar, t.peerName || 'Friend');
             const timeLabel = formatDmTime(t.lastTimestamp);
             const prefix = (t.lastSenderId && currentUser && t.lastSenderId === currentUser.id) ? 'You: ' : '';
+            const hasDraft = !!(t.roomId && (localStorage.getItem('chat_draft_' + t.roomId) || '').trim());
             const previewText = t.lastMessage ? `${prefix}${t.lastMessage}` : 'Tap to say hi!';
 
             const isDmTyping = !!(window.__dmTypingRooms && window.__dmTypingRooms.has(t.roomId));
@@ -2453,7 +2454,7 @@ function renderDmInbox() {
                 </div>
                 <div class="room-card-info">
                     <div class="room-card-top-row dm-thread-top">
-                        <span class="room-card-name">${escapeHTML(t.peerName || 'Friend')}${t.isMuted ? ' <span class="safety-inline-tag" title="Muted">Muted</span>' : ''}</span>
+                        <span class="room-card-name">${escapeHTML(t.peerName || 'Friend')}${t.isMuted ? ' <span class="safety-inline-tag" title="Muted">Muted</span>' : ''}${hasDraft ? ' <span class="lobby-draft-pill">Draft</span>' : ''}</span>
                         ${timeLabel ? `<span class="dm-thread-time">${escapeHTML(timeLabel)}</span>` : ''}
                     </div>
                     <div class="room-card-sub-row dm-thread-sub">
@@ -2524,6 +2525,7 @@ function renderRoomList() {
             if (room.isLocked) subtitleParts.push('Locked');
             if (room.slowModeSec > 0) subtitleParts.push(`${room.slowModeSec}s`);
             const subtitleText = subtitleParts.join(' · ');
+            const hasDraft = !!(room.id && (localStorage.getItem('chat_draft_' + room.id) || '').trim());
 
             li.dataset.roomId = room.id || '';
             li.innerHTML = `
@@ -2533,7 +2535,7 @@ function renderRoomList() {
                 </div>
                 <div class="room-card-info">
                     <div class="room-card-top-row">
-                        <span class="room-card-name">${escapeHTML(room.name || 'Chat Room')}${isMutedRoom ? ' <span class="safety-inline-tag" title="Muted">Muted</span>' : ''}${room.isLocked ? ' <span class="safety-inline-tag locked" title="Locked">Locked</span>' : ''}</span>
+                        <span class="room-card-name">${escapeHTML(room.name || 'Chat Room')}${isMutedRoom ? ' <span class="safety-inline-tag" title="Muted">Muted</span>' : ''}${room.isLocked ? ' <span class="safety-inline-tag locked" title="Locked">Locked</span>' : ''}${hasDraft ? ' <span class="lobby-draft-pill">Draft</span>' : ''}</span>
                     </div>
                     <div class="room-card-sub-row">
                         <span class="room-card-subtitle room-live-sub">${typingN > 0 ? '<span class="lobby-typing-inline"><span class="lt-dot"></span><span class="lt-dot"></span><span class="lt-dot"></span>typing</span>' : escapeHTML(subtitleText)}</span>
@@ -5250,6 +5252,26 @@ socket.on('messages delivered', (payload) => {
     }
 });
 
+const ALLOWED_CAT_REACTS = {
+    'cat:love': '/stickers/cat-love.png',
+    'cat:laugh': '/stickers/cat-laugh.png',
+    'cat:cry': '/stickers/cat-cry.png',
+    'cat:bonk': '/stickers/cat-bonk.png',
+    'cat:gg': '/stickers/cat-gg.png',
+    'cat:thumbsup': '/stickers/cat-thumbsup.png'
+};
+
+function renderReactionEntriesHTML(entries) {
+    return entries.map(([tok, count]) => {
+        const safeCount = escapeHTML(String(count));
+        if (Object.prototype.hasOwnProperty.call(ALLOWED_CAT_REACTS, tok)) {
+            const alt = escapeHTML(tok.slice(4));
+            return `<span class="react-chip react-chip-cat"><img class="mini-cat-react" src="${ALLOWED_CAT_REACTS[tok]}" alt="${alt}"><span>${safeCount}</span></span>`;
+        }
+        return `<span class="react-chip">${escapeHTML(tok)} ${safeCount}</span>`;
+    }).join(' ');
+}
+
 socket.on('update reactions', (data) => {
     const safeId = sanitizeId(data && data.id);
     if (!safeId) return;
@@ -5261,7 +5283,6 @@ socket.on('update reactions', (data) => {
             if (badge) badge.remove();
             return;
         }
-        const reactString = entries.map(([emoji, count]) => `${emoji} ${count}`).join(' ');
         const bubble = li.querySelector('.msg-bubble') || li;
         if (!badge) {
             badge = document.createElement('div');
@@ -5269,7 +5290,7 @@ socket.on('update reactions', (data) => {
             badge.id = `reaction-count-${safeId}`;
             bubble.appendChild(badge);
         }
-        badge.textContent = reactString;
+        badge.innerHTML = renderReactionEntriesHTML(entries);
     }
 });
 
@@ -5763,7 +5784,13 @@ function getMessageInnerHTML(data, isMe, isStacked) {
                 </div>
             </div>`;
     }
-    let reactionsHTML = ''; if (data.reactions && Object.keys(data.reactions).length > 0) reactionsHTML = `<div class="reaction-badge" id="reaction-count-${safeMsgId}">${Object.entries(data.reactions).map(([e, c]) => `${escapeHTML(e)} ${escapeHTML(String(c))}`).join(' ')}</div>`;
+    let reactionsHTML = '';
+    if (data.reactions && Object.keys(data.reactions).length > 0) {
+        const reactEntries = Object.entries(data.reactions).filter(([, c]) => Number(c) > 0);
+        if (reactEntries.length > 0) {
+            reactionsHTML = `<div class="reaction-badge" id="reaction-count-${safeMsgId}">${renderReactionEntriesHTML(reactEntries)}</div>`;
+        }
+    }
     const displayTimeStr = escapeHTML(formatTo12HourTime(data.time));
     const tickHTML = isMe ? getTickHTML(data.status, safeMsgId) : '';
 
@@ -8625,9 +8652,11 @@ if (lightboxCloseBtn) {
         if (a) a.textContent = String(state.scores.ai);
         const duo = $('pai-duo-score-group');
         const solo = $('pai-solo-score-group');
-        const isSolo = state.game === '2048' || state.game === 'sim' || state.game === 'snk' || state.game === 'min';
+        const pbChip = $('play-ai-pb-chip');
+        const isSolo = ['2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint'].includes(state.game);
         if (duo) duo.classList.toggle('hidden', isSolo);
         if (solo) solo.classList.toggle('hidden', !isSolo);
+        if (pbChip && isSolo) pbChip.classList.add('hidden');
         if (isSolo) {
             const lbl = $('pai-solo-label');
             const cur = $('pai-solo-score');
@@ -8644,10 +8673,25 @@ if (lightboxCloseBtn) {
                 if (lbl) lbl.textContent = 'SCORE';
                 if (cur) cur.textContent = String(state.snk.score);
                 if (bst) bst.textContent = String(state.snk.best);
-            } else {
+            } else if (state.game === 'min') {
                 if (lbl) lbl.textContent = 'TIME';
                 if (cur) cur.textContent = `${state.min.secs}s`;
                 if (bst) bst.textContent = state.min.best > 0 ? `${state.min.best}s` : '--';
+            } else if (state.game === 'word') {
+                const wb = parseInt(localStorage.getItem('kittchat_word_streak') || '0', 10) || 0;
+                if (lbl) lbl.textContent = 'WORD';
+                if (cur) cur.textContent = '5L';
+                if (bst) bst.textContent = wb > 0 ? String(wb) : '--';
+            } else if (state.game === 'dash') {
+                const db = parseInt(localStorage.getItem('kittchat_dash_best') || '0', 10) || 0;
+                if (lbl) lbl.textContent = 'DASH';
+                if (cur) cur.textContent = '15s';
+                if (bst) bst.textContent = db > 0 ? String(db) : '--';
+            } else if (state.game === 'tint') {
+                const tb = parseInt(localStorage.getItem('kittchat_tint_best') || '0', 10) || 0;
+                if (lbl) lbl.textContent = 'TINT';
+                if (cur) cur.textContent = '20s';
+                if (bst) bst.textContent = tb > 0 ? String(tb) : '--';
             }
         }
         const shareBtn = $('play-ai-share-btn');

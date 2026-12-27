@@ -282,11 +282,10 @@
 
     function syncPlayAiPb(gameKey) {
         const chip = document.getElementById('play-ai-pb-chip');
-        if (!chip) return;
         const g = gameKey || 'xox';
         const soloGames = ['2048', 'sim', 'snk', 'min', 'word', 'dash', 'tint'];
         if (!soloGames.includes(g)) {
-            chip.classList.add('hidden');
+            if (chip) chip.classList.add('hidden');
             return;
         }
         const myId = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) || '';
@@ -295,11 +294,20 @@
         let best = myRow ? (Number(myRow.score) || 0) : 0;
         if (!best && g === 'dash') best = parseInt(localStorage.getItem('kittchat_dash_best') || '0', 10) || 0;
         if (!best && g === 'tint') best = parseInt(localStorage.getItem('kittchat_tint_best') || '0', 10) || 0;
-        if (best > 0) {
-            chip.textContent = `PB ${best}${g === 'min' ? 's' : ''}`;
-            chip.classList.remove('hidden');
-        } else {
-            chip.classList.add('hidden');
+        const bstEl = document.getElementById('pai-solo-best');
+        const soloGrp = document.getElementById('pai-solo-score-group');
+        if (bstEl && best > 0 && (g === 'dash' || g === 'tint' || g === 'word')) {
+            bstEl.textContent = `${best}${g === 'min' ? 's' : ''}`;
+        }
+        // Hide redundant PB chip when unified solo scorebar is visible
+        if (chip) {
+            const soloVisible = soloGrp && !soloGrp.classList.contains('hidden');
+            if (!soloVisible && best > 0) {
+                chip.textContent = `PB ${best}${g === 'min' ? 's' : ''}`;
+                chip.classList.remove('hidden');
+            } else {
+                chip.classList.add('hidden');
+            }
         }
     }
     window.__syncPlayAiPb = syncPlayAiPb;

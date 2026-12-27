@@ -770,4 +770,155 @@
 
     window.initTintGame = initTintGame;
     window.resetTintGame = resetTintGame;
+
+    // ---------------------------------------------------------
+    // 9. Mini Cat Reactions, Global Esc Close, Ctrl+K Quick Jump & Clear Drafts
+    // ---------------------------------------------------------
+    document.addEventListener('click', (e) => {
+        const catBtn = e.target.closest('.cat-react-btn[data-cat-react]');
+        if (!catBtn) return;
+        const token = catBtn.dataset.catReact || '';
+        const msgId = (typeof selectedMsgId !== 'undefined' && selectedMsgId) ? selectedMsgId : '';
+        if (token && msgId && typeof socket !== 'undefined' && socket) {
+            socket.emit('react message', { msgId, emoji: token });
+            if (typeof hapticFeedback === 'function') hapticFeedback('light');
+        }
+        const optModal = document.getElementById('msg-options-modal');
+        if (optModal) {
+            if (typeof closeModalAnimated === 'function') closeModalAnimated(optModal);
+            else optModal.classList.add('hidden');
+        }
+    });
+
+    const qjModal = document.getElementById('quick-jump-modal');
+    const qjInput = document.getElementById('quick-jump-input');
+    const qjList = document.getElementById('quick-jump-list');
+    const qjClose = document.getElementById('close-quick-jump-btn');
+
+    function renderQuickJump(filter = '') {
+        if (!qjList) return;
+        const q = String(filter || '').trim().toLowerCase();
+        const items = [];
+        if (typeof globalRoomList !== 'undefined' && Array.isArray(globalRoomList)) {
+            globalRoomList.forEach(r => {
+                if (!r || !r.id) return;
+                const name = String(r.name || r.id);
+                if (!q || name.toLowerCase().includes(q)) {
+                    items.push({ kind: 'room', id: r.id, name, avatar: r.logo || (typeof getDefaultCatAvatar === 'function' ? getDefaultCatAvatar(name) : '/avatars/cat-mint.png'), room: r });
+                }
+            });
+        }
+        if (typeof dmThreadsCache !== 'undefined' && Array.isArray(dmThreadsCache)) {
+            dmThreadsCache.forEach(t => {
+                if (!t || !t.roomId || t.isBlocked) return;
+                const name = String(t.peerName || 'DM');
+                if (!q || name.toLowerCase().includes(q)) {
+                    items.push({ kind: 'dm', id: t.roomId, name, avatar: t.peerAvatar || (typeof getDefaultCatAvatar === 'function' ? getDefaultCatAvatar(name) : '/avatars/cat-mint.png'), thread: t });
+                }
+            });
+        }
+        if (!items.length) {
+            qjList.innerHTML = '<div class="lb-empty">No matches</div>';
+            return;
+        }
+        qjList.innerHTML = items.slice(0, 12).map((it, i) => `
+            <button type="button" class="quick-jump-item" data-qj-idx="${i}">
+                <img src="${escapeHTML(it.avatar)}" alt="" class="qj-avatar">
+                <span class="qj-name">${escapeHTML(it.name)}</span>
+                <span class="qj-kind">${it.kind === 'dm' ? 'DM' : 'Room'}</span>
+            </button>
+        `).join('');
+        qjList.__items = items.slice(0, 12);
+    }
+
+    function openQuickJump() {
+        if (!qjModal) return;
+        renderQuickJump('');
+        if (qjInput) qjInput.value = '';
+        if (typeof openModalAnimated === 'function') openModalAnimated(qjModal);
+        else qjModal.classList.remove('hidden');
+        setTimeout(() => { if (qjInput) qjInput.focus(); }, 60);
+    }
+    function closeQuickJump() {
+        if (!qjModal) return;
+        if (typeof closeModalAnimated === 'function') closeModalAnimated(qjModal);
+        else qjModal.classList.add('hidden');
+    }
+    window.openQuickJump = openQuickJump;
+
+    if (qjInput) qjInput.addEventListener('input', () => renderQuickJump(qjInput.value));
+    if (qjClose) qjClose.addEventListener('click', closeQuickJump);
+    if (qjModal) {
+        qjModal.addEventListener('click', (e) => { if (e.target === qjModal) closeQuickJump(); });
+    }
+    if (qjList) {
+        qjList.addEventListener('click', (e) => {
+            const btn = e.target.closest('.quick-jump-item[data-qj-idx]');
+            if (!btn || !qjList.__items) return;
+            const it = qjList.__items[Number(btn.dataset.qjIdx)];
+            closeQuickJump();
+            if (!it) return;
+            if (it.kind === 'room' && typeof joinRoomPrompt === 'function') {
+                joinRoomPrompt(it.room);
+            } else if (it.kind === 'dm' && typeof joinRoom === 'function') {
+                activeRoomIsDM = true;
+                activeDmPeer = { userId: it.thread.peerUserId, name: it.thread.peerName, avatar: it.thread.peerAvatar, isOnline: !!it.thread.peerIsOnline };
+                joinRoom(it.id, '');
+            }
+        });
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            if (qjModal && !qjModal.classList.contains('hidden')) closeQuickJump();
+            else openQuickJump();
+            return;
+        }
+        if (e.key === 'Escape') {
+            const confirmModal = document.getElementById('confirm-sheet-modal');
+            if (confirmModal && !confirmModal.classList.contains('hidden')) return;
+            const openModals = Array.from(document.querySelectorAll('.modal:not(.hidden)'));
+            if (openModals.length > 0) {
+                const top = openModals[openModals.length - 1];
+                if (typeof closeModalAnimated === 'function') closeModalAnimated(top);
+                else top.classList.add('hidden');
+            }
+        }
+    });
+
+    const clearDraftsBtn = document.getElementById('btn-clear-drafts');
+    const draftCountPill = document.getElementById('drafts-count-pill');
+    function syncDraftCount() {
+        if (!draftCountPill) return;
+        let n = 0;
+        try {
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && k.startsWith('chat_draft_') && (localStorage.getItem(k) || '').trim()) n++;
+            }
+        } catch (e) { }
+        draftCountPill.textContent = String(n);
+    }
+    syncDraftCount();
+    const settingsBtnEl = document.getElementById('open-settings-btn');
+    if (settingsBtnEl) settingsBtnEl.addEventListener('click', syncDraftCount);
+    if (clearDraftsBtn) {
+        clearDraftsBtn.addEventListener('click', async () => {
+            const ok = typeof window.kittConfirm === 'function'
+                ? await window.kittConfirm({ title: 'Clear drafts?', desc: 'Removes unsent message drafts', okLabel: 'Clear', danger: true })
+                : true;
+            if (!ok) return;
+            const toDel = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && k.startsWith('chat_draft_')) toDel.push(k);
+            }
+            toDel.forEach(k => localStorage.removeItem(k));
+            syncDraftCount();
+            if (typeof renderRoomList === 'function') renderRoomList();
+            if (typeof renderDmInbox === 'function') renderDmInbox();
+            showToast('Drafts cleared', { type: 'success' });
+        });
+    }
 })();

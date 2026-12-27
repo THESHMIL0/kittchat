@@ -78,10 +78,46 @@ async function uploadDataUrl(dataUrl, folder = 'chat') {
     return { ok: true, configured: true, storage: 'supabase', url: publicUrl, mime: parsed.mime, size: parsed.buffer.length };
 }
 
+function extractObjectKey(publicUrl) {
+    if (!isConfigured() || typeof publicUrl !== 'string') return '';
+    const trimmed = publicUrl.trim();
+    const prefix = `${SUPABASE_URL}/storage/v1/object/public/${encodeURIComponent(SUPABASE_BUCKET)}/`;
+    if (!trimmed.startsWith(prefix)) return '';
+    const key = trimmed.slice(prefix.length);
+    if (!key || key.includes('..') || !/^(image|audio|video|chat)\/[a-zA-Z0-9._-]{1,120}$/.test(key)) {
+        return '';
+    }
+    return key;
+}
+
+async function deleteObjectByUrl(publicUrl) {
+    if (!isConfigured()) return { ok: false, deleted: false, reason: 'not_configured' };
+    const objectKey = extractObjectKey(publicUrl);
+    if (!objectKey) return { ok: false, deleted: false, reason: 'not_owned' };
+    const deleteEndpoint = `${SUPABASE_URL}/storage/v1/object/${encodeURIComponent(SUPABASE_BUCKET)}/${objectKey}`;
+    const headers = { 'apikey': SUPABASE_SERVICE_ROLE_KEY };
+    if (!SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_')) {
+        headers['Authorization'] = `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`;
+    }
+    try {
+        const res = await fetch(deleteEndpoint, { method: 'DELETE', headers });
+        if (!res.ok && res.status !== 404) {
+            console.warn(`[media] Supabase delete failed: HTTP ${res.status}`);
+            return { ok: false, deleted: false, status: res.status };
+        }
+        return { ok: true, deleted: true, status: res.status };
+    } catch (e) {
+        console.warn('[media] Supabase delete error:', e.message);
+        return { ok: false, deleted: false, reason: 'network_error' };
+    }
+}
+
 module.exports = {
     isConfigured,
     getStatus,
     parseDataUrl,
+    extractObjectKey,
     uploadDataUrl,
+    deleteObjectByUrl,
     MAX_UPLOAD_BYTES
 };
