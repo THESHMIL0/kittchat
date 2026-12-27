@@ -2326,6 +2326,11 @@ function switchLobbyTab(tabName) {
     if (dmPanel) dmPanel.classList.toggle('hidden', lobbyTab !== 'dm');
     if (gamesPanel) gamesPanel.classList.toggle('hidden', lobbyTab !== 'games');
     if (fabCreateRoom) fabCreateRoom.classList.toggle('hidden', lobbyTab !== 'rooms');
+    if (roomListScreen) {
+        roomListScreen.classList.toggle('lobby-games-active', lobbyTab === 'games');
+        const rc = roomListScreen.querySelector('.rooms-container');
+        if (rc && lobbyTab === 'games') rc.scrollTop = 0;
+    }
 
     if (lobbyTab === 'dm') {
         if (socket) socket.emit('get dm list');

@@ -16235,3 +16235,123 @@ body[data-theme="midnight"],
     color: var(--text-secondary);
     font-weight: 600;
 }
+
+/* v26: Lock Play AI game section — zero vertical scroll across all 11 games and phone heights */
+#room-list-screen.lobby-games-active .rooms-container,
+#room-list-screen:has(#play-ai-panel:not(.hidden)) .rooms-container {
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+    touch-action: manipulation;
+    padding: 6px 10px 84px !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+#room-list-screen.lobby-games-active .play-ai-panel,
+#room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-panel {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 !important;
+    gap: clamp(8px, 1.4vh, 14px) !important;
+    justify-content: center;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+#room-list-screen.lobby-games-active .play-ai-canvas,
+#room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-canvas {
+    gap: clamp(8px, 1.4vh, 14px) !important;
+    min-height: 0;
+}
+
+#room-list-screen.lobby-games-active .play-ai-stage,
+#room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-stage {
+    min-height: 0 !important;
+}
+
+#room-list-screen.lobby-games-active .play-ai-scorebar,
+#room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-scorebar {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+}
+
+#room-list-screen.lobby-games-active .play-ai-footer-actions,
+#room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-footer-actions {
+    margin-top: 0 !important;
+}
+
+@media (max-height: 790px) {
+    #room-list-screen.lobby-games-active .rooms-container,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .rooms-container {
+        padding: 4px 8px 84px !important;
+    }
+
+    #room-list-screen.lobby-games-active .play-ai-panel,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-panel {
+        gap: 6px !important;
+    }
+
+    #room-list-screen.lobby-games-active .play-ai-canvas,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-canvas {
+        gap: 6px !important;
+    }
+
+    #room-list-screen.lobby-games-active .play-ai-dial-wrap,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-dial-wrap {
+        transform: scale(0.9);
+        transform-origin: center top;
+        margin-bottom: -8px;
+    }
+
+    #room-list-screen.lobby-games-active .arcade-mem-grid,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .arcade-mem-grid {
+        max-width: 248px !important;
+        gap: 6px !important;
+    }
+
+    #room-list-screen.lobby-games-active .arcade-word-grid,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .arcade-word-grid {
+        grid-template-columns: repeat(5, 32px) !important;
+        gap: 3px !important;
+    }
+
+    #room-list-screen.lobby-games-active .word-tile,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .word-tile {
+        width: 32px !important;
+        height: 32px !important;
+        font-size: 15px !important;
+        border-radius: 8px !important;
+    }
+
+    #room-list-screen.lobby-games-active .arcade-word-kb,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .arcade-word-kb {
+        gap: 3px !important;
+        margin-top: 6px !important;
+    }
+
+    #room-list-screen.lobby-games-active .word-key,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .word-key {
+        height: 29px !important;
+        font-size: 11px !important;
+    }
+
+    #room-list-screen.lobby-games-active .arcade-dash-arena,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .arcade-dash-arena {
+        height: min(220px, 32vh) !important;
+    }
+
+    #room-list-screen.lobby-games-active .arcade-tint-wrap,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .arcade-tint-wrap {
+        min-height: 196px !important;
+        padding: 14px 12px !important;
+        gap: 12px !important;
+    }
+
+    #room-list-screen.lobby-games-active .play-ai-replay-orb,
+    #room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-replay-orb {
+        width: 40px !important;
+        height: 40px !important;
+    }
+}
