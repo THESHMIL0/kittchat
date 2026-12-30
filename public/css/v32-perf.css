@@ -7,9 +7,8 @@
 
 /* --- ALWAYS-ON OPTIMIZATIONS (zero visual downgrade) --- */
 
-/* Skip layout & paint for offscreen chat messages, rooms, and DM rows */
-#rooms-ul > li,
-#dm-threads-ul > li {
+/* Skip layout & paint for offscreen chat messages (keep DM rows instant/tappable) */
+#rooms-ul > li {
     content-visibility: auto;
     contain-intrinsic-size: auto 72px;
 }
@@ -24,7 +23,6 @@
 #chat-body-container,
 #messages,
 #rooms-ul,
-#dm-threads-ul,
 .lobby-tabs-bar,
 .v31-track-row,
 .v31-chat-pill {

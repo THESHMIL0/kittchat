@@ -2148,7 +2148,7 @@ function emitDmListToUser(userId) {
     emitToUserSockets(userId, 'dm list', getDmSummariesAndDirectory(userId));
 }
 
-function refreshDmPeersForUser(userId) {
+function refreshDmPeersForUser(userId, broadcastToLobbyWatchers = false) {
     if (!userId) return;
     const notifiedPeers = new Set();
     for (const room of rooms.values()) {
@@ -2157,6 +2157,19 @@ function refreshDmPeersForUser(userId) {
             if (peerId && !notifiedPeers.has(peerId)) {
                 notifiedPeers.add(peerId);
                 if (isUserOnline(peerId)) emitDmListToUser(peerId);
+            }
+        }
+    }
+    if (broadcastToLobbyWatchers) {
+        const lobbyRoom = io.sockets.adapter.rooms.get('__lobby_watchers');
+        if (lobbyRoom) {
+            for (const sid of lobbyRoom) {
+                const s = io.sockets.sockets.get(sid);
+                const sUid = s?.data?.verifiedUserId;
+                if (sUid && sUid !== userId && !notifiedPeers.has(sUid)) {
+                    notifiedPeers.add(sUid);
+                    emitDmListToUser(sUid);
+                }
             }
         }
     }
@@ -3303,7 +3316,9 @@ io.on('connection', (socket) => {
                 clearSocketTyping(socket, prevRoomId);
                 socket.to(prevRoomId).emit('user typing', { name: activeUsersById.get(socket.id)?.name || 'Someone', isTyping: false });
             }
-            socket.rooms.forEach(r => r !== socket.id && socket.leave(r));
+            socket.rooms.forEach(r => {
+                if (r !== socket.id && !r.startsWith('music:')) socket.leave(r);
+            });
             socket.join(room.id);
             if (prevRoomId && prevRoomId !== room.id) {
                 io.to(prevRoomId).emit('room users', getUsersInRoom(prevRoomId));
@@ -3524,7 +3539,7 @@ io.on('connection', (socket) => {
                 color: cleanColor
             });
         }
-        refreshDmPeersForUser(verifiedUserId);
+        refreshDmPeersForUser(verifiedUserId, true);
         socket.emit('dm list', getDmSummariesAndDirectory(verifiedUserId));
         emitSafetyStateToUser(verifiedUserId);
         socket.emit('profile updated', {

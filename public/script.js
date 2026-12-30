@@ -1636,7 +1636,7 @@ function initAppView() {
             updateSettingsModalUI();
         } else {
             if (roomListScreen) roomListScreen.classList.remove('hidden');
-            renderRoomList();
+            switchLobbyTab('dm');
             try { history.replaceState({ screen: 'lobby' }, '', '#lobby'); } catch (e) { }
         }
     } else {
@@ -1752,11 +1752,14 @@ if (loginBtn) {
         const setUsername = document.getElementById('settings-username');
         if (setUsername) setUsername.value = currentUser.name;
         showScreenAnimated(roomListScreen, 'forward');
-        renderRoomList();
         saveUserLocally();
+        switchLobbyTab('dm');
         if (typeof checkShowPushPromptCard === 'function') checkShowPushPromptCard();
         try { history.replaceState({ screen: 'lobby' }, '', '#lobby'); } catch (e) { }
-        if (socket) socket.emit('update profile', currentUser);
+        if (socket) {
+            socket.emit('update profile', currentUser);
+            socket.emit('get dm list');
+        }
     });
 }
 
@@ -2133,7 +2136,7 @@ if (closeProfileBtn) {
         hapticFeedback('light');
         if (profileReturnScreen === 'lobby') {
             showScreenAnimated(roomListScreen, 'back');
-            renderRoomList();
+            switchLobbyTab(lobbyTab);
             try { history.pushState({ screen: 'lobby' }, '', '#lobby'); } catch (e) { }
         } else {
             showScreenAnimated(settingsScreen, 'back');
@@ -2221,7 +2224,7 @@ if (saveProfileBtn) {
         showToast('Saved', { type: 'success' });
         if (profileReturnScreen === 'lobby') {
             showScreenAnimated(roomListScreen, 'back');
-            renderRoomList();
+            switchLobbyTab(lobbyTab);
             try { history.pushState({ screen: 'lobby' }, '', '#lobby'); } catch (e) { }
         } else {
             showScreenAnimated(settingsScreen, 'back');
@@ -2291,10 +2294,12 @@ function startDirectMessage(targetUserId) {
         showToast('Enter your name first to send messages!');
         return;
     }
-    hapticFeedback('medium');
-    if (socket) {
-        socket.emit('start dm', { targetUserId: cleanTargetId });
+    if (!socket || !socket.connected) {
+        showToast('Connecting... try again in a second');
+        return;
     }
+    hapticFeedback('medium');
+    socket.emit('start dm', { targetUserId: cleanTargetId });
 }
 
 function switchLobbyTab(tabName) {
