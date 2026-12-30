@@ -311,6 +311,24 @@
     font-weight: 700;
 }
 
+/* ==========================================================================
+   v37 — Couples Edition (DMs | Games | Music — Lobby & GC removed)
+   Keep clean top header visible on DMs so Profile, Theme & Settings stay 1 tap away!
+   ========================================================================== */
+#tab-lobby-rooms,
+#rooms-tab-panel,
+#show-create-room-btn {
+    display: none !important;
+}
+
+#room-list-screen.lobby-dm-active .lobby-header {
+    display: flex !important;
+}
+
+#room-list-screen.lobby-dm-active .rooms-container {
+    padding-top: 8px !important;
+}
+
 .kitt-lite .v31-chat-pill {
     animation: none !important;
 }

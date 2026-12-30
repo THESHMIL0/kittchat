@@ -30,6 +30,7 @@ const ALLOW_IFRAME_PREVIEW = process.env.ALLOW_IFRAME_PREVIEW === 'true' || !IS_
 // HTTP Security Headers via Helmet - strict script-src with zero unsafe-inline
 app.use(helmet({
     frameguard: ALLOW_IFRAME_PREVIEW ? false : { action: 'sameorigin' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: false,
     crossOriginOpenerPolicy: false,

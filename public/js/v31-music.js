@@ -223,22 +223,32 @@
         document.head.appendChild(tag);
     }
 
+    function applyIframeAttrs() {
+        const frame = document.querySelector('#music-yt-player iframe, iframe#music-yt-player');
+        if (frame) {
+            frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            frame.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+            frame.setAttribute('allowfullscreen', '');
+        }
+    }
+
     function initYouTubePlayer() {
         const mount = $('music-yt-player');
         if (!mount || state.ytPlayer || !window.YT || !window.YT.Player) return;
 
         try {
-            state.ytPlayer = new window.YT.Player('music-yt-player', {
+            const cfg = {
                 height: '100%',
                 width: '100%',
-                host: 'https://www.youtube-nocookie.com',
-                videoId: state.current ? state.current.videoId : undefined,
+                host: 'https://www.youtube.com',
                 playerVars: {
+                    enablejsapi: 1,
                     playsinline: 1,
                     rel: 0,
                     modestbranding: 1,
                     autoplay: 0,
                     controls: 1,
+                    fs: 1,
                     origin: window.location.origin
                 },
                 events: {
@@ -246,7 +256,11 @@
                     onStateChange: onPlayerStateChange,
                     onError: onPlayerError
                 }
-            });
+            };
+            if (state.current && state.current.videoId) cfg.videoId = state.current.videoId;
+            state.ytPlayer = new window.YT.Player('music-yt-player', cfg);
+            setTimeout(applyIframeAttrs, 50);
+            setTimeout(applyIframeAttrs, 400);
         } catch (e) {
             console.error('YouTube init failed:', e);
         }
@@ -254,6 +268,7 @@
 
     function onPlayerReady() {
         state.ytReady = true;
+        applyIframeAttrs();
         state.loadedVideoId = state.current ? state.current.videoId : '';
         const hero = $('music-hero-stage');
         if (hero && state.ytPlayer && typeof state.ytPlayer.setSize === 'function') {
@@ -291,8 +306,17 @@
         }
     }
 
-    function onPlayerError() {
-        notify('This YouTube video blocks embedding — try another.');
+    function onPlayerError(ev) {
+        const code = ev && ev.data;
+        if (code === 101 || code === 150) {
+            notify('This song blocks embedding — try another upload.');
+        } else if (code === 100) {
+            notify('Song not found or removed on YouTube.');
+        } else if (code === 153) {
+            notify('Player blocked (err 153) — please update/refresh app.');
+        } else {
+            notify(`Could not play song (code ${code || '?'}) — try Video mode.`);
+        }
     }
 
     function getSafePlayerTime() {
@@ -989,10 +1013,16 @@
                 haptic('light');
                 state.autoplayBlocked = false;
                 renderAutoplayOverlay();
-                if (state.ytReady && state.ytPlayer) {
+                if (state.ytReady && state.ytPlayer && state.current) {
                     try {
-                        state.ytPlayer.seekTo(getExpectedPos(), true);
-                        state.ytPlayer.playVideo();
+                        if (typeof state.ytPlayer.unMute === 'function') state.ytPlayer.unMute();
+                        if (state.loadedVideoId !== state.current.videoId) {
+                            state.loadedVideoId = state.current.videoId;
+                            state.ytPlayer.loadVideoById({ videoId: state.current.videoId, startSeconds: Math.floor(getExpectedPos()) });
+                        } else {
+                            state.ytPlayer.seekTo(getExpectedPos(), true);
+                            state.ytPlayer.playVideo();
+                        }
                     } catch (e) { }
                 }
             });
@@ -1010,9 +1040,28 @@
                 if (controlsLockedForMe()) return notify('Host-only controls are on.');
                 const action = state.playing ? 'pause' : 'play';
                 const pos = state.ytReady ? getSafePlayerTime() : getExpectedPos();
+                state.playing = (action === 'play');
+                renderHeader();
+                renderNowPlaying();
                 s.emit('music:control', { roomId: state.roomId, action, positionSec: pos });
-                if (action === 'play' && state.ytReady && state.ytPlayer) {
-                    try { state.ytPlayer.playVideo(); } catch (e) { }
+                if (state.ytReady && state.ytPlayer) {
+                    state.isRemoteSync = true;
+                    try {
+                        if (action === 'play') {
+                            if (typeof state.ytPlayer.unMute === 'function') state.ytPlayer.unMute();
+                            if (state.loadedVideoId !== state.current.videoId) {
+                                state.loadedVideoId = state.current.videoId;
+                                state.ytPlayer.loadVideoById({ videoId: state.current.videoId, startSeconds: Math.floor(pos) });
+                            } else {
+                                state.ytPlayer.playVideo();
+                            }
+                            state.autoplayBlocked = false;
+                            renderAutoplayOverlay();
+                        } else {
+                            state.ytPlayer.pauseVideo();
+                        }
+                    } catch (e) { }
+                    setTimeout(() => { state.isRemoteSync = false; }, 350);
                 }
             });
         }

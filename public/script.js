@@ -483,7 +483,7 @@ let currentUser = { id: savedUserId, name: '', avatar: '', about: 'Hey there! I 
 let activeRoomId = null;
 let activeRoomIsDM = false;
 let activeDmPeer = null;
-let lobbyTab = 'rooms';
+let lobbyTab = 'dm';
 let dmThreadsCache = [];
 let dmPeopleCache = [];
 let dmSearchQuery = '';
@@ -2298,10 +2298,10 @@ function startDirectMessage(targetUserId) {
 }
 
 function switchLobbyTab(tabName) {
-    if (tabName === 'dm') lobbyTab = 'dm';
-    else if (tabName === 'games') lobbyTab = 'games';
+    // Couples Edition: only DMs, Games, and Music (Lobby & GC hidden)
+    if (tabName === 'games') lobbyTab = 'games';
     else if (tabName === 'music') lobbyTab = 'music';
-    else lobbyTab = 'rooms';
+    else lobbyTab = 'dm';
 
     const tabRoomsBtn = document.getElementById('tab-lobby-rooms');
     const tabDmsBtn = document.getElementById('tab-lobby-dms');
