@@ -5387,7 +5387,7 @@ socket.on('message edited', (data) => {
             textNode.innerHTML = formatted + `<span class="edited-tag">(edited)</span>`;
         }
     }
-    if (data && data.newText && typeof data.newText === 'string' && /theshmil|galliya/i.test(data.newText)) {
+    if (data && data.newText && typeof data.newText === 'string' && /theshmil|galliya|a+l+f+i+y+a+/i.test(data.newText)) {
         triggerKissAnimation();
     }
 });
@@ -6488,9 +6488,9 @@ function displayMessage(data, isHistory, opts) {
 
     const wasNearBottom = (!skipScroll && messages) ? (messages.scrollHeight - messages.scrollTop - messages.clientHeight < 150) : true;
 
-    // Trigger kiss animation when "Theshmil" or "Galliya" is sent/received
+    // Trigger kiss animation when "Theshmil", "Galliya", or "Alfiya" (incl. elongated) is sent/received
     if (!isHistory && data && data.text && typeof data.text === 'string') {
-        if (/theshmil|galliya/i.test(data.text)) {
+        if (/theshmil|galliya|a+l+f+i+y+a+/i.test(data.text)) {
             triggerKissAnimation();
         }
     }
