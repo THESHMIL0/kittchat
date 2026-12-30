@@ -1,5 +1,5 @@
 // Session Credentials (Server-verified userId + secret authToken)
-const KITTCHAT_VERSION = 'v40';
+const KITTCHAT_VERSION = 'v41';
 window.KITTCHAT_VERSION = KITTCHAT_VERSION;
 let savedUserId = localStorage.getItem('chitchat_user_id') || '';
 let savedAuthToken = localStorage.getItem('chitchat_auth_token') || '';
@@ -485,7 +485,49 @@ let currentUser = { id: savedUserId, name: '', avatar: '', about: 'Hey there! I 
 let activeRoomId = null;
 let activeRoomIsDM = false;
 let activeDmPeer = null;
+let activeRoomNicknames = {};
 let lobbyTab = 'dm';
+
+function getDmDisplayName(userId, fallbackName) {
+    if (activeRoomIsDM && userId && activeRoomNicknames && activeRoomNicknames[userId]) {
+        return activeRoomNicknames[userId];
+    }
+    return fallbackName || 'Friend';
+}
+
+function getDmPeerDisplayName(peer) {
+    if (!peer) return 'Direct Message';
+    return (peer.userId && activeRoomNicknames && activeRoomNicknames[peer.userId]) || peer.name || 'Direct Message';
+}
+
+function updateDmNicknamesPreview() {
+    const previewEl = document.getElementById('dm-nicknames-preview');
+    if (!previewEl) return;
+    if (!activeRoomIsDM || !activeDmPeer) {
+        previewEl.textContent = 'Set cute names for each other';
+        return;
+    }
+    const myUid = (currentUser && currentUser.id) ? currentUser.id : savedUserId;
+    const pNick = activeRoomNicknames[activeDmPeer.userId] || '';
+    const mNick = myUid ? (activeRoomNicknames[myUid] || '') : '';
+    const parts = [];
+    if (pNick) parts.push(pNick);
+    if (mNick) parts.push(mNick);
+    previewEl.textContent = parts.length > 0 ? parts.join(' · ') : 'Set cute names for each other';
+}
+
+function refreshVisibleMessageNicknames() {
+    if (!activeRoomIsDM || !messages) return;
+    messages.querySelectorAll('li[data-userid]').forEach(li => {
+        const uid = li.dataset.userid || '';
+        const realSender = li.dataset.sender || 'Friend';
+        const display = getDmDisplayName(uid, realSender);
+        const nameEl = li.querySelector('.msg-header-name');
+        if (nameEl && !li.querySelector('.reply-action-label')) {
+            nameEl.textContent = display;
+        }
+    });
+}
 let dmThreadsCache = [];
 let dmPeopleCache = [];
 let dmSearchQuery = '';
@@ -2190,7 +2232,7 @@ if (backBtn) {
         if (chatSearchInput) chatSearchInput.value = '';
         clearChatSearchHighlights();
         if (socket) socket.emit('leave room');
-        activeRoomId = null; activeRoomIsDM = false; activeDmPeer = null; isGhostMode = false;
+        activeRoomId = null; activeRoomIsDM = false; activeDmPeer = null; activeRoomNicknames = {}; isGhostMode = false;
         if (ghostBtn) ghostBtn.classList.remove('active');
         currentlyTyping.clear();
         const headerDot = document.getElementById('chat-header-online-dot');
@@ -2224,7 +2266,7 @@ window.addEventListener('popstate', (e) => {
         if (chatSearchInput) chatSearchInput.value = '';
         clearChatSearchHighlights();
         if (activeRoomId) {
-            if (socket) socket.emit('leave room'); activeRoomId = null; activeRoomIsDM = false; activeDmPeer = null; isGhostMode = false;
+            if (socket) socket.emit('leave room'); activeRoomId = null; activeRoomIsDM = false; activeDmPeer = null; activeRoomNicknames = {}; isGhostMode = false;
             if (ghostBtn) ghostBtn.classList.remove('active'); currentlyTyping.clear();
             const headerDot = document.getElementById('chat-header-online-dot');
             if (headerDot) headerDot.classList.remove('offline');
@@ -2425,8 +2467,9 @@ function renderDmInbox() {
         const filteredPeople = dmPeopleCache.filter(p => {
             if (!p || !p.userId || p.userId === myUid) return false;
             const pNameLower = (p.name || '').trim().toLowerCase();
+            const pNickLower = (p.nickname || '').trim().toLowerCase();
             if (!p.isOnline && myNameLower && pNameLower === myNameLower) return false;
-            return !q || pNameLower.includes(q);
+            return !q || pNameLower.includes(q) || pNickLower.includes(q);
         });
         if (filteredPeople.length === 0) {
             peopleSection.classList.add('hidden');
@@ -2435,10 +2478,11 @@ function renderDmInbox() {
             peopleSection.classList.remove('hidden');
             peopleStrip.innerHTML = '';
             filteredPeople.slice(0, 24).forEach(person => {
+                const displayName = person.nickname || person.name;
                 const chip = document.createElement('button');
                 chip.type = 'button';
                 chip.className = `dm-person-chip${person.isOnline ? ' is-online' : ''}`;
-                chip.title = `Message ${person.name}`;
+                chip.title = `Message ${displayName}`;
                 const safeAvatar = getSafeAvatarUrl(person.avatar, person.name);
                 const moodSvg = (person.mood && typeof MOOD_SVGS !== 'undefined' && MOOD_SVGS[person.mood]) ? MOOD_SVGS[person.mood] : '';
                 const noteObj = window.__statusNotesCache && window.__statusNotesCache[person.userId];
@@ -2446,11 +2490,11 @@ function renderDmInbox() {
                 chip.innerHTML = `
                     ${noteText ? `<span class="dm-person-note-pill" title="${escapeHTML(noteText)}">${escapeHTML(noteText)}</span>` : ''}
                     <div class="dm-person-avatar-ring">
-                        <img src="${escapeHTML(safeAvatar)}" alt="${escapeHTML(person.name)}" data-fallback-name="${escapeHTML(person.name)}" class="dm-person-avatar">
+                        <img src="${escapeHTML(safeAvatar)}" alt="${escapeHTML(displayName)}" data-fallback-name="${escapeHTML(person.name)}" class="dm-person-avatar">
                         ${person.isOnline ? '<span class="dm-person-online-dot"></span>' : ''}
                         ${moodSvg ? `<span class="dm-person-mood-badge" aria-hidden="true">${moodSvg}</span>` : ''}
                     </div>
-                    <span class="dm-person-name">${escapeHTML(person.name)}</span>
+                    <span class="dm-person-name">${escapeHTML(displayName)}</span>
                 `;
                 chip.onclick = () => startDirectMessage(person.userId);
                 peopleStrip.appendChild(chip);
@@ -2496,7 +2540,7 @@ function renderDmInbox() {
     const filteredThreads = dmThreadsCache.filter(t => {
         if (!t || !t.peerUserId || t.peerUserId === myThreadUid || t.isRequestPending || t.isBlocked) return false;
         if (!q) return true;
-        return (t.peerName || '').toLowerCase().includes(q) || (t.lastMessage || '').toLowerCase().includes(q);
+        return (t.peerName || '').toLowerCase().includes(q) || (t.peerNickname || '').toLowerCase().includes(q) || (t.lastMessage || '').toLowerCase().includes(q);
     });
 
     threadsListEl.innerHTML = '';
@@ -2519,6 +2563,7 @@ function renderDmInbox() {
             const li = document.createElement('li');
             const unread = Number(t.unreadCount || 0);
             li.className = `room-card-item dm-thread-item${unread > 0 ? ' has-unread' : ''}`;
+            const displayPeerName = t.peerNickname || t.peerName || 'Friend';
             const safeAvatar = getSafeAvatarUrl(t.peerAvatar, t.peerName || 'Friend');
             const timeLabel = formatDmTime(t.lastTimestamp);
             const prefix = (t.lastSenderId && currentUser && t.lastSenderId === currentUser.id) ? 'You: ' : '';
@@ -2529,12 +2574,12 @@ function renderDmInbox() {
             li.dataset.roomId = t.roomId || '';
             li.innerHTML = `
                 <div class="room-avatar-box dm-avatar-box">
-                    <img src="${escapeHTML(safeAvatar)}" data-fallback-name="${escapeHTML(t.peerName || 'Friend')}" alt="${escapeHTML(t.peerName || 'Friend')}" class="room-avatar-img">
+                    <img src="${escapeHTML(safeAvatar)}" data-fallback-name="${escapeHTML(t.peerName || 'Friend')}" alt="${escapeHTML(displayPeerName)}" class="room-avatar-img">
                     <span class="room-status-dot ${t.peerIsOnline ? 'online-dot' : 'offline-dot'}"></span>
                 </div>
                 <div class="room-card-info">
                     <div class="room-card-top-row dm-thread-top">
-                        <span class="room-card-name">${escapeHTML(t.peerName || 'Friend')}${t.isMuted ? ' <span class="safety-inline-tag" title="Muted">Muted</span>' : ''}${hasDraft ? ' <span class="lobby-draft-pill">Draft</span>' : ''}</span>
+                        <span class="room-card-name">${escapeHTML(displayPeerName)}${t.isMuted ? ' <span class="safety-inline-tag" title="Muted">Muted</span>' : ''}${hasDraft ? ' <span class="lobby-draft-pill">Draft</span>' : ''}</span>
                         ${timeLabel ? `<span class="dm-thread-time">${escapeHTML(timeLabel)}</span>` : ''}
                     </div>
                     <div class="room-card-sub-row dm-thread-sub">
@@ -2665,6 +2710,9 @@ if (socket) {
         if (activeRoomIsDM && activeDmPeer && activeRoomId) {
             const matchedThread = dmThreadsCache.find(t => t.roomId === activeRoomId);
             if (matchedThread) {
+                if (matchedThread.nicknames && typeof matchedThread.nicknames === 'object') {
+                    activeRoomNicknames = { ...matchedThread.nicknames };
+                }
                 activeDmPeer = {
                     ...activeDmPeer,
                     name: matchedThread.peerName || activeDmPeer.name,
@@ -2680,6 +2728,7 @@ if (socket) {
                     isDM: true,
                     peer: activeDmPeer
                 });
+                updateDmNicknamesPreview();
                 baseOnlineText = formatDmStatusText(activeDmPeer);
                 updateHeaderSubtitle();
             }
@@ -2982,6 +3031,10 @@ socket.on('chat history', (data) => {
     activeRoomId = data.room.id;
     activeRoomIsDM = !!(data.room && data.room.isDM);
     activeDmPeer = (data.room && data.room.peer) ? data.room.peer : null;
+    activeRoomNicknames = (activeRoomIsDM && data.room && data.room.nicknames && typeof data.room.nicknames === 'object')
+        ? { ...data.room.nicknames }
+        : {};
+    updateDmNicknamesPreview();
     window.__activeRoomMod = (data.room && data.room.mod) ? data.room.mod : null;
     if (typeof window.__syncRoomSafetyUI === 'function') window.__syncRoomSafetyUI();
     unreadCounts[activeRoomId] = 0;
@@ -3548,9 +3601,14 @@ if (floatingTypingBubble) {
 
 function updateHeaderSubtitle() {
     if (currentlyTyping.size > 0) {
-        const users = Array.from(currentlyTyping.values());
-        const namesList = users.map(u => u.name);
-        const firstUser = users[0] || { name: 'Someone', avatar: '' };
+        const users = Array.from(currentlyTyping.values()).map(u => ({
+            ...u,
+            displayName: (activeRoomIsDM && activeDmPeer && u.name === activeDmPeer.name)
+                ? getDmPeerDisplayName(activeDmPeer)
+                : u.name
+        }));
+        const namesList = users.map(u => u.displayName);
+        const firstUser = users[0] || { name: 'Someone', displayName: 'Someone', avatar: '' };
 
         let subtitleText = '';
         if (namesList.length === 1) {
@@ -3573,13 +3631,13 @@ function updateHeaderSubtitle() {
             const statusLabel = floatingTypingBubble.querySelector('.typing-status-label');
 
             if (users.length === 1) {
-                floatingTypingName.textContent = firstUser.name;
+                floatingTypingName.textContent = firstUser.displayName;
                 if (statusLabel) statusLabel.textContent = 'is typing';
             } else if (users.length === 2) {
-                floatingTypingName.textContent = `${users[0].name} & ${users[1].name}`;
+                floatingTypingName.textContent = `${users[0].displayName} & ${users[1].displayName}`;
                 if (statusLabel) statusLabel.textContent = 'are typing';
             } else {
-                floatingTypingName.textContent = `${firstUser.name} & ${users.length - 1} others`;
+                floatingTypingName.textContent = `${firstUser.displayName} & ${users.length - 1} others`;
                 if (statusLabel) statusLabel.textContent = 'are typing';
             }
 
@@ -3681,10 +3739,11 @@ function updateGroupHeader(room) {
     const safeLogo = isDM
         ? getSafeAvatarUrl(peer?.avatar || room.logo, peer?.name || room.name || 'Friend')
         : (sanitizeUrl(room.logo) || getDefaultCatAvatar(room.name || room.id || 'room'));
-    if (currentRoomName) currentRoomName.textContent = (isDM && peer?.name) ? peer.name : room.name;
+    const displayRoomName = isDM ? getDmPeerDisplayName(peer || { name: room.name }) : room.name;
+    if (currentRoomName) currentRoomName.textContent = displayRoomName;
     if (currentRoomLogo) currentRoomLogo.src = safeLogo;
     if (infoRoomLogo && (room.logo || isDM)) infoRoomLogo.src = safeLogo;
-    if (roomSettingsTitleDisplay && room.name) roomSettingsTitleDisplay.textContent = room.name;
+    if (roomSettingsTitleDisplay && displayRoomName) roomSettingsTitleDisplay.textContent = displayRoomName;
 
     const headerDot = document.getElementById('chat-header-online-dot');
     if (headerDot) {
@@ -3799,24 +3858,29 @@ function openRoomSettingsScreen() {
 
         const headerTitleEl = document.getElementById('room-settings-header-title');
         const dmQaRow = document.getElementById('dm-quick-actions-row');
+        const dmNickGroup = document.getElementById('dm-nicknames-group');
         const dmBlockGroup = document.getElementById('dm-block-group');
         const dmMuteLbl = document.getElementById('dm-qa-mute-lbl');
         const toggleMute = document.getElementById('toggle-mute-room');
 
         if (headerTitleEl) headerTitleEl.textContent = isDM ? 'Details' : 'Room Settings';
         if (dmQaRow) dmQaRow.classList.toggle('hidden', !isDM);
+        if (dmNickGroup) dmNickGroup.classList.toggle('hidden', !isDM);
         if (dmBlockGroup) dmBlockGroup.classList.toggle('hidden', !isDM);
+        if (isDM) updateDmNicknamesPreview();
 
         const roomName = (isDM && activeDmPeer.name)
-            ? activeDmPeer.name
+            ? getDmPeerDisplayName(activeDmPeer)
             : ((currentRoomName && currentRoomName.textContent) ? currentRoomName.textContent : 'Room');
         if (infoRoomLogo && currentRoomLogo) infoRoomLogo.src = currentRoomLogo.src;
         if (infoRoomName) infoRoomName.value = roomName;
         if (roomSettingsTitleDisplay) roomSettingsTitleDisplay.textContent = roomName;
         if (roomSettingsStatusDisplay) {
             if (isDM) {
+                const peerNick = activeRoomNicknames[activeDmPeer.userId] || '';
+                const realTag = peerNick && activeDmPeer.name ? `@${activeDmPeer.name} · ` : '';
                 const bio = activeDmPeer.about ? ` · ${activeDmPeer.about}` : '';
-                roomSettingsStatusDisplay.textContent = formatDmStatusText(activeDmPeer) + bio;
+                roomSettingsStatusDisplay.textContent = realTag + formatDmStatusText(activeDmPeer) + bio;
             } else {
                 roomSettingsStatusDisplay.textContent = (activeRoomId === 'lobby' ? 'Public Lobby • Open Discussion' : `Custom Room #${activeRoomId}`);
             }
@@ -3895,6 +3959,99 @@ if (btnDmBlockPeer) {
 const btnCustUploadWp = document.getElementById('btn-cust-upload-wp');
 if (btnCustUploadWp) {
     btnCustUploadWp.onclick = () => { if (wallpaperUpload) wallpaperUpload.click(); };
+}
+
+// v41 Mutual DM Nicknames Sheet Controller
+const dmNickModal = document.getElementById('dm-nicknames-modal');
+const btnDmNicknames = document.getElementById('btn-dm-nicknames');
+const closeDmNickBtn = document.getElementById('close-dm-nicknames-btn');
+const nickPeerAvatar = document.getElementById('dm-nick-peer-avatar');
+const nickPeerLabel = document.getElementById('dm-nick-peer-label');
+const nickPeerInput = document.getElementById('dm-nick-peer-input');
+const nickPeerClear = document.getElementById('dm-nick-peer-clear');
+const nickPeerSave = document.getElementById('dm-nick-peer-save');
+const nickSelfAvatar = document.getElementById('dm-nick-self-avatar');
+const nickSelfLabel = document.getElementById('dm-nick-self-label');
+const nickSelfInput = document.getElementById('dm-nick-self-input');
+const nickSelfClear = document.getElementById('dm-nick-self-clear');
+const nickSelfSave = document.getElementById('dm-nick-self-save');
+
+function syncDmNicknamesModalFields() {
+    if (!activeRoomIsDM || !activeDmPeer) return;
+    const myUid = (currentUser && currentUser.id) ? currentUser.id : savedUserId;
+    const peerNick = activeRoomNicknames[activeDmPeer.userId] || '';
+    const selfNick = myUid ? (activeRoomNicknames[myUid] || '') : '';
+    if (nickPeerAvatar) nickPeerAvatar.src = getSafeAvatarUrl(activeDmPeer.avatar, activeDmPeer.name || 'Friend');
+    if (nickPeerLabel) nickPeerLabel.textContent = activeDmPeer.name || 'Partner';
+    if (nickPeerInput) nickPeerInput.value = peerNick;
+    if (nickPeerClear) nickPeerClear.classList.toggle('hidden', !peerNick);
+    if (nickSelfAvatar) nickSelfAvatar.src = getSafeAvatarUrl(currentUser.avatar, currentUser.name || 'You');
+    if (nickSelfLabel) nickSelfLabel.textContent = (currentUser.name || 'You') + ' (You)';
+    if (nickSelfInput) nickSelfInput.value = selfNick;
+    if (nickSelfClear) nickSelfClear.classList.toggle('hidden', !selfNick);
+}
+
+function submitDmNickname(targetUserId, value) {
+    if (!socket || !activeRoomId || !activeRoomIsDM || !targetUserId) return;
+    const clean = String(value || '').trim().slice(0, 24);
+    hapticFeedback('light');
+    socket.emit('set dm nickname', { roomId: activeRoomId, targetUserId, nickname: clean });
+}
+
+if (btnDmNicknames && dmNickModal) {
+    const openNickSheet = () => {
+        if (!activeRoomIsDM || !activeDmPeer) return;
+        hapticFeedback('light');
+        syncDmNicknamesModalFields();
+        openModalAnimated(dmNickModal);
+    };
+    btnDmNicknames.onclick = openNickSheet;
+    btnDmNicknames.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNickSheet(); }
+    });
+}
+if (closeDmNickBtn && dmNickModal) {
+    closeDmNickBtn.onclick = () => closeModalAnimated(dmNickModal);
+}
+if (dmNickModal) {
+    dmNickModal.addEventListener('click', (e) => { if (e.target === dmNickModal) closeModalAnimated(dmNickModal); });
+}
+if (nickPeerSave && nickPeerInput) {
+    nickPeerSave.onclick = () => { if (activeDmPeer) submitDmNickname(activeDmPeer.userId, nickPeerInput.value); };
+    nickPeerInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && activeDmPeer) { e.preventDefault(); submitDmNickname(activeDmPeer.userId, nickPeerInput.value); } });
+}
+if (nickPeerClear && nickPeerInput) {
+    nickPeerClear.onclick = () => { if (activeDmPeer) { nickPeerInput.value = ''; submitDmNickname(activeDmPeer.userId, ''); } };
+}
+if (nickSelfSave && nickSelfInput) {
+    nickSelfSave.onclick = () => { const myUid = (currentUser && currentUser.id) ? currentUser.id : savedUserId; submitDmNickname(myUid, nickSelfInput.value); };
+    nickSelfInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const myUid = (currentUser && currentUser.id) ? currentUser.id : savedUserId; submitDmNickname(myUid, nickSelfInput.value); } });
+}
+if (nickSelfClear && nickSelfInput) {
+    nickSelfClear.onclick = () => { const myUid = (currentUser && currentUser.id) ? currentUser.id : savedUserId; nickSelfInput.value = ''; submitDmNickname(myUid, ''); };
+}
+
+if (socket) {
+    socket.on('dm nicknames updated', (payload) => {
+        if (!payload || payload.roomId !== activeRoomId) return;
+        activeRoomNicknames = (payload.nicknames && typeof payload.nicknames === 'object') ? { ...payload.nicknames } : {};
+        if (activeRoomIsDM && activeDmPeer) {
+            updateGroupHeader({ id: activeRoomId, name: activeDmPeer.name, logo: activeDmPeer.avatar, isDM: true, peer: activeDmPeer });
+            updateDmNicknamesPreview();
+            updateHeaderSubtitle();
+            refreshVisibleMessageNicknames();
+            if (roomSettingsScreen && !roomSettingsScreen.classList.contains('hidden') && roomSettingsStatusDisplay) {
+                const peerNick = activeRoomNicknames[activeDmPeer.userId] || '';
+                const realTag = peerNick && activeDmPeer.name ? `@${activeDmPeer.name} · ` : '';
+                const bio = activeDmPeer.about ? ` · ${activeDmPeer.about}` : '';
+                roomSettingsStatusDisplay.textContent = realTag + formatDmStatusText(activeDmPeer) + bio;
+            }
+            if (dmNickModal && !dmNickModal.classList.contains('hidden')) {
+                syncDmNicknamesModalFields();
+            }
+        }
+        showToast('Nickname updated');
+    });
 }
 
 if (closeRoomSettingsBtn) {
@@ -5992,17 +6149,20 @@ function getMessageInnerHTML(data, isMe, isStacked) {
     }
 
     let topHeaderHTML = '';
-    let senderDisplayName = isMe ? (currentUser.name || 'You') : (data.user || 'Guest');
+    const msgSenderUid = data.userId || (isMe ? (currentUser.id || savedUserId) : (activeDmPeer?.userId || ''));
+    let senderDisplayName = isMe
+        ? getDmDisplayName(msgSenderUid, currentUser.name || 'You')
+        : getDmDisplayName(msgSenderUid, data.user || 'Guest');
 
     if (data.replyTo && data.replyTo.user) {
         let targetUser = data.replyTo.user;
         let targetDisplayName = (targetUser === currentUser.name && !isMe)
             ? 'you'
-            : ((targetUser === currentUser.name && isMe) ? 'yourself' : targetUser);
+            : ((targetUser === currentUser.name && isMe) ? 'yourself' : (activeRoomIsDM && activeDmPeer && targetUser === activeDmPeer.name ? getDmPeerDisplayName(activeDmPeer) : targetUser));
 
         topHeaderHTML = `<span class="msg-header-name">${escapeHTML(senderDisplayName)}</span> <span class="reply-action-label">replied to</span> <span class="msg-header-name">${escapeHTML(targetDisplayName)}</span>`;
     } else if (!isMe && !isStacked) {
-        topHeaderHTML = `<span class="msg-header-name">${escapeHTML(data.user)}</span>`;
+        topHeaderHTML = `<span class="msg-header-name">${escapeHTML(senderDisplayName)}</span>`;
     }
 
     let replyHTML = '';
@@ -6604,7 +6764,7 @@ function displayMessage(data, isHistory, opts) {
     const wasNearBottom = (!skipScroll && messages) ? (messages.scrollHeight - messages.scrollTop - messages.clientHeight < 150) : true;
 
     // Trigger mood-specific SVG cute effects when names or sweet phrases are sent/received
-    if (!isHistory && data && data.text && typeof data.text === 'string') {
+    if (!isHistory && data && data.type !== 'system' && data.text && typeof data.text === 'string') {
         if (typeof window.triggerCuteEffectForText === 'function') {
             window.triggerCuteEffectForText(data.text);
         } else if (/theshmil|galliya|a+l+f+i+y+a+/i.test(data.text)) {

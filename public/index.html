@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="style.css?v=6.53">
     <link rel="stylesheet" href="css/v28-mega.css?v=1.4">
     <link rel="stylesheet" href="css/v31-music.css?v=1.3">
-    <link rel="stylesheet" href="css/v32-perf.css?v=1.6">
+    <link rel="stylesheet" href="css/v32-perf.css?v=1.8">
     <link rel="stylesheet" href="css/v40-cute-fx.css?v=1.1">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.3"></script>
@@ -1875,6 +1875,32 @@
                 </button>
             </div>
 
+            <!-- DM Nicknames Row (only visible in DM mode) -->
+            <div id="dm-nicknames-group" class="clean-group hidden">
+                <div class="clean-group-label">PERSONALIZE</div>
+                <div class="clean-card">
+                    <div id="btn-dm-nicknames" class="clean-row clean-row-clickable" role="button" tabindex="0">
+                        <div class="clean-row-lead">
+                            <div class="clean-icon-box icon-theme">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                                    <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                                </svg>
+                            </div>
+                            <div class="clean-row-text">
+                                <span class="clean-label">Nicknames</span>
+                                <span id="dm-nicknames-preview" class="clean-sublabel">Set cute names for each other</span>
+                            </div>
+                        </div>
+                        <span class="clean-chevron" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 18l6-6-6-6" />
+                            </svg>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
             <!-- Edit Room Info Group -->
             <div id="room-settings-name-group" class="clean-group">
                 <div class="clean-group-label">NAME</div>
@@ -2782,7 +2808,7 @@
                             </div>
                             <div>
                                 <span class="clean-label">App Update</span>
-                                <span id="app-version-text" class="clean-sublabel">v40 · Up to date</span>
+                                <span id="app-version-text" class="clean-sublabel">v41 · Up to date</span>
                             </div>
                         </div>
                         <button id="btn-app-update" class="clean-subtle-btn" title="Update App"
@@ -2839,7 +2865,7 @@
                     </div>
                 </div>
             </div>
-            <div id="settings-version-footer" class="v39-version-footer">KittChat v40</div>
+            <div id="settings-version-footer" class="v39-version-footer">KittChat v41</div>
 
             <!-- Log Out / Reset -->
             <div class="clean-logout-wrap">
@@ -3767,8 +3793,61 @@
         </div>
     </div>
 
+    <!-- v41 Mutual DM Nicknames Sheet -->
+    <div id="dm-nicknames-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dm-nicknames-modal-title">
+        <div class="modal-content form-modal">
+            <div class="modal-drag-pill"></div>
+            <div class="modal-header-between">
+                <h3 id="dm-nicknames-modal-title">Nicknames</h3>
+                <button id="close-dm-nicknames-btn" class="icon-btn" type="button" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="v41-nick-body">
+                <p class="v41-nick-hint">Both of you see these nicknames in this chat.</p>
+
+                <div class="v41-nick-row">
+                    <img id="dm-nick-peer-avatar" class="v41-nick-avatar" src="/avatars/cat-mint.png" alt="">
+                    <div class="v41-nick-fields">
+                        <label id="dm-nick-peer-label" for="dm-nick-peer-input" class="v41-nick-realname">Partner</label>
+                        <div class="v41-nick-input-wrap">
+                            <input type="text" id="dm-nick-peer-input" class="v41-nick-input" placeholder="Give a nickname..." maxlength="24" autocomplete="off">
+                            <button type="button" id="dm-nick-peer-clear" class="v41-nick-clear hidden" aria-label="Clear partner nickname" title="Clear">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                            <button type="button" id="dm-nick-peer-save" class="v41-nick-save">Save</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="v41-nick-row">
+                    <img id="dm-nick-self-avatar" class="v41-nick-avatar" src="/avatars/cat-butter.png" alt="">
+                    <div class="v41-nick-fields">
+                        <label id="dm-nick-self-label" for="dm-nick-self-input" class="v41-nick-realname">You</label>
+                        <div class="v41-nick-input-wrap">
+                            <input type="text" id="dm-nick-self-input" class="v41-nick-input" placeholder="Your nickname..." maxlength="24" autocomplete="off">
+                            <button type="button" id="dm-nick-self-clear" class="v41-nick-clear hidden" aria-label="Clear your nickname" title="Clear">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                            <button type="button" id="dm-nick-self-save" class="v41-nick-save">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="js/v40-cute-fx.js?v=1.1" defer></script>
-    <script src="script.js?v=10.6" defer></script>
+    <script src="script.js?v=10.8" defer></script>
     <script src="js/v8-features.js?v=9.1" defer></script>
     <script src="js/v17-upgrades.js?v=1.4" defer></script>
     <script src="js/v28-mega.js?v=1.2" defer></script>

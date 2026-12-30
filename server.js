@@ -1633,6 +1633,7 @@ function applyPersistentState(raw, { reset = false, source = 'chat-data.json' } 
                     room.dmUsers = room.dmUsers.map(u => sanitizeId(String(u), 64)).filter(Boolean);
                     if (room.dmUsers.length !== 2) return;
                     if (!room.unreadByUser || typeof room.unreadByUser !== 'object') room.unreadByUser = {};
+                    if (!room.nicknames || typeof room.nicknames !== 'object') room.nicknames = {};
                     roomMembers.set(id, new Set(room.dmUsers));
                 }
                 rooms.set(id, room);
@@ -1968,10 +1969,27 @@ function getUserPublicProfile(userId) {
     };
 }
 
+function sanitizeNickname(raw) {
+    if (typeof raw !== 'string') return '';
+    return normalizeName(raw).replace(/[<>]/g, '').trim().substring(0, 24);
+}
+
+function cleanNicknamesMap(room) {
+    const out = {};
+    if (!room || !room.isDM || !room.nicknames || typeof room.nicknames !== 'object') return out;
+    const allowed = Array.isArray(room.dmUsers) ? room.dmUsers : [];
+    for (const uid of allowed) {
+        const nick = sanitizeNickname(room.nicknames[uid]);
+        if (nick) out[uid] = nick;
+    }
+    return out;
+}
+
 function getDmSummariesAndDirectory(myUid) {
     const myProfile = getUserPublicProfile(myUid);
     const myNameLower = (myProfile && myProfile.name) ? myProfile.name.trim().toLowerCase() : '';
     const threads = [];
+    const peerNickByUid = {};
     for (const room of rooms.values()) {
         if (!room || !room.isDM || !Array.isArray(room.dmUsers) || !room.dmUsers.includes(myUid)) continue;
         if (!room.hasMessages && room.createdBy !== myUid) continue;
@@ -1988,10 +2006,15 @@ function getDmSummariesAndDirectory(myUid) {
         };
         const unread = Number(room.unreadByUser?.[myUid] || 0);
         const isRequestPending = !!(Array.isArray(room.requestPendingFor) && room.requestPendingFor.includes(myUid));
+        const nicknames = cleanNicknamesMap(room);
+        const peerNickname = nicknames[peerId] || '';
+        if (peerNickname) peerNickByUid[peerId] = peerNickname;
         threads.push({
             roomId: room.id,
             peerUserId: peerId,
             peerName: peerProfile.name,
+            peerNickname,
+            nicknames,
             peerAvatar: peerProfile.avatar,
             peerAbout: peerProfile.about,
             peerIsOnline: peerProfile.isOnline,
@@ -2069,6 +2092,7 @@ function getDmSummariesAndDirectory(myUid) {
     }
 
     const people = Array.from(peopleMap.values())
+        .map(p => (peerNickByUid[p.userId] ? { ...p, nickname: peerNickByUid[p.userId] } : p))
         .sort((a, b) => {
             if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
             return (b.lastSeen || 0) - (a.lastSeen || 0);
@@ -3176,6 +3200,7 @@ io.on('connection', (socket) => {
                 lastSenderName: '',
                 lastTimestamp: Date.now(),
                 unreadByUser: {},
+                nicknames: {},
                 requestPendingFor: needsRequestApproval ? [targetUserId] : []
             };
             rooms.set(dmRoomId, dmRoom);
@@ -3406,6 +3431,7 @@ io.on('connection', (socket) => {
                         isPrivate: true,
                         isDM: true,
                         peer: peerProfile,
+                        nicknames: cleanNicknamesMap(room),
                         wallpaper: (typeof room.wallpaper === 'string' && room.wallpaper) ? room.wallpaper : null,
                         requestPending: !!(Array.isArray(room.requestPendingFor) && room.requestPendingFor.includes(verifiedUserId)),
                         isMuted: isRoomMutedBy(verifiedUserId, room.id) || (peerProfile ? isUserMutedBy(verifiedUserId, peerProfile.userId) : false)
@@ -4937,6 +4963,74 @@ io.on('connection', (socket) => {
         targetRoom.wallpaper = safeWp;
         scheduleDataSave();
         io.to(roomId).emit('room wallpaper updated', { roomId, wallpaper: safeWp });
+    });
+
+    // Mutual DM nicknames (either partner can nickname the other or themselves; synced live)
+    socket.on('set dm nickname', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 12, 15000, 'dm_nick')) {
+            return socket.emit('action error', 'Please wait before changing nicknames again.');
+        }
+        if (!isPlainObject(payload)) return;
+        const roomId = sanitizeId(payload.roomId, 64);
+        const targetUserId = sanitizeId(payload.targetUserId, 64);
+        if (!roomId || !targetUserId || !rooms.has(roomId)) {
+            return socket.emit('action error', 'Chat not found.');
+        }
+        const targetRoom = rooms.get(roomId);
+        if (!targetRoom || !targetRoom.isDM || !Array.isArray(targetRoom.dmUsers)) {
+            return socket.emit('action error', 'Nicknames are only available in DMs.');
+        }
+        if (!targetRoom.dmUsers.includes(verifiedUserId) || !targetRoom.dmUsers.includes(targetUserId)) {
+            return socket.emit('action error', 'Permission denied.');
+        }
+        if (!targetRoom.nicknames || typeof targetRoom.nicknames !== 'object') {
+            targetRoom.nicknames = {};
+        }
+
+        const nick = sanitizeNickname(typeof payload.nickname === 'string' ? payload.nickname : '');
+        const prevNick = sanitizeNickname(targetRoom.nicknames[targetUserId] || '');
+        if (nick === prevNick) {
+            return socket.emit('dm nicknames updated', { roomId, nicknames: cleanNicknamesMap(targetRoom) });
+        }
+
+        if (nick) {
+            targetRoom.nicknames[targetUserId] = nick;
+        } else {
+            delete targetRoom.nicknames[targetUserId];
+        }
+
+        const actorProfile = getUserPublicProfile(verifiedUserId);
+        const targetProfile = getUserPublicProfile(targetUserId);
+        const actorName = actorProfile?.name || 'Someone';
+        const targetName = targetProfile?.name || 'Friend';
+        const sysText = nick
+            ? (targetUserId === verifiedUserId
+                ? `${actorName} set their nickname to ${nick}.`
+                : `${actorName} set ${targetName}'s nickname to ${nick}.`)
+            : (targetUserId === verifiedUserId
+                ? `${actorName} cleared their nickname.`
+                : `${actorName} cleared ${targetName}'s nickname.`);
+
+        const nowTs = Date.now();
+        const sysMsg = {
+            id: 'nick_' + nowTs + '_' + crypto.randomBytes(3).toString('hex'),
+            roomId,
+            type: 'system',
+            text: sysText,
+            timestamp: nowTs
+        };
+        targetRoom.hasMessages = true;
+        targetRoom.lastMessage = sysText;
+        targetRoom.lastSenderId = '';
+        targetRoom.lastSenderName = '';
+        targetRoom.lastTimestamp = nowTs;
+        db.run('INSERT INTO history (id, roomId, timestamp, data) VALUES (?, ?, ?, ?)', [sysMsg.id, roomId, nowTs, JSON.stringify(sysMsg)]);
+        scheduleDataSave();
+
+        const cleanMap = cleanNicknamesMap(targetRoom);
+        io.to(roomId).emit('dm nicknames updated', { roomId, nicknames: cleanMap });
+        io.to(roomId).emit('chat message', sysMsg);
+        targetRoom.dmUsers.forEach(uid => emitDmListToUser(uid));
     });
 
     socket.on('mark read', (payload) => {
