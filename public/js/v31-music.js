@@ -480,7 +480,7 @@
         if (msg.kind === 'sticker' && STICKER_PATH_RE.test(msg.sticker || '')) {
             const img = document.createElement('img');
             img.className = 'v31-chat-sticker';
-            img.src = msg.sticker;
+            img.src = `${msg.sticker}?v=35`;
             img.alt = msg.stickerLabel || 'Cat Sticker';
             img.draggable = false;
             pill.appendChild(img);
@@ -569,7 +569,7 @@
             btn.title = label;
             btn.setAttribute('aria-label', `Send ${label} cat sticker`);
             const img = document.createElement('img');
-            img.src = `/stickers/${file}`;
+            img.src = `/stickers/${file}?v=35`;
             img.alt = label;
             img.loading = 'lazy';
             btn.appendChild(img);

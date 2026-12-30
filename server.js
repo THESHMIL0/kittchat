@@ -358,13 +358,15 @@ const io = new Server(server, {
 // Gzip/deflate compression for ~75-82% smaller JS/CSS/HTML/JSON payloads on mobile
 app.use(compression({ threshold: 1024 }));
 
-// Express Middleware with smart static caching (versioned assets cached 7d; sw.js/HTML always revalidated)
+// Express Middleware with smart static caching (versioned assets cached 7d; sw.js/HTML/stickers revalidate)
 app.use(express.static(path.join(__dirname, 'public'), {
     maxAge: '7d',
     etag: true,
     setHeaders: (res, filePath) => {
         if (filePath.endsWith('sw.js') || filePath.endsWith('.html')) {
             res.setHeader('Cache-Control', 'no-cache');
+        } else if (/[\\/]stickers[\\/]/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
         }
     }
 }));

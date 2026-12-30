@@ -1,5 +1,5 @@
 // Service Worker for KittChat PWA: Offline App Shell + Web Push Notifications
-const CACHE_NAME = 'kittchat-shell-v34';
+const CACHE_NAME = 'kittchat-shell-v35';
 const PRECACHE_URLS = [
     '/',
     '/manifest.json?v=5.1',
@@ -8,7 +8,7 @@ const PRECACHE_URLS = [
     '/css/v31-music.css?v=1.3',
     '/css/v32-perf.css?v=1.1',
     '/theme-init.js?v=4.2',
-    '/script.js?v=10.0',
+    '/script.js?v=10.1',
     '/icon.svg?v=5.0',
     '/icon-192.png?v=5.0',
     '/icon-512.png?v=5.0',
@@ -16,7 +16,7 @@ const PRECACHE_URLS = [
     '/js/v8-features.js?v=9.1',
     '/js/v17-upgrades.js?v=1.4',
     '/js/v28-mega.js?v=1.2',
-    '/js/v31-music.js?v=1.4',
+    '/js/v31-music.js?v=1.5',
     '/avatars/cat-mint.png',
     '/avatars/cat-butter.png',
     '/avatars/cat-rose.png',
@@ -33,44 +33,46 @@ const PRECACHE_URLS = [
     '/avatars/cat2-witch.svg',
     '/avatars/cat2-astro.svg',
     '/avatars/cat2-chef.svg',
-    '/stickers/cat-bonk.png',
-    '/stickers/cat-cool.png',
-    '/stickers/cat-huh.png',
-    '/stickers/cat-laugh.png',
-    '/stickers/cat-love.png',
-    '/stickers/cat-scream.png',
-    '/stickers/cat-shock.png',
-    '/stickers/cat-sideeye.png',
-    '/stickers/cat-sip.png',
-    '/stickers/cat-sleep.png',
-    '/stickers/cat-thumbsup.png',
-    '/stickers/cat-vibe.png',
-    '/stickers/cat-sus.png',
-    '/stickers/cat-cry.png',
-    '/stickers/cat-angry.png',
-    '/stickers/cat-blush.png',
-    '/stickers/cat-gm.png',
-    '/stickers/cat-gn.png',
-    '/stickers/cat-ok.png',
-    '/stickers/cat-no.png',
-    '/stickers/cat-popcorn.png',
-    '/stickers/cat-rip.png',
-    '/stickers/cat-clap.png',
-    '/stickers/cat-money.png',
-    '/stickers/cat-gg.png',
-    '/stickers/cat-party.png',
-    '/stickers/cat-code.png',
-    '/stickers/cat-afk.png',
-    '/stickers/cat-music.png',
-    '/stickers/cat-coffee.png'
+    '/stickers/cat-bonk.png?v=35',
+    '/stickers/cat-cool.png?v=35',
+    '/stickers/cat-huh.png?v=35',
+    '/stickers/cat-laugh.png?v=35',
+    '/stickers/cat-love.png?v=35',
+    '/stickers/cat-scream.png?v=35',
+    '/stickers/cat-shock.png?v=35',
+    '/stickers/cat-sideeye.png?v=35',
+    '/stickers/cat-sip.png?v=35',
+    '/stickers/cat-sleep.png?v=35',
+    '/stickers/cat-thumbsup.png?v=35',
+    '/stickers/cat-vibe.png?v=35',
+    '/stickers/cat-sus.png?v=35',
+    '/stickers/cat-cry.png?v=35',
+    '/stickers/cat-angry.png?v=35',
+    '/stickers/cat-blush.png?v=35',
+    '/stickers/cat-gm.png?v=35',
+    '/stickers/cat-gn.png?v=35',
+    '/stickers/cat-ok.png?v=35',
+    '/stickers/cat-no.png?v=35',
+    '/stickers/cat-popcorn.png?v=35',
+    '/stickers/cat-rip.png?v=35',
+    '/stickers/cat-clap.png?v=35',
+    '/stickers/cat-money.png?v=35',
+    '/stickers/cat-gg.png?v=35',
+    '/stickers/cat-party.png?v=35',
+    '/stickers/cat-code.png?v=35',
+    '/stickers/cat-afk.png?v=35',
+    '/stickers/cat-music.png?v=35',
+    '/stickers/cat-coffee.png?v=35'
 ];
 
 self.addEventListener('install', (e) => {
     e.waitUntil(
         caches.open(CACHE_NAME)
-            .then((cache) => Promise.allSettled(PRECACHE_URLS.map((u) =>
-                fetch(u).then((res) => (res && res.ok ? cache.put(u, res) : undefined))
-            )))
+            .then((cache) => Promise.allSettled(PRECACHE_URLS.map((u) => {
+                const isSticker = u.startsWith('/stickers/');
+                return fetch(u, isSticker ? { cache: 'reload' } : undefined)
+                    .then((res) => (res && res.ok ? cache.put(u, res) : undefined));
+            })))
             .then(() => self.skipWaiting())
     );
 });

@@ -5809,7 +5809,8 @@ function getMessageInnerHTML(data, isMe, isStacked) {
         else if (data.isVideo) content = `${contentText ? `<span class="message-text" style="display:block; margin-bottom:6px;">${contentText}</span>` : ''}<video src="${escapeHTML(imgSrc)}" class="chat-video" controls playsinline></video>`;
         else if (data.isSticker || /^\/stickers\/cat-[a-z0-9_-]+\.png$/i.test(imgSrc)) {
             const safeStickerLabel = data.stickerLabel || 'Cat Sticker';
-            content = `${contentText ? `<span class="message-text" style="display:block; margin-bottom:6px;">${contentText}</span>` : ''}<img src="${escapeHTML(imgSrc)}" class="chat-sticker" alt="${escapeHTML(safeStickerLabel)}" loading="eager" draggable="false">`;
+            const displayStickerSrc = /^\/stickers\/cat-[a-z0-9_-]+\.png$/i.test(imgSrc) ? `${imgSrc}?v=35` : imgSrc;
+            content = `${contentText ? `<span class="message-text" style="display:block; margin-bottom:6px;">${contentText}</span>` : ''}<img src="${escapeHTML(displayStickerSrc)}" class="chat-sticker" alt="${escapeHTML(safeStickerLabel)}" loading="eager" draggable="false">`;
         }
         else content = `${contentText ? `<span class="message-text" style="display:block; margin-bottom:6px;">${contentText}</span>` : ''}<img src="${escapeHTML(imgSrc)}" class="chat-image" alt="Photo" loading="eager">`;
     }
