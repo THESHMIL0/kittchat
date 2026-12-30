@@ -15,6 +15,7 @@
         rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=6.51">
     <link rel="stylesheet" href="css/v28-mega.css?v=1.3">
+    <link rel="stylesheet" href="css/v31-music.css?v=1.2">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.0"></script>
     <script src="/socket.io/socket.io.js"></script>
@@ -787,6 +788,142 @@
                     </div>
                 </div>
             </div>
+            <!-- v31 Music Lounge — Option 3: Cozy Soft-Blur Lounge -->
+            <div id="music-tab-panel" class="lobby-tab-panel v31-music-panel hidden">
+                <div class="v31-aura-bg" aria-hidden="true">
+                    <div id="music-aura-art" class="v31-aura-art"></div>
+                </div>
+                <div class="v31-inner">
+                    <div class="v31-top-bar">
+                        <button id="music-live-pill" class="v31-live-pill" type="button" aria-label="Switch music room">
+                            <span id="music-live-dot" class="v31-live-dot"></span>
+                            <span id="music-live-label" class="v31-live-label">Live · 1</span>
+                        </button>
+                        <div class="v31-top-actions">
+                            <button id="music-search-open-btn" class="v31-glass-icon-btn" type="button" title="Search songs" aria-label="Search songs">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                </svg>
+                            </button>
+                            <button id="music-queue-open-btn" class="v31-glass-icon-btn" type="button" title="Up next queue" aria-label="Up next queue">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="8" y1="6" x2="21" y2="6"></line>
+                                    <line x1="8" y1="12" x2="21" y2="12"></line>
+                                    <line x1="8" y1="18" x2="16" y2="18"></line>
+                                    <path d="M19 16v5"></path>
+                                    <circle cx="17.5" cy="21" r="1.5"></circle>
+                                    <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                                    <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                                    <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                                </svg>
+                                <span id="music-queue-badge" class="v31-q-badge hidden">0</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="v31-hero-wrap">
+                        <div id="music-hero-stage" class="v31-hero-stage">
+                            <div class="v31-yt-layer">
+                                <div id="music-yt-player"></div>
+                            </div>
+                            <div class="v31-art-layer">
+                                <img id="music-art-img" class="v31-art-img hidden" alt="Album art">
+                                <div id="music-art-fallback" class="v31-art-fallback">
+                                    <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M9 18V5l12-2v13"></path>
+                                        <circle cx="6" cy="18" r="3"></circle>
+                                        <circle cx="18" cy="16" r="3"></circle>
+                                    </svg>
+                                </div>
+                            </div>
+                            <button id="music-mode-btn" class="v31-mode-chip" type="button" aria-label="Toggle video mode">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                </svg>
+                                <span id="music-mode-label">Video</span>
+                            </button>
+                            <button id="music-sync-tap-overlay" class="v31-sync-tap-overlay hidden" type="button" aria-label="Tap to sync audio">
+                                <span class="v31-sync-tap-pill">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                                    Tap to Sync
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="v31-meta">
+                        <div id="music-track-title" class="v31-track-title">Chill Lounge</div>
+                        <div id="music-track-channel" class="v31-track-channel">Tap Search to pick any song</div>
+                    </div>
+
+                    <div class="v31-progress-wrap">
+                        <input id="music-seek-bar" class="v31-seek-bar" type="range" min="0" max="100" value="0" aria-label="Seek track">
+                        <div class="v31-time-row">
+                            <span id="music-time-cur">0:00</span>
+                            <span id="music-time-dur">0:00</span>
+                        </div>
+                    </div>
+
+                    <div class="v31-controls" role="group" aria-label="Music controls">
+                        <button id="music-prev-btn" class="v31-ctrl-btn" type="button" title="Previous" aria-label="Previous track" disabled>
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <rect x="5" y="5" width="2.6" height="14" rx="1.2"></rect>
+                                <path d="M18.6 5.6a1 1 0 0 1 1.4.9v11a1 1 0 0 1-1.5.86l-9.2-5.5a1 1 0 0 1 0-1.72l9.3-5.54Z"></path>
+                            </svg>
+                        </button>
+                        <button id="music-play-btn" class="v31-play-btn" type="button" title="Play or Pause" aria-label="Play or Pause">
+                            <svg id="music-play-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <path d="M7.5 4.8a1.2 1.2 0 0 1 1.82-1.02l11 6.7a1.2 1.2 0 0 1 0 2.04l-11 6.7A1.2 1.2 0 0 1 7.5 18.2V4.8Z"></path>
+                            </svg>
+                            <svg id="music-pause-icon" class="hidden" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <rect x="6.5" y="4.5" width="4.2" height="15" rx="1.6"></rect>
+                                <rect x="13.3" y="4.5" width="4.2" height="15" rx="1.6"></rect>
+                            </svg>
+                        </button>
+                        <button id="music-next-btn" class="v31-ctrl-btn" type="button" title="Next" aria-label="Next track" disabled>
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <rect x="16.4" y="5" width="2.6" height="14" rx="1.2"></rect>
+                                <path d="M5.4 5.6a1 1 0 0 0-1.4.9v11a1 1 0 0 0 1.5.86l9.2-5.5a1 1 0 0 0 0-1.72l-9.3-5.54Z"></path>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="v31-chat-zone">
+                        <div id="music-chat-stream" class="v31-chat-stream" aria-live="polite" aria-label="Music live chat"></div>
+                        <div id="music-reactions-layer" class="v31-reactions-layer" aria-hidden="true"></div>
+                    </div>
+
+                    <div class="v31-composer-row">
+                        <div id="music-sticker-popover" class="v31-sticker-popover hidden" role="dialog" aria-label="Cat stickers">
+                            <div id="music-sticker-grid" class="v31-sticker-grid"></div>
+                        </div>
+                        <form id="music-chat-form" class="v31-composer-pill" autocomplete="off">
+                            <button id="music-sticker-btn" class="v31-composer-icon" type="button" title="Cat stickers" aria-label="Cat stickers">
+                                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+                                    <line x1="9" y1="9" x2="9.01" y2="9"></line>
+                                    <line x1="15" y1="9" x2="15.01" y2="9"></line>
+                                </svg>
+                            </button>
+                            <label for="music-chat-input" class="sr-only">Say something</label>
+                            <input id="music-chat-input" class="v31-chat-input" type="text" placeholder="Say something..." maxlength="240">
+                            <button id="music-send-btn" class="v31-send-btn" type="submit" title="Send" aria-label="Send message">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                                </svg>
+                            </button>
+                        </form>
+                        <button id="music-heart-btn" class="v31-heart-btn" type="button" title="Send reaction" aria-label="Send reaction">
+                            <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div class="lobby-tabs-bar" role="tablist" aria-label="Chat Sections">
@@ -825,6 +962,14 @@
                     <rect x="12" y="25.3" width="8.4" height="3.4" rx="1.4" class="cat-pad-cutout" />
                     <circle cx="30.2" cy="25" r="2.1" class="cat-pad-cutout" />
                     <circle cx="34.5" cy="28.8" r="2.1" class="cat-pad-cutout" />
+                </svg>
+            </button>
+            <button id="tab-lobby-music" class="lobby-tab-btn" role="tab" aria-selected="false" type="button" title="Music Lounge" aria-label="Music Lounge">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 18V5l12-2v13"></path>
+                    <circle cx="6" cy="18" r="3"></circle>
+                    <circle cx="18" cy="16" r="3"></circle>
                 </svg>
             </button>
         </div>
@@ -3483,10 +3628,96 @@
         </div>
     </div>
 
-    <script src="script.js?v=9.7" defer></script>
+    <!-- v31 Music Search Sheet -->
+    <div id="music-search-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="v31-search-title">
+        <div class="modal-content form-modal">
+            <div class="modal-drag-pill"></div>
+            <div class="modal-header-between">
+                <h3 id="v31-search-title">Find Music</h3>
+                <button id="close-music-search-btn" class="icon-btn" type="button" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="v31-sheet-body">
+                <form id="music-search-form" class="v31-search-bar" autocomplete="off">
+                    <label for="music-search-input" class="sr-only">Search song or paste YouTube link</label>
+                    <input id="music-search-input" type="search" placeholder="Search song or paste YouTube link" maxlength="200">
+                    <button class="v31-search-go" type="submit">Go</button>
+                </form>
+                <div class="v31-chip-row" aria-label="Quick genres">
+                    <button type="button" class="v31-mood-chip" data-q="lofi hip hop chill">Lo-fi</button>
+                    <button type="button" class="v31-mood-chip" data-q="hindi lofi songs">Hindi Lo-fi</button>
+                    <button type="button" class="v31-mood-chip" data-q="synthwave chill beats">Synthwave</button>
+                    <button type="button" class="v31-mood-chip" data-q="acoustic indie chill">Acoustic</button>
+                    <button type="button" class="v31-mood-chip" data-q="anime ost piano">Anime</button>
+                </div>
+                <div id="music-search-results" class="v31-list">
+                    <div class="v31-empty-hint">Search any song or paste a YouTube link</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- v31 Music Queue Sheet -->
+    <div id="music-queue-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="v31-queue-title">
+        <div class="modal-content form-modal">
+            <div class="modal-drag-pill"></div>
+            <div class="modal-header-between">
+                <h3 id="v31-queue-title">Queue</h3>
+                <button id="close-music-queue-btn" class="icon-btn" type="button" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="v31-sheet-body">
+                <label id="music-host-lock-row" class="v29-switch-row hidden">
+                    <span>Host-only controls</span>
+                    <span class="v29-switch"><input type="checkbox" id="music-host-lock-check"><span class="v29-switch-track"></span></span>
+                </label>
+                <div id="music-queue-list" class="v31-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- v31 Music Rooms Sheet -->
+    <div id="music-rooms-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="v31-rooms-title">
+        <div class="modal-content form-modal">
+            <div class="modal-drag-pill"></div>
+            <div class="modal-header-between">
+                <h3 id="v31-rooms-title">Music Rooms</h3>
+                <button id="close-music-rooms-btn" class="icon-btn" type="button" aria-label="Close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="v31-sheet-body">
+                <div class="v31-invite-row">
+                    <span>Invite friends to listen</span>
+                    <button id="music-copy-invite-btn" class="v31-invite-btn" type="button">Copy Link</button>
+                </div>
+                <div id="music-rooms-list" class="v31-list"></div>
+                <div class="v31-create-room-row">
+                    <label for="music-create-room-input" class="sr-only">New music room name</label>
+                    <input id="music-create-room-input" type="text" placeholder="New room name..." maxlength="36">
+                    <button id="music-create-room-btn" type="button">Create</button>
+                </div>
+                <button id="music-delete-room-btn" class="v31-delete-room-btn hidden" type="button">Close Room</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=9.8" defer></script>
     <script src="js/v8-features.js?v=9.1" defer></script>
     <script src="js/v17-upgrades.js?v=1.3" defer></script>
     <script src="js/v28-mega.js?v=1.1" defer></script>
+    <script src="js/v31-music.js?v=1.2" defer></script>
 </body>
 
 </html>

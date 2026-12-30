@@ -2300,14 +2300,17 @@ function startDirectMessage(targetUserId) {
 function switchLobbyTab(tabName) {
     if (tabName === 'dm') lobbyTab = 'dm';
     else if (tabName === 'games') lobbyTab = 'games';
+    else if (tabName === 'music') lobbyTab = 'music';
     else lobbyTab = 'rooms';
 
     const tabRoomsBtn = document.getElementById('tab-lobby-rooms');
     const tabDmsBtn = document.getElementById('tab-lobby-dms');
     const tabGamesBtn = document.getElementById('tab-lobby-games');
+    const tabMusicBtn = document.getElementById('tab-lobby-music');
     const roomsPanel = document.getElementById('rooms-tab-panel');
     const dmPanel = document.getElementById('dm-tab-panel');
     const gamesPanel = document.getElementById('play-ai-panel');
+    const musicPanel = document.getElementById('music-tab-panel');
     const fabCreateRoom = document.getElementById('show-create-room-btn');
 
     if (tabRoomsBtn) {
@@ -2322,15 +2325,21 @@ function switchLobbyTab(tabName) {
         tabGamesBtn.classList.toggle('active', lobbyTab === 'games');
         tabGamesBtn.setAttribute('aria-selected', lobbyTab === 'games' ? 'true' : 'false');
     }
+    if (tabMusicBtn) {
+        tabMusicBtn.classList.toggle('active', lobbyTab === 'music');
+        tabMusicBtn.setAttribute('aria-selected', lobbyTab === 'music' ? 'true' : 'false');
+    }
     if (roomsPanel) roomsPanel.classList.toggle('hidden', lobbyTab !== 'rooms');
     if (dmPanel) dmPanel.classList.toggle('hidden', lobbyTab !== 'dm');
     if (gamesPanel) gamesPanel.classList.toggle('hidden', lobbyTab !== 'games');
+    if (musicPanel) musicPanel.classList.toggle('hidden', lobbyTab !== 'music');
     if (fabCreateRoom) fabCreateRoom.classList.toggle('hidden', lobbyTab !== 'rooms');
     if (roomListScreen) {
         roomListScreen.classList.toggle('lobby-dm-active', lobbyTab === 'dm');
         roomListScreen.classList.toggle('lobby-games-active', lobbyTab === 'games');
+        roomListScreen.classList.toggle('lobby-music-active', lobbyTab === 'music');
         const rc = roomListScreen.querySelector('.rooms-container');
-        if (rc && (lobbyTab === 'games' || lobbyTab === 'dm')) rc.scrollTop = 0;
+        if (rc && (lobbyTab === 'games' || lobbyTab === 'dm' || lobbyTab === 'music')) rc.scrollTop = 0;
     }
 
     if (lobbyTab === 'dm') {
@@ -2338,15 +2347,19 @@ function switchLobbyTab(tabName) {
         renderDmInbox();
     } else if (lobbyTab === 'games' && typeof window.initPlayWithAiArcade === 'function') {
         window.initPlayWithAiArcade();
+    } else if (lobbyTab === 'music' && typeof window.initKittMusicLounge === 'function') {
+        window.initKittMusicLounge();
     }
 }
 
 const tabLobbyRoomsBtn = document.getElementById('tab-lobby-rooms');
 const tabLobbyDmsBtn = document.getElementById('tab-lobby-dms');
 const tabLobbyGamesBtn = document.getElementById('tab-lobby-games');
+const tabLobbyMusicBtn = document.getElementById('tab-lobby-music');
 if (tabLobbyRoomsBtn) tabLobbyRoomsBtn.onclick = () => { hapticFeedback('light'); switchLobbyTab('rooms'); };
 if (tabLobbyDmsBtn) tabLobbyDmsBtn.onclick = () => { hapticFeedback('light'); switchLobbyTab('dm'); };
 if (tabLobbyGamesBtn) tabLobbyGamesBtn.onclick = () => { hapticFeedback('light'); switchLobbyTab('games'); };
+if (tabLobbyMusicBtn) tabLobbyMusicBtn.onclick = () => { hapticFeedback('light'); switchLobbyTab('music'); };
 
 const dmSearchInput = document.getElementById('dm-search-input');
 if (dmSearchInput) {

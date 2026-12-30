@@ -35,13 +35,14 @@ app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'"],
+            scriptSrc: ["'self'", "https://www.youtube.com", "https://s.ytimg.com"],
             scriptSrcAttr: ["'none'"],
             styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
             fontSrc: ["'self'", "https://fonts.gstatic.com"],
             imgSrc: ["'self'", "data:", "blob:", "https:"],
             mediaSrc: ["'self'", "data:", "blob:", "https:"],
             connectSrc: ["'self'", "ws:", "wss:", "https:"],
+            frameSrc: ["'self'", "https://www.youtube.com", "https://www.youtube-nocookie.com"],
             baseUri: ["'self'"],
             formAction: ["'self'"],
             objectSrc: ["'none'"],
@@ -66,6 +67,7 @@ try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) { console.error('
 // Optional Stage 2 free-tier storage adapters (Neon Postgres + Supabase Storage)
 const pgStore = require('./storage/postgres');
 const mediaStore = require('./storage/media');
+const musicEngine = require('./storage/music');
 
 // Setup Web Push VAPID keys with persistence
 const VAPID_KEY_FILE = path.join(DATA_DIR, 'vapid-keys.json');
@@ -411,11 +413,46 @@ const linkPreviewRateLimiter = rateLimit({
     message: { error: 'Link preview rate limit reached, please try again shortly.' }
 });
 
+const musicSearchRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 25,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Music search rate limit reached, please wait a moment.' }
+});
+
 app.use('/api/', apiRateLimiter);
 app.use('/api/push/send-test', pushRateLimiter);
 app.use('/api/push/subscribe', pushRateLimiter);
 app.use('/api/push/unsubscribe', pushRateLimiter);
 app.use('/api/link-preview', linkPreviewRateLimiter);
+app.use('/api/music/', musicSearchRateLimiter);
+
+app.get('/api/music/search', async (req, res) => {
+    try {
+        const q = String(req.query.q || '').trim().slice(0, 140);
+        if (!q || q.length < 2) return res.json({ source: 'empty', tracks: [] });
+        const result = await musicEngine.searchTracks(q);
+        res.json(result);
+    } catch (e) {
+        console.error('Music search error:', e.message);
+        res.status(502).json({ error: 'Search unavailable right now. Paste any YouTube link instead.', tracks: [] });
+    }
+});
+
+app.get('/api/music/resolve', async (req, res) => {
+    try {
+        const input = String(req.query.url || req.query.id || '').trim().slice(0, 260);
+        const videoId = musicEngine.extractYoutubeId(input);
+        if (!videoId) return res.status(400).json({ error: 'Invalid YouTube link or video ID.' });
+        const track = await musicEngine.resolveTrack(videoId);
+        if (!track) return res.status(404).json({ error: 'Could not load that YouTube track.' });
+        res.json({ track });
+    } catch (e) {
+        console.error('Music resolve error:', e.message);
+        res.status(502).json({ error: 'Could not resolve YouTube link.' });
+    }
+});
 
 app.get('/api/health', (req, res) => {
     const body = {
@@ -2441,6 +2478,15 @@ io.on('connection', (socket) => {
     emitDmListToUser(verifiedUserId);
     emitSafetyStateToUser(verifiedUserId);
     refreshDmPeersForUser(verifiedUserId);
+    musicEngine.attachSocket(io, socket, {
+        verifiedUserId,
+        getUserData: (sid) => activeUsersById.get(sid),
+        normalizeName,
+        isReservedBotName,
+        getSafeServerAvatar,
+        filterProfanity,
+        checkSocketRateLimit
+    });
 
     socket.on('get status notes', () => {
         if (!checkSocketRateLimit(socket.id, 12, 5000, 'get_notes')) return;
@@ -4976,6 +5022,7 @@ io.on('connection', (socket) => {
     });
 
     socket.on('disconnect', () => {
+        musicEngine.handleDisconnect(io, socket);
         const count = socketsPerIp.get(clientIp) || 1;
         if (count <= 1) socketsPerIp.delete(clientIp);
         else socketsPerIp.set(clientIp, count - 1);
