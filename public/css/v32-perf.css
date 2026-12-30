@@ -169,12 +169,146 @@
     transition: none !important;
 }
 
-/* Crisp shorter transitions so taps feel instant on slow CPUs */
+/* Crisp instant screen switching in Lite Mode (no full-screen transform/shadow lag) */
+.kitt-lite .screen,
+.kitt-lite .screen.screen-enter-forward,
+.kitt-lite .screen.screen-enter-back {
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+}
+
 .kitt-lite .screen,
 .kitt-lite .modal-content,
 .kitt-lite .lobby-tab-btn,
 .kitt-lite .v31-chat-pill {
-    transition-duration: 0.1s !important;
+    transition-duration: 0.08s !important;
+}
+
+/* ==========================================================================
+   v36 — Instagram-Style Full-Screen DM Details Page
+   ========================================================================== */
+#room-settings-screen.is-dm-mode .room-settings-hero-card {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 20px 16px 12px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    gap: 10px;
+}
+
+#room-settings-screen.is-dm-mode .room-hero-avatar-wrap {
+    width: 96px;
+    height: 96px;
+}
+
+#room-settings-screen.is-dm-mode .room-hero-avatar {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    border: 3px solid color-mix(in srgb, var(--accent) 26%, transparent);
+    object-fit: cover;
+}
+
+#room-settings-screen.is-dm-mode .room-hero-meta {
+    align-items: center;
+}
+
+#room-settings-screen.is-dm-mode .room-hero-name {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+#room-settings-screen.is-dm-mode .room-hero-status {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#room-settings-screen.is-dm-mode #btn-trigger-room-pic,
+#room-settings-screen.is-dm-mode #room-settings-name-group,
+#room-settings-screen.is-dm-mode #btn-share-room-invite,
+#room-settings-screen.is-dm-mode #room-settings-members-group,
+#room-settings-screen.is-dm-mode #room-settings-leave-group,
+#room-settings-screen.is-dm-mode #room-mod-controls {
+    display: none !important;
+}
+
+.dm-quick-actions-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 4px 12px 14px;
+}
+
+.dm-quick-action-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--text-primary);
+    padding: 0;
+    min-width: 58px;
+}
+
+.dm-quick-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 12%, var(--input-bg));
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.14s ease;
+}
+
+.dm-quick-action-btn:active .dm-quick-icon {
+    transform: scale(0.92);
+}
+
+.dm-quick-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+[data-theme="dark"] .dm-quick-icon {
+    background: #27272a;
+    color: #f4f4f5;
+}
+
+.cust-upload-wp-btn {
+    width: 100%;
+    height: 40px;
+    margin-top: 10px;
+    border-radius: 12px;
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--border-color));
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+}
+
+.cust-upload-wp-btn:active {
+    transform: scale(0.98);
+}
+
+.v36-block-row,
+#dm-block-peer-lbl {
+    color: #ef4444 !important;
+    font-weight: 700;
 }
 
 .kitt-lite .v31-chat-pill {

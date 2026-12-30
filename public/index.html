@@ -13,12 +13,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6.52">
+    <link rel="stylesheet" href="style.css?v=6.53">
     <link rel="stylesheet" href="css/v28-mega.css?v=1.4">
     <link rel="stylesheet" href="css/v31-music.css?v=1.3">
-    <link rel="stylesheet" href="css/v32-perf.css?v=1.1">
+    <link rel="stylesheet" href="css/v32-perf.css?v=1.3">
     <link rel="manifest" href="/manifest.json?v=5.1">
-    <script src="theme-init.js?v=4.2"></script>
+    <script src="theme-init.js?v=4.3"></script>
     <script src="/socket.io/socket.io.js"></script>
     <script src="vendor/anime.min.js" defer></script>
 </head>
@@ -1818,12 +1818,12 @@
                     <path d="M19 12H5M12 19l-7-7 7-7" />
                 </svg>
             </button>
-            <h2 class="settings-clean-title">Room Settings</h2>
+            <h2 id="room-settings-header-title" class="settings-clean-title">Room Settings</h2>
             <div class="header-nav-spacer"></div>
         </div>
 
         <div class="settings-clean-scroll">
-            <!-- Room Hero Card -->
+            <!-- Room / DM Hero Card -->
             <div class="room-settings-hero-card">
                 <div class="room-hero-avatar-wrap">
                     <img id="info-room-logo" class="room-hero-avatar" src="/icon.svg?v=5.0" alt="Room Logo" title="Room Logo"
@@ -1846,8 +1846,36 @@
                 </div>
             </div>
 
+            <!-- Instagram-Style DM Quick Actions (only visible in DM mode) -->
+            <div id="dm-quick-actions-row" class="dm-quick-actions-row hidden" role="group" aria-label="Chat actions">
+                <button type="button" id="dm-qa-theme" class="dm-quick-action-btn" aria-label="Chat theme">
+                    <span class="dm-quick-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                    </span>
+                    <span class="dm-quick-label">Theme</span>
+                </button>
+                <button type="button" id="dm-qa-wallpaper" class="dm-quick-action-btn" aria-label="Upload wallpaper">
+                    <span class="dm-quick-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    </span>
+                    <span class="dm-quick-label">Wallpaper</span>
+                </button>
+                <button type="button" id="dm-qa-search" class="dm-quick-action-btn" aria-label="Search messages">
+                    <span class="dm-quick-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </span>
+                    <span class="dm-quick-label">Search</span>
+                </button>
+                <button type="button" id="dm-qa-mute" class="dm-quick-action-btn" aria-label="Mute chat">
+                    <span class="dm-quick-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    </span>
+                    <span id="dm-qa-mute-lbl" class="dm-quick-label">Mute</span>
+                </button>
+            </div>
+
             <!-- Edit Room Info Group -->
-            <div class="clean-group">
+            <div id="room-settings-name-group" class="clean-group">
                 <div class="clean-group-label">NAME</div>
                 <div class="clean-card room-settings-form-card">
                     <div class="room-name-field-group">
@@ -2120,15 +2148,26 @@
             </div>
 
             <!-- Members List Group -->
-            <div class="clean-group">
+            <div id="room-settings-members-group" class="clean-group">
                 <div class="clean-group-label" id="room-settings-members-count-label">MEMBERS</div>
                 <div class="clean-card" id="room-settings-members-list">
                     <!-- Populated dynamically with active participants in the room -->
                 </div>
             </div>
 
+            <!-- DM Block Row (only visible in DM mode) -->
+            <div id="dm-block-group" class="clean-group hidden">
+                <div class="clean-card">
+                    <div id="btn-dm-block-peer" class="clean-row clean-row-clickable v36-block-row" role="button" tabindex="0">
+                        <div class="clean-row-lead">
+                            <span class="clean-label" id="dm-block-peer-lbl">Block</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Leave Room Action Group -->
-            <div class="clean-group">
+            <div id="room-settings-leave-group" class="clean-group">
                 <div class="clean-card">
                     <button id="btn-leave-room-from-settings" class="room-settings-danger-btn" type="button"
                         title="Leave this conversation" aria-label="Leave this conversation">
@@ -2866,6 +2905,10 @@
                         </button>
                     </div>
 
+                    <button type="button" id="btn-cust-upload-wp" class="cust-upload-wp-btn" aria-label="Upload custom wallpaper photo">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <span>Upload Photo</span>
+                    </button>
                     <div class="cust-custom-wp-row">
                         <label class="cust-sublabel" for="cust-color-picker">Tint</label>
                         <div class="cust-color-swatch-wrap">
@@ -3722,7 +3765,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=10.1" defer></script>
+    <script src="script.js?v=10.2" defer></script>
     <script src="js/v8-features.js?v=9.1" defer></script>
     <script src="js/v17-upgrades.js?v=1.4" defer></script>
     <script src="js/v28-mega.js?v=1.2" defer></script>

@@ -2118,16 +2118,9 @@ input {
    🖼️ PICTURE / MEDIA MESSAGE UNBOXING
 ==================================== */
 /* Completely remove outer box & border from picture messages */
+/* Removed 8 slow :has() rules — script.js sets .media-only-message / .msg-bubble-media-only directly */
 .media-only-message .msg-bubble,
-.msg-bubble-media-only,
-.msg-bubble:has(> .chat-image),
-.msg-bubble:has(> .chat-video),
-.msg-bubble:has(.chat-image):not(:has(.message-text)):not(:has(.replied-to)),
-.msg-bubble:has(.chat-video):not(:has(.message-text)):not(:has(.replied-to)),
-.msg-bubble:has(.chat-sticker):not(:has(.message-text)):not(:has(.replied-to)),
-li:has(.chat-image:only-child) .msg-bubble,
-li:has(.chat-video:only-child) .msg-bubble,
-li:has(.chat-sticker:only-child) .msg-bubble {
+.msg-bubble-media-only {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;

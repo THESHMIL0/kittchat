@@ -2959,7 +2959,10 @@ socket.on('chat history', (data) => {
         baseOnlineText = formatDmStatusText(activeDmPeer);
         updateHeaderSubtitle();
     }
-    const savedWallpaper = (activeRoomId && localStorage.getItem('wallpaper_' + activeRoomId)) || localStorage.getItem('chitchat_global_wallpaper');
+    const savedWallpaper = (data.room && data.room.wallpaper) || (activeRoomId && localStorage.getItem('wallpaper_' + activeRoomId)) || localStorage.getItem('chitchat_global_wallpaper');
+    if (data.room && data.room.wallpaper && activeRoomId) {
+        try { localStorage.setItem('wallpaper_' + activeRoomId, data.room.wallpaper); } catch (e) { }
+    }
     applyChatWallpaper(savedWallpaper);
 
     if (isRoomSwitch || messages.querySelectorAll('li').length === 0) {
@@ -3750,16 +3753,39 @@ function openRoomSettingsScreen() {
     if (profileScreen) profileScreen.classList.add('hidden');
 
     if (roomSettingsScreen) {
+        const isDM = !!(activeRoomIsDM && activeDmPeer);
+        roomSettingsScreen.classList.toggle('is-dm-mode', isDM);
         roomSettingsScreen.classList.remove('hidden');
-        const roomName = (currentRoomName && currentRoomName.textContent) ? currentRoomName.textContent : 'Room';
+
+        const headerTitleEl = document.getElementById('room-settings-header-title');
+        const dmQaRow = document.getElementById('dm-quick-actions-row');
+        const dmBlockGroup = document.getElementById('dm-block-group');
+        const dmMuteLbl = document.getElementById('dm-qa-mute-lbl');
+        const toggleMute = document.getElementById('toggle-mute-room');
+
+        if (headerTitleEl) headerTitleEl.textContent = isDM ? 'Details' : 'Room Settings';
+        if (dmQaRow) dmQaRow.classList.toggle('hidden', !isDM);
+        if (dmBlockGroup) dmBlockGroup.classList.toggle('hidden', !isDM);
+
+        const roomName = (isDM && activeDmPeer.name)
+            ? activeDmPeer.name
+            : ((currentRoomName && currentRoomName.textContent) ? currentRoomName.textContent : 'Room');
         if (infoRoomLogo && currentRoomLogo) infoRoomLogo.src = currentRoomLogo.src;
         if (infoRoomName) infoRoomName.value = roomName;
         if (roomSettingsTitleDisplay) roomSettingsTitleDisplay.textContent = roomName;
         if (roomSettingsStatusDisplay) {
-            roomSettingsStatusDisplay.textContent = (activeRoomId === 'lobby' ? 'Public Lobby • Open Discussion' : `Custom Room #${activeRoomId}`);
+            if (isDM) {
+                const bio = activeDmPeer.about ? ` · ${activeDmPeer.about}` : '';
+                roomSettingsStatusDisplay.textContent = formatDmStatusText(activeDmPeer) + bio;
+            } else {
+                roomSettingsStatusDisplay.textContent = (activeRoomId === 'lobby' ? 'Public Lobby • Open Discussion' : `Custom Room #${activeRoomId}`);
+            }
+        }
+        if (isDM && dmMuteLbl && toggleMute) {
+            dmMuteLbl.textContent = toggleMute.checked ? 'Unmute' : 'Mute';
         }
         if (typeof window.__syncRoomSafetyUI === 'function') window.__syncRoomSafetyUI();
-        renderRoomSettingsMembers(currentRoomMembersCache);
+        if (!isDM) renderRoomSettingsMembers(currentRoomMembersCache);
         const scrollArea = roomSettingsScreen.querySelector('.settings-clean-scroll');
         if (scrollArea) scrollArea.scrollTop = 0;
         try { history.pushState({ screen: 'room-settings', roomId: activeRoomId }, '', '#room-settings'); } catch (e) { }
@@ -3780,13 +3806,55 @@ function closeRoomSettingsScreen() {
 
 if (headerClickArea) {
     headerClickArea.onclick = () => {
-        if (activeRoomIsDM && activeDmPeer && activeDmPeer.userId && socket) {
-            hapticFeedback('light');
-            socket.emit('get user info', { userId: activeDmPeer.userId, name: activeDmPeer.name });
-            return;
-        }
+        // Instagram-style full-screen details page for both DMs and group rooms
         openRoomSettingsScreen();
     };
+}
+
+// Wire Instagram-style DM quick action buttons
+const dmQaThemeBtn = document.getElementById('dm-qa-theme');
+if (dmQaThemeBtn) {
+    dmQaThemeBtn.onclick = () => {
+        closeRoomSettingsScreen();
+        if (customizationModal) openModalAnimated(customizationModal);
+    };
+}
+const dmQaWallpaperBtn = document.getElementById('dm-qa-wallpaper');
+if (dmQaWallpaperBtn) {
+    dmQaWallpaperBtn.onclick = () => { if (wallpaperUpload) wallpaperUpload.click(); };
+}
+const dmQaSearchBtn = document.getElementById('dm-qa-search');
+if (dmQaSearchBtn) {
+    dmQaSearchBtn.onclick = () => {
+        closeRoomSettingsScreen();
+        const searchBtn = document.getElementById('toggle-search-btn');
+        if (searchBtn) searchBtn.click();
+    };
+}
+const dmQaMuteBtn = document.getElementById('dm-qa-mute');
+if (dmQaMuteBtn) {
+    dmQaMuteBtn.onclick = () => {
+        const toggleMute = document.getElementById('toggle-mute-room');
+        const dmMuteLbl = document.getElementById('dm-qa-mute-lbl');
+        if (toggleMute) {
+            toggleMute.click();
+            if (dmMuteLbl) dmMuteLbl.textContent = toggleMute.checked ? 'Unmute' : 'Mute';
+        }
+    };
+}
+const btnDmBlockPeer = document.getElementById('btn-dm-block-peer');
+if (btnDmBlockPeer) {
+    btnDmBlockPeer.onclick = () => {
+        if (activeRoomIsDM && activeDmPeer && activeDmPeer.userId && socket) {
+            hapticFeedback('medium');
+            socket.emit('block user', { targetUserId: activeDmPeer.userId, targetName: activeDmPeer.name });
+            closeRoomSettingsScreen();
+        }
+    };
+}
+const btnCustUploadWp = document.getElementById('btn-cust-upload-wp');
+if (btnCustUploadWp) {
+    btnCustUploadWp.onclick = () => { if (wallpaperUpload) wallpaperUpload.click(); };
 }
 
 if (closeRoomSettingsBtn) {
@@ -4077,19 +4145,64 @@ function applyChatWallpaper(wallpaperVal) {
     }
 }
 
-function setAndSaveWallpaper(wallpaperVal) {
-    if (wallpaperVal) {
-        localStorage.setItem('chitchat_global_wallpaper', wallpaperVal);
-        if (activeRoomId) {
-            localStorage.setItem('wallpaper_' + activeRoomId, wallpaperVal);
+function compressWallpaperFile(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('read error'));
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('image decode error'));
+            img.onload = () => {
+                const MAX_DIM = 1080;
+                const ratio = Math.min(1, MAX_DIM / Math.max(img.width, img.height));
+                const w = Math.max(1, Math.round(img.width * ratio));
+                const h = Math.max(1, Math.round(img.height * ratio));
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                let out = canvas.toDataURL('image/jpeg', 0.78);
+                if (out.length > 520000) out = canvas.toDataURL('image/jpeg', 0.62);
+                resolve(out);
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function setAndSaveWallpaper(wallpaperVal, syncToRoom = true) {
+    try {
+        if (wallpaperVal) {
+            if (activeRoomId) {
+                localStorage.setItem('wallpaper_' + activeRoomId, wallpaperVal);
+            } else {
+                localStorage.setItem('chitchat_global_wallpaper', wallpaperVal);
+            }
+        } else {
+            if (activeRoomId) {
+                localStorage.removeItem('wallpaper_' + activeRoomId);
+            } else {
+                localStorage.removeItem('chitchat_global_wallpaper');
+            }
         }
-    } else {
-        localStorage.removeItem('chitchat_global_wallpaper');
-        if (activeRoomId) {
-            localStorage.removeItem('wallpaper_' + activeRoomId);
-        }
-    }
+    } catch (e) { /* ignore localStorage quota error */ }
     applyChatWallpaper(wallpaperVal);
+    if (syncToRoom && socket && activeRoomId && (activeRoomIsDM || /^data:image\/|^https:\/\//i.test(wallpaperVal || '') || !wallpaperVal)) {
+        socket.emit('set room wallpaper', { roomId: activeRoomId, wallpaper: wallpaperVal || null });
+    }
+}
+
+if (socket) {
+    socket.on('room wallpaper updated', (payload) => {
+        if (!payload || payload.roomId !== activeRoomId) return;
+        try {
+            if (payload.wallpaper) localStorage.setItem('wallpaper_' + activeRoomId, payload.wallpaper);
+            else localStorage.removeItem('wallpaper_' + activeRoomId);
+        } catch (e) { }
+        applyChatWallpaper(payload.wallpaper || null);
+    });
 }
 
 const btnChangeWallpaper = document.getElementById('btn-change-wallpaper');
@@ -4098,17 +4211,20 @@ if (btnChangeWallpaper) {
 }
 
 if (wallpaperUpload) {
-    wallpaperUpload.addEventListener('change', function () {
+    wallpaperUpload.addEventListener('change', async function () {
         if (this.files && this.files[0]) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const dataUrl = e.target.result;
-                setAndSaveWallpaper(dataUrl);
-                if (groupInfoModal) groupInfoModal.classList.add('hidden');
-                showToast('Custom wallpaper uploaded!');
-            };
-            reader.readAsDataURL(this.files[0]);
+            const file = this.files[0];
             this.value = '';
+            try {
+                showToast('Optimizing wallpaper...');
+                const compressed = await compressWallpaperFile(file);
+                setAndSaveWallpaper(compressed, true);
+                if (customizationModal) closeModalAnimated(customizationModal);
+                if (groupInfoModal && !groupInfoModal.classList.contains('hidden')) closeRoomSettingsScreen();
+                showToast(activeRoomIsDM ? 'DM wallpaper updated for both!' : 'Custom wallpaper updated!');
+            } catch (err) {
+                showToast('Could not load that image.');
+            }
         }
     });
 }
@@ -4116,8 +4232,8 @@ if (wallpaperUpload) {
 const btnResetWallpaper = document.getElementById('btn-reset-wallpaper');
 if (btnResetWallpaper) {
     btnResetWallpaper.onclick = () => {
-        setAndSaveWallpaper(null);
-        if (groupInfoModal) groupInfoModal.classList.add('hidden');
+        setAndSaveWallpaper(null, true);
+        if (groupInfoModal && !groupInfoModal.classList.contains('hidden')) closeRoomSettingsScreen();
         showToast('Default wallpaper restored!');
     };
 }

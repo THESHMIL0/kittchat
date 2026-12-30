@@ -14,9 +14,11 @@
         // Auto-detect low-RAM / budget phones (<= 4GB RAM or <= 4 CPU threads)
         var mode = localStorage.getItem('chitchat_lite_mode') || 'auto';
         var autoLow = false;
+        var ua = (navigator.userAgent || '');
         if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4) autoLow = true;
         else if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4) autoLow = true;
         else if (navigator.connection && navigator.connection.saveData) autoLow = true;
+        else if (/Android/i.test(ua) && navigator.maxTouchPoints > 0 && typeof navigator.deviceMemory === 'undefined') autoLow = true;
         else if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) autoLow = true;
 
         var useLite = mode === 'on' ? true : (mode === 'off' ? false : autoLow);

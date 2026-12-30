@@ -3390,6 +3390,7 @@ io.on('connection', (socket) => {
                         isPrivate: true,
                         isDM: true,
                         peer: peerProfile,
+                        wallpaper: (typeof room.wallpaper === 'string' && room.wallpaper) ? room.wallpaper : null,
                         requestPending: !!(Array.isArray(room.requestPendingFor) && room.requestPendingFor.includes(verifiedUserId)),
                         isMuted: isRoomMutedBy(verifiedUserId, room.id) || (peerProfile ? isUserMutedBy(verifiedUserId, peerProfile.userId) : false)
                     }
@@ -3399,6 +3400,7 @@ io.on('connection', (socket) => {
                         logo: getSafeRoomLogo(room.logo),
                         isPrivate: room.isPrivate === 1,
                         isDM: false,
+                        wallpaper: (typeof room.wallpaper === 'string' && room.wallpaper) ? room.wallpaper : null,
                         isMuted: isRoomMutedBy(verifiedUserId, room.id),
                         mod: getRoomPublicMeta(room, verifiedUserId)
                     },
@@ -4865,6 +4867,60 @@ io.on('connection', (socket) => {
             isPrivate: targetRoom.isPrivate === 1
         });
         broadcastRooms();
+    });
+
+    // Shared custom wallpaper for DMs (both users) and group rooms (creator)
+    socket.on('set room wallpaper', async (payload) => {
+        if (!checkSocketRateLimit(socket.id, 6, 15000, 'room_wp')) {
+            return socket.emit('action error', 'Please wait before changing wallpaper again.');
+        }
+        if (!isPlainObject(payload)) return;
+        const roomId = sanitizeId(payload.roomId, 64);
+        if (!roomId || !rooms.has(roomId)) return socket.emit('action error', 'Room not found');
+        if (!socket.rooms.has(roomId) || !socket.data.authorizedRooms.has(roomId)) {
+            return socket.emit('action error', 'Permission denied.');
+        }
+        const targetRoom = rooms.get(roomId);
+        if (!targetRoom) return;
+        if (!targetRoom.isDM && roomId !== 'lobby' && targetRoom.createdBy && targetRoom.createdBy !== verifiedUserId) {
+            return socket.emit('action error', 'Only the room creator can change group wallpaper.');
+        }
+
+        const raw = payload.wallpaper;
+        if (!raw) {
+            targetRoom.wallpaper = null;
+            scheduleDataSave();
+            io.to(roomId).emit('room wallpaper updated', { roomId, wallpaper: null });
+            return;
+        }
+        if (typeof raw !== 'string' || raw.length > 650000) {
+            return socket.emit('action error', 'Wallpaper image is too large.');
+        }
+        let safeWp = null;
+        if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(raw)) {
+            if (!validateMediaMagicBytes(raw, 'image')) {
+                return socket.emit('action error', 'Invalid wallpaper image format.');
+            }
+            safeWp = raw;
+            if (mediaStore && mediaStore.isConfigured && mediaStore.isConfigured()) {
+                try {
+                    const uploaded = await mediaStore.uploadDataUrl(raw, 'wallpapers');
+                    if (uploaded && typeof uploaded.url === 'string' && uploaded.url.startsWith('https://')) {
+                        safeWp = uploaded.url;
+                    }
+                } catch (e) { /* fall back to compact inline JPEG */ }
+            }
+        } else if (/^https:\/\//i.test(raw)) {
+            const clean = sanitizeSafeExternalUrl(raw);
+            if (!clean) return socket.emit('action error', 'Invalid wallpaper URL.');
+            safeWp = clean;
+        } else {
+            return socket.emit('action error', 'Unsupported wallpaper format.');
+        }
+
+        targetRoom.wallpaper = safeWp;
+        scheduleDataSave();
+        io.to(roomId).emit('room wallpaper updated', { roomId, wallpaper: safeWp });
     });
 
     socket.on('mark read', (payload) => {
