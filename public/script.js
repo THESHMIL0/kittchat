@@ -1,5 +1,5 @@
 // Session Credentials (Server-verified userId + secret authToken)
-const KITTCHAT_VERSION = 'v42';
+const KITTCHAT_VERSION = 'v43';
 window.KITTCHAT_VERSION = KITTCHAT_VERSION;
 let savedUserId = localStorage.getItem('chitchat_user_id') || '';
 let savedAuthToken = localStorage.getItem('chitchat_auth_token') || '';
@@ -1893,7 +1893,7 @@ function updateSettingsModalUI() {
         }
         let formatted = (total / 1024).toFixed(1) + ' KB';
         if (total > 1024 * 1024) formatted = (total / (1024 * 1024)).toFixed(2) + ' MB';
-        usageText.textContent = `Calculated usage: ${formatted}`;
+        usageText.textContent = formatted;
     }
 
     // Active Theme highlight
@@ -3961,6 +3961,8 @@ function openRoomSettingsScreen() {
         }
         if (isDM && dmMuteLbl && toggleMute) {
             dmMuteLbl.textContent = toggleMute.checked ? 'Unmute' : 'Mute';
+            const muteQa = document.getElementById('dm-qa-mute');
+            if (muteQa) muteQa.classList.toggle('is-muted', !!toggleMute.checked);
         }
         if (typeof window.__syncRoomSafetyUI === 'function') window.__syncRoomSafetyUI();
         if (!isDM) renderRoomSettingsMembers(currentRoomMembersCache);
@@ -4017,6 +4019,7 @@ if (dmQaMuteBtn) {
         if (toggleMute) {
             toggleMute.click();
             if (dmMuteLbl) dmMuteLbl.textContent = toggleMute.checked ? 'Unmute' : 'Mute';
+            dmQaMuteBtn.classList.toggle('is-muted', !!toggleMute.checked);
         }
     };
 }
@@ -4033,6 +4036,18 @@ if (btnDmBlockPeer) {
 const btnCustUploadWp = document.getElementById('btn-cust-upload-wp');
 if (btnCustUploadWp) {
     btnCustUploadWp.onclick = () => { if (wallpaperUpload) wallpaperUpload.click(); };
+}
+const btnDmResetWp = document.getElementById('btn-dm-reset-wallpaper');
+if (btnDmResetWp) {
+    const doReset = () => {
+        hapticFeedback('light');
+        setAndSaveWallpaper(null, true);
+        showToast('Wallpaper reset');
+    };
+    btnDmResetWp.onclick = doReset;
+    btnDmResetWp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); doReset(); }
+    });
 }
 
 // v41 Mutual DM Nicknames Sheet Controller

@@ -227,6 +227,8 @@
 
 #room-settings-screen.is-dm-mode #btn-trigger-room-pic,
 #room-settings-screen.is-dm-mode #room-settings-name-group,
+#room-settings-screen.is-dm-mode #room-settings-wallpaper-group,
+#room-settings-screen.is-dm-mode #room-settings-safety-group,
 #room-settings-screen.is-dm-mode #btn-share-room-invite,
 #room-settings-screen.is-dm-mode #room-settings-members-group,
 #room-settings-screen.is-dm-mode #room-settings-leave-group,
@@ -303,10 +305,26 @@
     transform: scale(0.98);
 }
 
+.dm-quick-action-btn.is-muted .dm-quick-icon {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+[data-theme="dark"] .dm-quick-action-btn.is-muted .dm-quick-icon {
+    background: rgba(239, 68, 68, 0.2);
+    color: #fca5a5;
+}
+
 .v36-block-row,
-#dm-block-peer-lbl {
+#room-settings-screen.is-dm-mode #btn-dm-block-peer .clean-label,
+#room-settings-screen.is-dm-mode #dm-block-peer-lbl {
     color: #ef4444 !important;
     font-weight: 700;
+}
+
+.v43-danger-icon {
+    color: #ef4444 !important;
+    background: rgba(239, 68, 68, 0.1) !important;
 }
 
 /* ==========================================================================
@@ -315,15 +333,15 @@
 .v41-nick-body {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    padding: 4px 2px 10px;
+    gap: 10px;
+    padding: 0 2px 12px;
 }
 
 .v41-nick-hint {
-    margin: 0;
+    margin: 0 0 2px;
     font-size: 12.5px;
     color: var(--text-secondary);
-    line-height: 1.4;
+    opacity: 0.85;
 }
 
 .v41-nick-row {
@@ -331,9 +349,9 @@
     align-items: center;
     gap: 12px;
     padding: 12px;
-    border-radius: 14px;
-    background: var(--input-bg);
-    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--input-bg) 88%, transparent);
+    border: none;
 }
 
 .v41-nick-avatar {
@@ -342,7 +360,6 @@
     border-radius: 50%;
     object-fit: cover;
     flex-shrink: 0;
-    border: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .v41-nick-fields {
@@ -350,11 +367,11 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
 }
 
 .v41-nick-realname {
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--text-secondary);
     white-space: nowrap;
@@ -372,12 +389,12 @@
     flex: 1;
     min-width: 0;
     height: 36px;
-    padding: 0 11px;
-    border-radius: 10px;
-    border: 1px solid var(--border-color);
-    background: var(--bg-card, var(--bg-screen));
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--border-color) 75%, transparent);
+    background: var(--bg-screen);
     color: var(--text-primary);
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 600;
     font-family: inherit;
     outline: none;
@@ -389,11 +406,11 @@
 }
 
 .v41-nick-clear {
-    width: 32px;
-    height: 36px;
-    border-radius: 10px;
-    border: 1px solid var(--border-color);
-    background: transparent;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: none;
+    background: color-mix(in srgb, var(--text-secondary) 12%, transparent);
     color: var(--text-secondary);
     display: inline-flex;
     align-items: center;
@@ -403,17 +420,17 @@
 }
 
 .v41-nick-clear:active {
-    transform: scale(0.94);
+    transform: scale(0.92);
 }
 
 .v41-nick-save {
     height: 36px;
-    padding: 0 14px;
-    border-radius: 10px;
+    padding: 0 15px;
+    border-radius: 999px;
     border: none;
     background: var(--accent);
     color: #fff;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
     font-family: inherit;
     cursor: pointer;
@@ -433,10 +450,10 @@
    ========================================================================== */
 .v42-nav-peer {
     position: absolute;
-    top: 1px;
-    right: 4px;
-    width: 19px;
-    height: 19px;
+    top: -4px;
+    right: 0;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     overflow: visible;
     pointer-events: none;
@@ -475,11 +492,12 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 1px 7px;
+    padding: 2px 7px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
-    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    line-height: 1.2;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
     color: var(--accent);
     vertical-align: middle;
 }
