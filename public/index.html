@@ -15,8 +15,8 @@
         rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=6.53">
     <link rel="stylesheet" href="css/v28-mega.css?v=1.4">
-    <link rel="stylesheet" href="css/v31-music.css?v=1.3">
-    <link rel="stylesheet" href="css/v32-perf.css?v=1.8">
+    <link rel="stylesheet" href="css/v31-music.css?v=1.4">
+    <link rel="stylesheet" href="css/v32-perf.css?v=1.9">
     <link rel="stylesheet" href="css/v40-cute-fx.css?v=1.1">
     <link rel="manifest" href="/manifest.json?v=5.1">
     <script src="theme-init.js?v=4.3"></script>
@@ -896,6 +896,11 @@
                         <div id="music-reactions-layer" class="v31-reactions-layer" aria-hidden="true"></div>
                     </div>
 
+                    <div id="music-typing-indicator" class="v42-music-typing hidden" aria-live="polite">
+                        <span class="v42-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                        <span id="music-typing-text" class="v42-typing-text">typing...</span>
+                    </div>
+
                     <div class="v31-composer-row">
                         <div id="music-sticker-popover" class="v31-sticker-popover hidden" role="dialog" aria-label="Cat stickers">
                             <div id="music-sticker-grid" class="v31-sticker-grid"></div>
@@ -945,6 +950,7 @@
                     <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
                 </svg>
                 <span id="dm-tab-badge" class="lobby-tab-badge hidden">0</span>
+                <span id="nav-peer-badge-dm" class="v42-nav-peer hidden" aria-hidden="true"></span>
             </button>
             <button id="tab-lobby-games" class="lobby-tab-btn" role="tab" aria-selected="false" type="button" title="Play AI" aria-label="Play AI">
                 <svg class="cat-pad-svg" width="23" height="23" viewBox="0 0 48 48" fill="none" aria-hidden="true">
@@ -965,6 +971,7 @@
                     <circle cx="30.2" cy="25" r="2.1" class="cat-pad-cutout" />
                     <circle cx="34.5" cy="28.8" r="2.1" class="cat-pad-cutout" />
                 </svg>
+                <span id="nav-peer-badge-games" class="v42-nav-peer hidden" aria-hidden="true"></span>
             </button>
             <button id="tab-lobby-music" class="lobby-tab-btn" role="tab" aria-selected="false" type="button" title="Music Lounge" aria-label="Music Lounge">
                 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
@@ -973,6 +980,7 @@
                     <circle cx="6" cy="18" r="3"></circle>
                     <circle cx="18" cy="16" r="3"></circle>
                 </svg>
+                <span id="nav-peer-badge-music" class="v42-nav-peer hidden" aria-hidden="true"></span>
             </button>
         </div>
 
@@ -2808,7 +2816,7 @@
                             </div>
                             <div>
                                 <span class="clean-label">App Update</span>
-                                <span id="app-version-text" class="clean-sublabel">v41 · Up to date</span>
+                                <span id="app-version-text" class="clean-sublabel">v42 · Up to date</span>
                             </div>
                         </div>
                         <button id="btn-app-update" class="clean-subtle-btn" title="Update App"
@@ -2865,7 +2873,7 @@
                     </div>
                 </div>
             </div>
-            <div id="settings-version-footer" class="v39-version-footer">KittChat v41</div>
+            <div id="settings-version-footer" class="v39-version-footer">KittChat v42</div>
 
             <!-- Log Out / Reset -->
             <div class="clean-logout-wrap">
@@ -3847,11 +3855,11 @@
     </div>
 
     <script src="js/v40-cute-fx.js?v=1.1" defer></script>
-    <script src="script.js?v=10.8" defer></script>
+    <script src="script.js?v=10.9" defer></script>
     <script src="js/v8-features.js?v=9.1" defer></script>
     <script src="js/v17-upgrades.js?v=1.4" defer></script>
     <script src="js/v28-mega.js?v=1.2" defer></script>
-    <script src="js/v31-music.js?v=1.7" defer></script>
+    <script src="js/v31-music.js?v=1.9" defer></script>
 </body>
 
 </html>

@@ -894,7 +894,54 @@
             renderRoomsSheet();
         });
 
+        const typingUsers = new Map();
+        const typingTimers = new Map();
+
+        function renderMusicTyping() {
+            const box = $('music-typing-indicator');
+            const txt = $('music-typing-text');
+            if (!box || !txt) return;
+            if (typingUsers.size === 0) {
+                box.classList.add('hidden');
+                return;
+            }
+            const names = Array.from(typingUsers.values());
+            txt.textContent = names.length === 1
+                ? `${names[0]} is typing...`
+                : `${names[0]} & ${names.length - 1} other${names.length > 2 ? 's' : ''} typing...`;
+            box.classList.remove('hidden');
+        }
+
+        function clearMusicTypingUser(uid) {
+            if (!uid) return;
+            typingUsers.delete(uid);
+            const t = typingTimers.get(uid);
+            if (t) { clearTimeout(t); typingTimers.delete(uid); }
+            renderMusicTyping();
+        }
+
+        s.on('music:typing', (payload) => {
+            if (!payload || payload.roomId !== state.roomId || !payload.userId) return;
+            const myId = getMyUserId();
+            if (myId && payload.userId === myId) return;
+            if (!payload.isTyping) {
+                clearMusicTypingUser(payload.userId);
+                return;
+            }
+            const display = (typeof window.getDmDisplayName === 'function')
+                ? window.getDmDisplayName(payload.userId, payload.name || 'Friend')
+                : (payload.name || 'Friend');
+            typingUsers.set(payload.userId, display);
+            const prevTimer = typingTimers.get(payload.userId);
+            if (prevTimer) clearTimeout(prevTimer);
+            typingTimers.set(payload.userId, setTimeout(() => clearMusicTypingUser(payload.userId), 4500));
+            renderMusicTyping();
+        });
+
         s.on('music:message', (payload) => {
+            if (payload && payload.message && payload.message.userId) {
+                clearMusicTypingUser(payload.message.userId);
+            }
             if (!payload || payload.roomId !== state.roomId || !payload.message) return;
             state.messages.push(payload.message);
             if (state.messages.length > 120) state.messages.shift();
@@ -1106,6 +1153,33 @@
         }
 
         if (chatForm && chatInput) {
+            let isTypingEmitted = false;
+            let typingStopTimer = null;
+
+            const stopMusicTyping = () => {
+                if (typingStopTimer) { clearTimeout(typingStopTimer); typingStopTimer = null; }
+                if (!isTypingEmitted) return;
+                isTypingEmitted = false;
+                const s = getActiveSocket();
+                if (s && state.roomId) s.emit('music:typing', { roomId: state.roomId, isTyping: false });
+            };
+
+            chatInput.addEventListener('input', () => {
+                const s = getActiveSocket();
+                if (!s || !state.roomId) return;
+                if (!chatInput.value.trim()) {
+                    stopMusicTyping();
+                    return;
+                }
+                if (!isTypingEmitted) {
+                    isTypingEmitted = true;
+                    s.emit('music:typing', { roomId: state.roomId, isTyping: true });
+                }
+                if (typingStopTimer) clearTimeout(typingStopTimer);
+                typingStopTimer = setTimeout(stopMusicTyping, 2200);
+            });
+            chatInput.addEventListener('blur', stopMusicTyping);
+
             chatForm.addEventListener('submit', (e) => {
                 e.preventDefault();
                 const text = chatInput.value.trim();
@@ -1113,6 +1187,7 @@
                 const s = getActiveSocket();
                 if (!s) return;
                 haptic('light');
+                stopMusicTyping();
                 s.emit('music:chat', { roomId: state.roomId, text });
                 chatInput.value = '';
                 if (stickerPop) stickerPop.classList.add('hidden');

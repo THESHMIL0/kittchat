@@ -389,8 +389,17 @@ function leaveCurrentMusicRoom(io, socket) {
     socket.leave(`music:${prevId}`);
     const prev = rooms.get(prevId);
     if (prev) {
+        const departing = prev.listeners.get(socket.id);
         prev.listeners.delete(socket.id);
         prev.lastActiveAt = Date.now();
+        if (departing && departing.userId) {
+            io.to(`music:${prev.id}`).emit('music:typing', {
+                roomId: prev.id,
+                userId: departing.userId,
+                name: departing.name,
+                isTyping: false
+            });
+        }
         const listeners = getRoomListeners(prev);
         io.to(`music:${prev.id}`).emit('music:listeners', {
             roomId: prev.id,
@@ -754,6 +763,28 @@ function attachSocket(io, socket, helpers) {
         if (room.messages.length > MAX_MESSAGES) room.messages.splice(0, room.messages.length - MAX_MESSAGES);
         room.lastActiveAt = Date.now();
         io.to(`music:${room.id}`).emit('music:message', { roomId: room.id, message: msg });
+        socket.to(`music:${room.id}`).emit('music:typing', {
+            roomId: room.id,
+            userId: sender.userId,
+            name: sender.name,
+            isTyping: false
+        });
+    });
+
+    socket.on('music:typing', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 24, 5000, 'music_typing')) return;
+        const data = isPlainObject(payload) ? payload : {};
+        const roomId = sanitizeRoomId(data.roomId) || socketRoomMap.get(socket.id);
+        const room = rooms.get(roomId);
+        if (!room || !socket.rooms.has(`music:${room.id}`)) return;
+        const sender = room.listeners.get(socket.id) || resolveSender(data);
+        socket.to(`music:${room.id}`).emit('music:typing', {
+            roomId: room.id,
+            userId: sender.userId,
+            name: sender.name,
+            avatar: sender.avatar,
+            isTyping: !!data.isTyping
+        });
     });
 
     socket.on('music:reaction', (payload) => {

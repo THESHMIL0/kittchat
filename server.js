@@ -1943,6 +1943,26 @@ function isUserOnline(userId) {
     return false;
 }
 
+const userActivityById = new Map();
+
+function sanitizeActivity(raw) {
+    if (raw === 'music' || raw === 'games') return raw;
+    return 'chat';
+}
+
+function getUserActivity(userId) {
+    if (!userId || !isUserOnline(userId)) return '';
+    return userActivityById.get(userId) || 'chat';
+}
+
+function setUserActivity(userId, rawActivity) {
+    if (!userId) return;
+    const next = sanitizeActivity(rawActivity);
+    if (userActivityById.get(userId) === next) return;
+    userActivityById.set(userId, next);
+    refreshDmPeersForUser(userId);
+}
+
 function getUserPublicProfile(userId) {
     const cleanId = sanitizeId(userId, 64);
     if (!cleanId) return null;
@@ -1965,6 +1985,7 @@ function getUserPublicProfile(userId) {
         about: normalizeName(raw.about || 'Hey there! I am using KittChat.').substring(0, 100),
         color: sanitizeColor(raw.color || raw.bubbleColor, '#dcf8c6'),
         isOnline: isUserOnline(cleanId),
+        activity: isUserOnline(cleanId) ? getUserActivity(cleanId) : '',
         lastSeen: storedRec?.lastSeen || 0
     };
 }
@@ -2018,6 +2039,7 @@ function getDmSummariesAndDirectory(myUid) {
             peerAvatar: peerProfile.avatar,
             peerAbout: peerProfile.about,
             peerIsOnline: peerProfile.isOnline,
+            peerActivity: peerProfile.isOnline ? (peerProfile.activity || 'chat') : '',
             peerLastSeen: peerProfile.lastSeen,
             lastMessage: String(room.lastMessage || ''),
             lastSenderId: room.lastSenderId || '',
@@ -2047,6 +2069,7 @@ function getDmSummariesAndDirectory(myUid) {
             about: normalizeName(u.about || 'Using KittChat').substring(0, 100),
             mood: sanitizeMood(u.mood || usersStore.get(u.userId)?.mood),
             isOnline: true,
+            activity: getUserActivity(u.userId),
             lastSeen: Date.now()
         });
     }
@@ -2066,6 +2089,7 @@ function getDmSummariesAndDirectory(myUid) {
                 about: normalizeName(u.about || 'Using KittChat').substring(0, 100),
                 mood: sanitizeMood(u.mood),
                 isOnline: true,
+                activity: getUserActivity(uid),
                 lastSeen: Date.now()
             });
             continue;
@@ -3137,6 +3161,12 @@ io.on('connection', (socket) => {
     socket.on('get dm list', () => {
         if (!checkSocketRateLimit(socket.id, 20, 10000, 'dm_list')) return;
         socket.emit('dm list', getDmSummariesAndDirectory(verifiedUserId));
+    });
+
+    socket.on('set activity', (payload) => {
+        if (!checkSocketRateLimit(socket.id, 20, 5000, 'set_activity')) return;
+        if (!isPlainObject(payload)) return;
+        setUserActivity(verifiedUserId, payload.activity);
     });
 
     socket.on('start dm', (payload) => {
@@ -5221,6 +5251,9 @@ io.on('connection', (socket) => {
                 scheduleRoomActivityBroadcast();
             } else {
                 activeUsersById.delete(socket.id);
+            }
+            if (!isUserOnline(userData.userId)) {
+                userActivityById.delete(userData.userId);
             }
             refreshDmPeersForUser(userData.userId);
         }

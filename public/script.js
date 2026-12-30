@@ -1,5 +1,5 @@
 // Session Credentials (Server-verified userId + secret authToken)
-const KITTCHAT_VERSION = 'v41';
+const KITTCHAT_VERSION = 'v42';
 window.KITTCHAT_VERSION = KITTCHAT_VERSION;
 let savedUserId = localStorage.getItem('chitchat_user_id') || '';
 let savedAuthToken = localStorage.getItem('chitchat_auth_token') || '';
@@ -489,10 +489,66 @@ let activeRoomNicknames = {};
 let lobbyTab = 'dm';
 
 function getDmDisplayName(userId, fallbackName) {
-    if (activeRoomIsDM && userId && activeRoomNicknames && activeRoomNicknames[userId]) {
+    if (userId && activeRoomIsDM && activeRoomNicknames && activeRoomNicknames[userId]) {
         return activeRoomNicknames[userId];
     }
+    if (userId && Array.isArray(dmThreadsCache)) {
+        const t = dmThreadsCache.find(x => x && x.peerUserId === userId && x.peerNickname);
+        if (t) return t.peerNickname;
+    }
     return fallbackName || 'Friend';
+}
+window.getDmDisplayName = getDmDisplayName;
+
+let lastEmittedActivity = '';
+function emitUserActivity(kind, force) {
+    const clean = (kind === 'music' || kind === 'games') ? kind : 'chat';
+    if (!force && clean === lastEmittedActivity) return;
+    lastEmittedActivity = clean;
+    if (socket && socket.connected && currentUser && currentUser.name) {
+        socket.emit('set activity', { activity: clean });
+    }
+}
+
+function getActivityMiniSvg(activity) {
+    if (activity === 'music') {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
+    }
+    if (activity === 'games') {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="6"></rect><path d="M6 12h4M8 10v4"></path><circle cx="15" cy="11" r="1" fill="currentColor"></circle><circle cx="17.5" cy="13" r="1" fill="currentColor"></circle></svg>';
+    }
+    return '';
+}
+
+function updateNavPeerBadges() {
+    const slots = {
+        dm: document.getElementById('nav-peer-badge-dm'),
+        games: document.getElementById('nav-peer-badge-games'),
+        music: document.getElementById('nav-peer-badge-music')
+    };
+    Object.values(slots).forEach(el => {
+        if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
+    });
+    const myUid = (currentUser && currentUser.id) ? currentUser.id : savedUserId;
+    const onlineThread = dmThreadsCache.find(t => t && t.peerUserId && t.peerUserId !== myUid && t.peerIsOnline && !t.isBlocked && !t.isRequestPending);
+    const peer = onlineThread
+        ? { name: onlineThread.peerNickname || onlineThread.peerName || 'Partner', rawName: onlineThread.peerName || 'Partner', avatar: onlineThread.peerAvatar, activity: onlineThread.peerActivity || 'chat' }
+        : (() => {
+            const onlinePerson = dmPeopleCache.find(p => p && p.userId && p.userId !== myUid && p.isOnline);
+            return onlinePerson
+                ? { name: onlinePerson.nickname || onlinePerson.name || 'Partner', rawName: onlinePerson.name || 'Partner', avatar: onlinePerson.avatar, activity: onlinePerson.activity || 'chat' }
+                : null;
+        })();
+    if (!peer) return;
+    const slotKey = (peer.activity === 'music' || peer.activity === 'games') ? peer.activity : 'dm';
+    const target = slots[slotKey];
+    if (!target) return;
+    const safeAv = getSafeAvatarUrl(peer.avatar, peer.rawName);
+    target.innerHTML = `<img src="${escapeHTML(safeAv)}" alt="" data-fallback-name="${escapeHTML(peer.rawName)}">`;
+    target.title = peer.activity === 'music'
+        ? `${peer.name} is on Music`
+        : (peer.activity === 'games' ? `${peer.name} is on Games` : `${peer.name} is online`);
+    target.classList.remove('hidden');
 }
 
 function getDmPeerDisplayName(peer) {
@@ -2332,7 +2388,11 @@ function formatDmTime(ts) {
 
 function formatDmStatusText(peer) {
     if (!peer) return 'Direct Message';
-    if (peer.isOnline) return 'Active now';
+    if (peer.isOnline) {
+        if (peer.activity === 'music') return 'On Music';
+        if (peer.activity === 'games') return 'On Games';
+        return 'Active now';
+    }
     if (peer.lastSeen) {
         const diffSec = Math.max(0, Math.floor((Date.now() - Number(peer.lastSeen)) / 1000));
         if (diffSec < 60) return 'Active just now';
@@ -2424,6 +2484,7 @@ function switchLobbyTab(tabName) {
         if (rc && (lobbyTab === 'games' || lobbyTab === 'dm' || lobbyTab === 'music')) rc.scrollTop = 0;
     }
 
+    emitUserActivity(lobbyTab === 'music' ? 'music' : (lobbyTab === 'games' ? 'games' : 'chat'));
     if (lobbyTab === 'dm') {
         if (socket) socket.emit('get dm list');
         renderDmInbox();
@@ -2569,6 +2630,9 @@ function renderDmInbox() {
             const prefix = (t.lastSenderId && currentUser && t.lastSenderId === currentUser.id) ? 'You: ' : '';
             const hasDraft = !!(t.roomId && (localStorage.getItem('chat_draft_' + t.roomId) || '').trim());
             const previewText = t.lastMessage ? `${prefix}${t.lastMessage}` : 'Tap to say hi!';
+            const actPill = (t.peerIsOnline && (t.peerActivity === 'music' || t.peerActivity === 'games'))
+                ? `<span class="v42-activity-pill">${getActivityMiniSvg(t.peerActivity)}${t.peerActivity === 'music' ? 'On Music' : 'On Games'}</span>`
+                : '';
 
             const isDmTyping = !!(window.__dmTypingRooms && window.__dmTypingRooms.has(t.roomId));
             li.dataset.roomId = t.roomId || '';
@@ -2583,7 +2647,7 @@ function renderDmInbox() {
                         ${timeLabel ? `<span class="dm-thread-time">${escapeHTML(timeLabel)}</span>` : ''}
                     </div>
                     <div class="room-card-sub-row dm-thread-sub">
-                        <span class="room-card-subtitle dm-preview-text">${isDmTyping ? '<span class="lobby-typing-inline"><span class="lt-dot"></span><span class="lt-dot"></span><span class="lt-dot"></span>typing</span>' : escapeHTML(previewText)}</span>
+                        <span class="room-card-subtitle dm-preview-text">${isDmTyping ? '<span class="lobby-typing-inline"><span class="lt-dot"></span><span class="lt-dot"></span><span class="lt-dot"></span>typing</span>' : (actPill || escapeHTML(previewText))}</span>
                     </div>
                 </div>
                 <div class="room-card-right">
@@ -2704,6 +2768,7 @@ if (socket) {
         dmThreadsCache = Array.isArray(payload.threads) ? payload.threads : [];
         dmPeopleCache = Array.isArray(payload.people) ? payload.people : [];
         updateLobbyTabBadges();
+        updateNavPeerBadges();
         renderDmInbox();
 
         // Live-sync active DM peer online status if currently viewing that DM
@@ -2719,8 +2784,15 @@ if (socket) {
                     avatar: matchedThread.peerAvatar || activeDmPeer.avatar,
                     about: matchedThread.peerAbout || activeDmPeer.about,
                     isOnline: !!matchedThread.peerIsOnline,
+                    activity: matchedThread.peerActivity || 'chat',
                     lastSeen: matchedThread.peerLastSeen || activeDmPeer.lastSeen
                 };
+                if (roomSettingsScreen && !roomSettingsScreen.classList.contains('hidden') && roomSettingsStatusDisplay) {
+                    const peerNick = activeRoomNicknames[activeDmPeer.userId] || '';
+                    const realTag = peerNick && activeDmPeer.name ? `@${activeDmPeer.name} · ` : '';
+                    const bio = activeDmPeer.about ? ` · ${activeDmPeer.about}` : '';
+                    roomSettingsStatusDisplay.textContent = realTag + formatDmStatusText(activeDmPeer) + bio;
+                }
                 updateGroupHeader({
                     id: activeRoomId,
                     name: activeDmPeer.name,
@@ -3004,6 +3076,7 @@ socket.on('connect', () => {
         if (loginScreen && !loginScreen.classList.contains('hidden')) {
             showScreenAnimated(roomListScreen, 'forward');
         }
+        emitUserActivity(activeRoomId ? 'chat' : (lobbyTab === 'music' ? 'music' : (lobbyTab === 'games' ? 'games' : 'chat')), true);
         if (lobbyTab === 'dm') socket.emit('get dm list');
     }
     if (currentUser.name && activeRoomId) joinRoom(activeRoomId, currentRoomPassword, true);
@@ -3038,6 +3111,7 @@ socket.on('chat history', (data) => {
     window.__activeRoomMod = (data.room && data.room.mod) ? data.room.mod : null;
     if (typeof window.__syncRoomSafetyUI === 'function') window.__syncRoomSafetyUI();
     unreadCounts[activeRoomId] = 0;
+    emitUserActivity('chat');
     if (activeRoomIsDM) {
         lobbyTab = 'dm';
         switchLobbyTab('dm');
