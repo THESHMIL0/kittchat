@@ -1,5 +1,5 @@
 // Session Credentials (Server-verified userId + secret authToken)
-const KITTCHAT_VERSION = 'v44';
+const KITTCHAT_VERSION = 'v45';
 window.KITTCHAT_VERSION = KITTCHAT_VERSION;
 let savedUserId = localStorage.getItem('chitchat_user_id') || '';
 let savedAuthToken = localStorage.getItem('chitchat_auth_token') || '';

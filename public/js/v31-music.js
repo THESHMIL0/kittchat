@@ -288,6 +288,7 @@
         const s = getActiveSocket();
 
         if (ev.data === YTState.PLAYING) {
+            consecutivePlayerErrors = 0;
             state.autoplayBlocked = false;
             renderAutoplayOverlay();
             if (!state.isRemoteSync && !state.playing && s && state.current && !controlsLockedForMe()) {
@@ -306,16 +307,48 @@
         }
     }
 
+    let consecutivePlayerErrors = 0;
+
     function onPlayerError(ev) {
         const code = ev && ev.data;
+        const failedTitle = (state.current && state.current.title) ? state.current.title : 'This song';
+        const isEmbedOrGeoBlock = (code === 101 || code === 150 || code === 100);
+
         if (code === 101 || code === 150) {
-            notify('This song blocks embedding — try another upload.');
+            notify('Song unavailable or blocked in your region — try another upload.');
         } else if (code === 100) {
             notify('Song not found or removed on YouTube.');
         } else if (code === 153) {
             notify('Player blocked (err 153) — please update/refresh app.');
         } else {
-            notify(`Could not play song (code ${code || '?'}) — try Video mode.`);
+            notify(`Could not play song (code ${code || '?'}) — try another upload.`);
+        }
+
+        const s = getActiveSocket();
+        // Auto-skip to next queued track if playable (max 2 skips to prevent error loops)
+        if (isEmbedOrGeoBlock && state.queue && state.queue.length > 0 && consecutivePlayerErrors < 2 && s && !controlsLockedForMe()) {
+            consecutivePlayerErrors++;
+            notify('Skipping to next song...');
+            s.emit('music:control', { roomId: state.roomId, action: 'next' });
+            return;
+        }
+
+        // Otherwise stop fake "playing" state cleanly and prefill Search with the song title
+        if (state.playing) {
+            state.playing = false;
+            state.autoplayBlocked = false;
+            renderHeader();
+            renderNowPlaying();
+            renderAutoplayOverlay();
+            if (s && !controlsLockedForMe()) {
+                s.emit('music:control', { roomId: state.roomId, action: 'pause', positionSec: 0 });
+            }
+        }
+        if (isEmbedOrGeoBlock) {
+            const si = $('music-search-input');
+            if (si && !si.value) {
+                si.value = failedTitle.split(/[|\-–—(]/)[0].trim().slice(0, 60);
+            }
         }
     }
 
