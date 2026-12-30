@@ -4429,6 +4429,7 @@ sendPollBtn.onclick = () => {
 function setSendBtnState(state) {
     if (!sendMicBtn) return;
     const prevState = sendMicBtn.dataset.state;
+    if (prevState === state) return;
     sendMicBtn.dataset.state = state;
     const sendMicIcon = document.getElementById('send-mic-icon');
     if (!sendMicIcon) return;
@@ -4447,7 +4448,7 @@ function setSendBtnState(state) {
         sendMicIcon.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>`;
     }
 
-    if (prevState !== state && window.anime) {
+    if (prevState !== state && window.anime && !document.documentElement.classList.contains('kitt-lite')) {
         anime({
             targets: sendMicBtn,
             scale: [0.84, 1],
@@ -4460,28 +4461,33 @@ function setSendBtnState(state) {
 
 if (input) {
     const handleInputChange = () => {
+        const hasText = !!(input.value && input.value.trim().length > 0);
         if (editingMsgId) {
             setSendBtnState('check');
-        } else if (input.value && input.value.trim().length > 0) {
+        } else if (hasText) {
             setSendBtnState('send');
         } else {
             setSendBtnState('mic');
         }
 
-        if (!typingSent) {
-            if (socket) socket.emit('typing', true);
-            typingSent = true;
-        }
-
-        clearTimeout(typingTimeout);
-        typingTimeout = setTimeout(() => {
+        if (hasText) {
+            if (!typingSent) {
+                if (socket) socket.emit('typing', true);
+                typingSent = true;
+            }
+            clearTimeout(typingTimeout);
+            typingTimeout = setTimeout(() => {
+                if (socket) socket.emit('typing', false);
+                typingSent = false;
+            }, 1500);
+        } else if (typingSent) {
+            clearTimeout(typingTimeout);
             if (socket) socket.emit('typing', false);
             typingSent = false;
-        }, 1500);
+        }
     };
 
     input.addEventListener('input', handleInputChange);
-    input.addEventListener('keyup', handleInputChange);
     input.addEventListener('change', handleInputChange);
     input.addEventListener('compositionend', handleInputChange);
     input.addEventListener('paste', () => setTimeout(handleInputChange, 15));
@@ -5112,15 +5118,20 @@ function hideJumpIndicators() {
 
 if (scrollBottomBtn) {
     if (messages) {
+        let scrollBtnRaf = 0;
         messages.addEventListener('scroll', () => {
-            const isScrolledUp = messages.scrollHeight - messages.scrollTop - messages.clientHeight > 150;
-            if (isScrolledUp) {
-                scrollBottomBtn.classList.add('visible');
-            } else {
-                scrollBottomBtn.classList.remove('visible');
-                hideJumpIndicators();
-            }
-        });
+            if (scrollBtnRaf) return;
+            scrollBtnRaf = requestAnimationFrame(() => {
+                scrollBtnRaf = 0;
+                const isScrolledUp = messages.scrollHeight - messages.scrollTop - messages.clientHeight > 150;
+                if (isScrolledUp) {
+                    scrollBottomBtn.classList.add('visible');
+                } else {
+                    scrollBottomBtn.classList.remove('visible');
+                    hideJumpIndicators();
+                }
+            });
+        }, { passive: true });
     }
 
     scrollBottomBtn.onclick = () => {

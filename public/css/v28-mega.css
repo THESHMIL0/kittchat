@@ -910,22 +910,16 @@ body[data-wp-seasonal="matcha-swirl"] #chat-screen #messages {
    ========================================================================== */
 #room-list-screen.lobby-dm-active .lobby-header,
 #room-list-screen.lobby-games-active .lobby-header,
-#room-list-screen:has(#dm-tab-panel:not(.hidden)) .lobby-header,
-#room-list-screen:has(#play-ai-panel:not(.hidden)) .lobby-header,
 #room-list-screen.lobby-dm-active #push-permission-prompt-card,
-#room-list-screen.lobby-games-active #push-permission-prompt-card,
-#room-list-screen:has(#dm-tab-panel:not(.hidden)) #push-permission-prompt-card,
-#room-list-screen:has(#play-ai-panel:not(.hidden)) #push-permission-prompt-card {
+#room-list-screen.lobby-games-active #push-permission-prompt-card {
     display: none !important;
 }
 
-#room-list-screen.lobby-dm-active .rooms-container,
-#room-list-screen:has(#dm-tab-panel:not(.hidden)) .rooms-container {
+#room-list-screen.lobby-dm-active .rooms-container {
     padding-top: max(18px, env(safe-area-inset-top)) !important;
 }
 
-#room-list-screen.lobby-games-active .rooms-container,
-#room-list-screen:has(#play-ai-panel:not(.hidden)) .rooms-container {
+#room-list-screen.lobby-games-active .rooms-container {
     padding-top: max(18px, env(safe-area-inset-top)) !important;
 }
 

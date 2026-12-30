@@ -20,10 +20,31 @@
 }
 
 /* Scope layout/style invalidation so chat updates don't thrash the whole page */
+.rooms-container,
+#chat-body-container,
+#messages,
+#rooms-ul,
+#dm-threads-ul,
 .lobby-tabs-bar,
 .v31-track-row,
 .v31-chat-pill {
     contain: layout style;
+}
+
+/* Cut transitions on large scrolling lists in Lite Mode */
+.kitt-lite #messages .msg-bubble,
+.kitt-lite #rooms-ul > li,
+.kitt-lite #dm-threads-ul > li,
+.kitt-lite .typing-avatar-ring,
+.kitt-lite .xox-turn-glow {
+    transition: none !important;
+    animation: none !important;
+}
+
+/* Avoid smooth-scroll lag spikes on low-RAM Android scrolling */
+.kitt-lite #messages,
+.kitt-lite .rooms-container {
+    scroll-behavior: auto !important;
 }
 
 /* Cut Music floating chat pill blur radius so 10-40 stacked pills stay smooth */
@@ -58,6 +79,11 @@
 .kitt-lite .v31-chat-pill,
 .kitt-lite .v31-sticker-popover {
     background: color-mix(in srgb, var(--header-card-bg) 96%, transparent) !important;
+}
+
+.kitt-lite .v31-sticker-popover {
+    background: var(--bg-screen) !important;
+    border-color: var(--border-color) !important;
 }
 
 .kitt-lite .v31-chat-pill.is-me {

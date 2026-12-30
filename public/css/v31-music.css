@@ -4,22 +4,18 @@
    ========================================================================== */
 
 #room-list-screen.lobby-music-active .lobby-header,
-#room-list-screen:has(#music-tab-panel:not(.hidden)) .lobby-header,
-#room-list-screen.lobby-music-active #push-permission-prompt-card,
-#room-list-screen:has(#music-tab-panel:not(.hidden)) #push-permission-prompt-card {
+#room-list-screen.lobby-music-active #push-permission-prompt-card {
     display: none !important;
 }
 
-#room-list-screen.lobby-music-active .rooms-container,
-#room-list-screen:has(#music-tab-panel:not(.hidden)) .rooms-container {
+#room-list-screen.lobby-music-active .rooms-container {
     padding: 0 !important;
     overflow: hidden !important;
     height: 100% !important;
     max-width: none !important;
 }
 
-#room-list-screen.lobby-music-active .lobby-tabs-bar,
-#room-list-screen:has(#music-tab-panel:not(.hidden)) .lobby-tabs-bar {
+#room-list-screen.lobby-music-active .lobby-tabs-bar {
     background: color-mix(in srgb, var(--header-card-bg) 82%, transparent) !important;
     border-color: color-mix(in srgb, var(--border-color) 70%, transparent) !important;
     -webkit-backdrop-filter: blur(22px) saturate(1.3) !important;

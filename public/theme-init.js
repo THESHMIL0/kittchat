@@ -16,6 +16,7 @@
         var autoLow = false;
         if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4) autoLow = true;
         else if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4) autoLow = true;
+        else if (navigator.connection && navigator.connection.saveData) autoLow = true;
         else if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) autoLow = true;
 
         var useLite = mode === 'on' ? true : (mode === 'off' ? false : autoLow);

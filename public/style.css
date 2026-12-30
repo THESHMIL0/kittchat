@@ -15382,28 +15382,30 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
    CUSTOMIZATION STUDIO: BUBBLE STYLES
    (Rounded / Pill / Classic — live + preview bubbles)
 ==================================== */
-body[data-bubble-style="pill"] #messages li.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
-body[data-bubble-style="pill"] #messages li.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
-body[data-bubble-style="pill"] #messages li.stacked.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
-body[data-bubble-style="pill"] #messages li.stacked.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
+/* Removed expensive nested :has() chains for 4GB RAM Android performance;
+   media/game/poll bubbles already carry explicit wrapper classes. */
+body[data-bubble-style="pill"] #messages li.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox),
+body[data-bubble-style="pill"] #messages li.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox),
+body[data-bubble-style="pill"] #messages li.stacked.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox),
+body[data-bubble-style="pill"] #messages li.stacked.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox),
 body[data-bubble-style="pill"] .font-preview-bubble.incoming,
 body[data-bubble-style="pill"] .font-preview-bubble.outgoing {
     border-radius: 26px;
     padding: 9px 16px 7px 16px;
 }
 
-body[data-bubble-style="classic"] #messages li.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
+body[data-bubble-style="classic"] #messages li.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox),
 body[data-bubble-style="classic"] .font-preview-bubble.outgoing {
     border-radius: 8px 8px 0 8px;
 }
 
-body[data-bubble-style="classic"] #messages li.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
+body[data-bubble-style="classic"] #messages li.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox),
 body[data-bubble-style="classic"] .font-preview-bubble.incoming {
     border-radius: 8px 8px 8px 0;
 }
 
-body[data-bubble-style="classic"] #messages li.stacked.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)),
-body[data-bubble-style="classic"] #messages li.stacked.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox):not(:has(.chat-image)):not(:has(.chat-video)):not(:has(.chat-sticker)):not(:has(.poll-card)):not(:has(.chat-game-card)):not(:has(.xox-game-card)):not(:has(.view-once-card)) {
+body[data-bubble-style="classic"] #messages li.stacked.my-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox),
+body[data-bubble-style="classic"] #messages li.stacked.other-message .msg-bubble:not(.msg-bubble-media-only):not(.msg-bubble-xox) {
     border-radius: 8px;
 }
 
@@ -16236,9 +16238,8 @@ body[data-theme="midnight"],
     font-weight: 600;
 }
 
-/* v26: Lock Play AI game section — zero vertical scroll across all 11 games and phone heights */
-#room-list-screen.lobby-games-active .rooms-container,
-#room-list-screen:has(#play-ai-panel:not(.hidden)) .rooms-container {
+/* v26: Lock Play AI game section — use explicit class (avoid slow :has() full-tree recalc) */
+#room-list-screen.lobby-games-active .rooms-container {
     overflow: hidden !important;
     overscroll-behavior: none !important;
     touch-action: manipulation;
@@ -16248,8 +16249,7 @@ body[data-theme="midnight"],
     justify-content: center;
 }
 
-#room-list-screen.lobby-games-active .play-ai-panel,
-#room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-panel {
+#room-list-screen.lobby-games-active .play-ai-panel {
     width: 100%;
     flex: 1 1 auto;
     min-height: 0;
@@ -16260,8 +16260,7 @@ body[data-theme="midnight"],
     overscroll-behavior: none;
 }
 
-#room-list-screen.lobby-games-active .play-ai-canvas,
-#room-list-screen:has(#play-ai-panel:not(.hidden)) .play-ai-canvas {
+#room-list-screen.lobby-games-active .play-ai-canvas {
     gap: clamp(8px, 1.4vh, 14px) !important;
     min-height: 0;
 }
