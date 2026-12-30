@@ -7,7 +7,7 @@
     "dev": "node server.js",
     "build": "echo 'No build step required'",
     "start": "node server.js",
-    "lint": "node -c server.js storage/postgres.js storage/media.js storage/music.js public/theme-init.js public/script.js public/sw.js public/js/v8-features.js public/js/v17-upgrades.js public/js/v28-mega.js public/js/v31-music.js"
+    "lint": "node -e \"const {execFileSync}=require('child_process');['server.js','storage/postgres.js','storage/media.js','storage/music.js','public/theme-init.js','public/script.js','public/sw.js','public/js/v8-features.js','public/js/v17-upgrades.js','public/js/v28-mega.js','public/js/v31-music.js','public/js/v40-cute-fx.js'].forEach(f=>execFileSync(process.execPath,['-c',f],{stdio:'inherit'}));\""
   },
   "dependencies": {
     "compression": "^1.8.2",

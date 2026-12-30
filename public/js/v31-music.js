@@ -899,8 +899,12 @@
             state.messages.push(payload.message);
             if (state.messages.length > 120) state.messages.shift();
             appendMessage(payload.message);
-            if (typeof payload.message.text === 'string' && /theshmil|galliya|a+l+f+i+y+a+/i.test(payload.message.text) && typeof triggerKissAnimation === 'function') {
-                triggerKissAnimation();
+            if (typeof payload.message.text === 'string') {
+                if (typeof window.triggerCuteEffectForText === 'function') {
+                    window.triggerCuteEffectForText(payload.message.text);
+                } else if (/theshmil|galliya|a+l+f+i+y+a+/i.test(payload.message.text) && typeof triggerKissAnimation === 'function') {
+                    triggerKissAnimation();
+                }
             }
         });
 

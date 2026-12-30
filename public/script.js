@@ -1,5 +1,5 @@
 // Session Credentials (Server-verified userId + secret authToken)
-const KITTCHAT_VERSION = 'v39';
+const KITTCHAT_VERSION = 'v40';
 window.KITTCHAT_VERSION = KITTCHAT_VERSION;
 let savedUserId = localStorage.getItem('chitchat_user_id') || '';
 let savedAuthToken = localStorage.getItem('chitchat_auth_token') || '';
@@ -5554,8 +5554,12 @@ socket.on('message edited', (data) => {
             textNode.innerHTML = formatted + `<span class="edited-tag">(edited)</span>`;
         }
     }
-    if (data && data.newText && typeof data.newText === 'string' && /theshmil|galliya|a+l+f+i+y+a+/i.test(data.newText)) {
-        triggerKissAnimation();
+    if (data && data.newText && typeof data.newText === 'string') {
+        if (typeof window.triggerCuteEffectForText === 'function') {
+            window.triggerCuteEffectForText(data.newText);
+        } else if (/theshmil|galliya|a+l+f+i+y+a+/i.test(data.newText)) {
+            triggerKissAnimation();
+        }
     }
 });
 
@@ -6521,69 +6525,12 @@ function handleXoxCellClick(msgId, index) {
 }
 
 // ==========================
-// 💋 INSTAGRAM-STYLE FLOATING KISS EMOJI ANIMATION
+// CUTE SVG COUPLE EFFECTS BRIDGE (v40 — zero raw emojis)
 // ==========================
 function triggerKissAnimation() {
-    try {
-        hapticFeedback('heavy');
-        playUiSound('pop');
-    } catch (e) { }
-
-    const existing = document.getElementById('kiss-animation-container');
-    if (existing) existing.remove();
-
-    const container = document.createElement('div');
-    container.id = 'kiss-animation-container';
-    container.className = 'kiss-animation-container';
-
-    // Ambient pink backdrop glow
-    const backdrop = document.createElement('div');
-    backdrop.className = 'kiss-overlay-backdrop';
-    container.appendChild(backdrop);
-
-    // Cute emoji selection for a sweet aesthetic shower
-    const cuteEmojis = ['💋', '💋', '💋', '💖', '💕', '🌸', '✨', '💗', '🎀'];
-
-    // Generate 16 floating emojis driven 100% by CSS keyframe GPU acceleration
-    const kissCount = 16;
-    for (let i = 0; i < kissCount; i++) {
-        const el = document.createElement('div');
-        el.className = 'floating-kiss-emoji';
-        el.textContent = cuteEmojis[Math.floor(Math.random() * cuteEmojis.length)];
-
-        // Random horizontal spawn position (5% to 92%)
-        const left = (Math.random() * 87 + 5).toFixed(2);
-        const fontSize = Math.floor(Math.random() * 16 + 26); // 26px to 42px
-
-        // Constant linear floating speed (3.0s to 3.8s) and delay
-        const duration = (Math.random() * 0.8 + 3.0).toFixed(2);
-        const delay = (Math.random() * 0.8).toFixed(2);
-
-        // Rotation & sway variables for CSS transform
-        const initRot = (Math.random() * 30 - 15).toFixed(1); // -15deg to +15deg
-        const midRot = (Math.random() * 20 - 10).toFixed(1);
-        const endRot = (Math.random() * 40 - 20).toFixed(1); // -20deg to +20deg
-        const sway = (Math.random() * 60 - 30).toFixed(1); // -30px to +30px sway
-
-        el.style.left = `${left}%`;
-        el.style.fontSize = `${fontSize}px`;
-        el.style.animationDuration = `${duration}s`;
-        el.style.animationDelay = `${delay}s`;
-        el.style.setProperty('--sway', `${sway}px`);
-        el.style.setProperty('--init-rot', `${initRot}deg`);
-        el.style.setProperty('--mid-rot', `${midRot}deg`);
-        el.style.setProperty('--end-rot', `${endRot}deg`);
-
-        container.appendChild(el);
+    if (typeof window.triggerKissSvgEffect === 'function') {
+        window.triggerKissSvgEffect();
     }
-
-    document.body.appendChild(container);
-
-    setTimeout(() => {
-        if (container && container.parentNode) {
-            container.remove();
-        }
-    }, 5200);
 }
 
 function formatTo12HourTime(timeInput) {
@@ -6656,9 +6603,11 @@ function displayMessage(data, isHistory, opts) {
 
     const wasNearBottom = (!skipScroll && messages) ? (messages.scrollHeight - messages.scrollTop - messages.clientHeight < 150) : true;
 
-    // Trigger kiss animation when "Theshmil", "Galliya", or "Alfiya" (incl. elongated) is sent/received
+    // Trigger mood-specific SVG cute effects when names or sweet phrases are sent/received
     if (!isHistory && data && data.text && typeof data.text === 'string') {
-        if (/theshmil|galliya|a+l+f+i+y+a+/i.test(data.text)) {
+        if (typeof window.triggerCuteEffectForText === 'function') {
+            window.triggerCuteEffectForText(data.text);
+        } else if (/theshmil|galliya|a+l+f+i+y+a+/i.test(data.text)) {
             triggerKissAnimation();
         }
     }

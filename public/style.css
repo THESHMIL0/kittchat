@@ -6195,7 +6195,7 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
 }
 
 /* ====================================
-   💋 INSTAGRAM-STYLE 3 GLOWING KISS ANIMATION
+   LEGACY KISS ANIMATION FALLBACK (superseded by v40-cute-fx.css)
 ==================================== */
 .kiss-animation-container {
     position: fixed;
@@ -6234,7 +6234,7 @@ body[data-theme="dark"] .slider-notch:not(.passed) {
     }
 }
 
-/* Floating Kiss Emojis Shower - Hardware Accelerated GPU Keyframes */
+/* Legacy Floating Kiss Particle (unused after v40 SVG upgrade) */
 .floating-kiss-emoji {
     position: absolute;
     bottom: 0;
