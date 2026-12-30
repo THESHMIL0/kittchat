@@ -7,9 +7,10 @@
     "dev": "node server.js",
     "build": "echo 'No build step required'",
     "start": "node server.js",
-    "lint": "node -c server.js storage/postgres.js storage/media.js storage/music.js public/script.js public/sw.js public/js/v8-features.js public/js/v17-upgrades.js public/js/v28-mega.js public/js/v31-music.js"
+    "lint": "node -c server.js storage/postgres.js storage/media.js storage/music.js public/theme-init.js public/script.js public/sw.js public/js/v8-features.js public/js/v17-upgrades.js public/js/v28-mega.js public/js/v31-music.js"
   },
   "dependencies": {
+    "compression": "^1.8.2",
     "express": "^4.18.2",
     "express-rate-limit": "^8.7.0",
     "helmet": "^8.3.0",

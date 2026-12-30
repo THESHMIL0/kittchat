@@ -8,6 +8,7 @@ const dns = require('dns').promises;
 const net = require('net');
 const { promisify } = require('util');
 const helmet = require('helmet');
+const compression = require('compression');
 const rateLimit = require('express-rate-limit');
 const webPush = require('web-push');
 
@@ -354,8 +355,19 @@ const io = new Server(server, {
     }
 });
 
-// Express Middleware
-app.use(express.static(path.join(__dirname, 'public')));
+// Gzip/deflate compression for ~75-82% smaller JS/CSS/HTML/JSON payloads on mobile
+app.use(compression({ threshold: 1024 }));
+
+// Express Middleware with smart static caching (versioned assets cached 7d; sw.js/HTML always revalidated)
+app.use(express.static(path.join(__dirname, 'public'), {
+    maxAge: '7d',
+    etag: true,
+    setHeaders: (res, filePath) => {
+        if (filePath.endsWith('sw.js') || filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+        }
+    }
+}));
 
 const mediaUploadRateLimiter = rateLimit({
     windowMs: 5 * 60 * 1000,

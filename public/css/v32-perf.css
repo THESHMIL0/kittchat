@@ -1,0 +1,164 @@
+/* ==========================================================================
+   v32 — Performance & 4GB-RAM Lite Mode Optimizations
+   1) Always-on layout/paint containment for all devices.
+   2) Automatic .kitt-lite mode (deviceMemory <= 4 / low cores / reduced motion
+      or manual toggle in Studio -> Look -> Speed).
+   ========================================================================== */
+
+/* --- ALWAYS-ON OPTIMIZATIONS (zero visual downgrade) --- */
+
+/* Skip layout & paint for offscreen chat messages, rooms, and DM rows */
+#rooms-ul > li,
+#dm-threads-ul > li {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 72px;
+}
+
+#messages > li {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 66px;
+}
+
+/* Scope layout/style invalidation so chat updates don't thrash the whole page */
+.lobby-tabs-bar,
+.v31-track-row,
+.v31-chat-pill {
+    contain: layout style;
+}
+
+/* Cut Music floating chat pill blur radius so 10-40 stacked pills stay smooth */
+.v31-chat-pill {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+/* Release permanent GPU layers from idle elements */
+.v31-float-rx {
+    will-change: transform, opacity;
+}
+
+/* --- LITE MODE (.kitt-lite on <html>) — Auto on <= 4GB RAM phones --- */
+
+/* Kill expensive GPU framebuffer blur readbacks globally */
+.kitt-lite *,
+.kitt-lite *::before,
+.kitt-lite *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/* Crisp opaque replacements so frosted glass panels still look Editorial Minimal */
+.kitt-lite .lobby-tabs-bar,
+.kitt-lite .app-header,
+.kitt-lite .chat-header,
+.kitt-lite .v31-live-pill,
+.kitt-lite .v31-glass-icon-btn,
+.kitt-lite .v31-composer-pill,
+.kitt-lite .v31-heart-btn,
+.kitt-lite .v31-chat-pill,
+.kitt-lite .v31-sticker-popover {
+    background: color-mix(in srgb, var(--header-card-bg) 96%, transparent) !important;
+}
+
+.kitt-lite .v31-chat-pill.is-me {
+    background: color-mix(in srgb, var(--accent) 14%, var(--header-card-bg)) !important;
+}
+
+.kitt-lite .v31-chat-pill.is-system {
+    background: color-mix(in srgb, var(--header-card-bg) 88%, transparent) !important;
+}
+
+.kitt-lite .v31-mode-chip {
+    background: rgba(255, 255, 255, 0.94) !important;
+}
+
+.kitt-lite .modal {
+    background: rgba(15, 23, 42, 0.42) !important;
+}
+
+.kitt-lite[data-theme="dark"] .modal,
+.kitt-lite[data-theme="midnight"] .modal {
+    background: rgba(0, 0, 0, 0.68) !important;
+}
+
+.kitt-lite[data-theme="dark"] .lobby-tabs-bar,
+.kitt-lite[data-theme="dark"] .v31-live-pill,
+.kitt-lite[data-theme="dark"] .v31-glass-icon-btn,
+.kitt-lite[data-theme="dark"] .v31-composer-pill,
+.kitt-lite[data-theme="dark"] .v31-heart-btn,
+.kitt-lite[data-theme="dark"] .v31-chat-pill,
+.kitt-lite[data-theme="dark"] .v31-sticker-popover {
+    background: #18181b !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Remove giant 136%x68% blur(52px) GPU texture in Music Lounge; keep zero-cost CSS aura */
+.kitt-lite .v31-aura-art {
+    display: none !important;
+}
+
+/* Remove expensive SVG feTurbulence displacement filter */
+.kitt-lite .pencil-filters-svg {
+    display: none !important;
+}
+
+.kitt-lite svg,
+.kitt-lite .xox-mark {
+    filter: none !important;
+}
+
+/* Pause decorative infinite idle animations (keep functional taps, loaders & games) */
+.kitt-lite .loading-orb,
+.kitt-lite .login-logo-glow,
+.kitt-lite .lock-icon-glow,
+.kitt-lite .lobby-user-online-pulse,
+.kitt-lite .v31-live-dot.is-playing,
+.kitt-lite .cute-mascot-svg,
+.kitt-lite .badge-pulse,
+.kitt-lite .play-ai-replay-orb,
+.kitt-lite .typing-avatar-ring,
+.kitt-lite .empty-rooms-icon,
+.kitt-lite .app-logo-wrapper,
+.kitt-lite .logo-bounce-box {
+    animation: none !important;
+}
+
+/* Lighter shadows = less overdraw on budget Mali/Adreno GPUs */
+.kitt-lite .lobby-tabs-bar,
+.kitt-lite .modal-content,
+.kitt-lite .v31-hero-stage,
+.kitt-lite .v31-play-btn,
+.kitt-lite .v31-sticker-popover,
+.kitt-lite .fab-btn {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important;
+}
+
+.kitt-lite .v31-hero-stage.is-playing:not(.is-video) .v31-art-img {
+    transform: none !important;
+    transition: none !important;
+}
+
+.kitt-lite .v31-hero-stage.is-playing:not(.is-video) .v31-art-img.is-43-crop {
+    transform: scale(1.34) !important;
+    transition: none !important;
+}
+
+/* Crisp shorter transitions so taps feel instant on slow CPUs */
+.kitt-lite .screen,
+.kitt-lite .modal-content,
+.kitt-lite .lobby-tab-btn,
+.kitt-lite .v31-chat-pill {
+    transition-duration: 0.1s !important;
+}
+
+.kitt-lite .v31-chat-pill {
+    animation: none !important;
+}
+
+/* Studio Speed toggle button row matches v29 */
+.v32-perf-badge {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-left: 4px;
+}

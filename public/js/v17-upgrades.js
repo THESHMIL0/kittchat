@@ -273,7 +273,22 @@
     });
     const msgContainer = document.getElementById('messages');
     if (msgContainer) {
-        const speedObs = new MutationObserver(() => syncAllSpeedButtons(getSavedVoiceSpeed()));
+        const speedObs = new MutationObserver((muts) => {
+            let speed = null;
+            for (const m of muts) {
+                for (const n of m.addedNodes) {
+                    if (n.nodeType !== 1) continue;
+                    const btns = n.matches?.('.audio-speed-btn') ? [n] : n.querySelectorAll?.('.audio-speed-btn');
+                    if (btns && btns.length) {
+                        if (speed === null) speed = getSavedVoiceSpeed();
+                        btns.forEach(btn => {
+                            btn.dataset.speed = String(speed);
+                            btn.textContent = `${speed}x`;
+                        });
+                    }
+                }
+            }
+        });
         speedObs.observe(msgContainer, { childList: true });
     }
     syncAllSpeedButtons(getSavedVoiceSpeed());

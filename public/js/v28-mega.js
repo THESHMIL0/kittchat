@@ -401,10 +401,13 @@
         try { await navigator.clipboard.writeText(cp.dataset.copy); toast('Copied ' + cp.dataset.copy, 'success'); } catch (err) { }
     });
 
-    // #9 Live countdown ticker for reminder pills
+    // #9 Live countdown ticker for reminder pills (skip when hidden or none exist)
     setInterval(() => {
+        if (document.hidden) return;
+        const nodes = document.querySelectorAll('.v28-rem-time[data-ends]');
+        if (nodes.length === 0) return;
         const now = Date.now();
-        document.querySelectorAll('.v28-rem-time[data-ends]').forEach(el => {
+        nodes.forEach(el => {
             const rem = Math.max(0, Math.floor((Number(el.dataset.ends) - now) / 1000));
             if (rem === 0) { el.textContent = 'Done'; return; }
             const m = Math.floor(rem / 60), s = rem % 60;
@@ -630,6 +633,7 @@
             studioModal.querySelectorAll('[data-v28-wp]').forEach(b => b.classList.toggle('active', b.dataset.v28Wp === (localStorage.getItem(LS.wpSeasonal) || '')));
             studioModal.querySelectorAll('[data-v28-auto]').forEach(b => b.classList.toggle('active', b.dataset.v28Auto === (localStorage.getItem(LS.autoTheme) || 'manual')));
             studioModal.querySelectorAll('[data-v28-cmp]').forEach(b => b.classList.toggle('active', b.dataset.v28Cmp === (localStorage.getItem(LS.compress) || 'high')));
+            studioModal.querySelectorAll('[data-v32-lite]').forEach(b => b.classList.toggle('active', b.dataset.v32Lite === (localStorage.getItem('chitchat_lite_mode') || 'auto')));
             studioModal.querySelectorAll('[data-v28-lock]').forEach(b => b.classList.toggle('active', b.dataset.v28Lock === (localStorage.getItem(LS.autoLockMin) || '0')));
             switchStudioTab('look');
             openM(studioModal);
@@ -654,6 +658,11 @@
             if (t.dataset.v28Wp !== undefined) { localStorage.setItem(LS.wpSeasonal, t.dataset.v28Wp); applyPrefs(); studioModal.querySelectorAll('[data-v28-wp]').forEach(b => b.classList.toggle('active', b === t)); }
             if (t.dataset.v28Auto) { localStorage.setItem(LS.autoTheme, t.dataset.v28Auto); applyPrefs(); studioModal.querySelectorAll('[data-v28-auto]').forEach(b => b.classList.toggle('active', b === t)); }
             if (t.dataset.v28Cmp) { localStorage.setItem(LS.compress, t.dataset.v28Cmp); studioModal.querySelectorAll('[data-v28-cmp]').forEach(b => b.classList.toggle('active', b === t)); toast('Photos: ' + t.dataset.v28Cmp); }
+            if (t.dataset.v32Lite) {
+                const liteOn = typeof window.__setKittLiteMode === 'function' ? window.__setKittLiteMode(t.dataset.v32Lite) : false;
+                studioModal.querySelectorAll('[data-v32-lite]').forEach(b => b.classList.toggle('active', b === t));
+                toast(t.dataset.v32Lite === 'auto' ? `Speed: Auto (${liteOn ? 'Lite' : 'Full'})` : (liteOn ? 'Lite Mode ON' : 'Full Mode ON'));
+            }
             if (t.dataset.v28Lock !== undefined) { localStorage.setItem(LS.autoLockMin, t.dataset.v28Lock); studioModal.querySelectorAll('[data-v28-lock]').forEach(b => b.classList.toggle('active', b === t)); }
             if (t.dataset.av2) {
                 studioModal.querySelectorAll('.v28-av2-btn').forEach(b => b.classList.toggle('active', b === t));

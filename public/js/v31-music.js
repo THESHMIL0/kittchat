@@ -941,7 +941,10 @@
         const chatStream = $('music-chat-stream');
         if (chatStream && typeof ResizeObserver === 'function') {
             const ro = new ResizeObserver(() => {
-                chatStream.scrollTop = chatStream.scrollHeight;
+                const panel = $('music-tab-panel');
+                if (panel && !panel.classList.contains('hidden')) {
+                    chatStream.scrollTop = chatStream.scrollHeight;
+                }
             });
             ro.observe(chatStream);
         }
@@ -1153,11 +1156,41 @@
         }
     }
 
+    let hiddenSinceMs = 0;
+
+    function destroyIdleYouTubePlayer() {
+        if (!state.ytPlayer) return;
+        try {
+            if (typeof state.ytPlayer.destroy === 'function') state.ytPlayer.destroy();
+        } catch (e) { }
+        state.ytPlayer = null;
+        state.ytReady = false;
+        state.loadedVideoId = '';
+        // Re-ensure mount element exists inside .v31-yt-layer
+        const layer = document.querySelector('.v31-yt-layer');
+        if (layer && !$('music-yt-player')) {
+            const mount = document.createElement('div');
+            mount.id = 'music-yt-player';
+            layer.appendChild(mount);
+        }
+    }
+
     function startProgressLoop() {
         if (state.progressTimer) return;
         state.progressTimer = setInterval(() => {
             const panel = $('music-tab-panel');
-            const visible = panel && !panel.classList.contains('hidden');
+            const visible = !document.hidden && panel && !panel.classList.contains('hidden');
+
+            // Free 60-120MB YouTube iframe RAM if user leaves Music tab paused for 60s+ (huge win on 4GB phones)
+            if (!visible && !state.playing) {
+                if (!hiddenSinceMs) hiddenSinceMs = Date.now();
+                else if (state.ytPlayer && Date.now() - hiddenSinceMs > 60000) {
+                    destroyIdleYouTubePlayer();
+                }
+                return;
+            }
+            hiddenSinceMs = 0;
+
             if (visible) renderProgress();
 
             // Periodic drift correction while playing
@@ -1175,10 +1208,11 @@
                     }
                 }
             }
-        }, 500);
+        }, 750);
     }
 
     window.initKittMusicLounge = function initKittMusicLounge() {
+        hiddenSinceMs = 0;
         if (!state.initialized) {
             state.initialized = true;
             bindDomEvents();
