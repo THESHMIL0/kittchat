@@ -1,4 +1,6 @@
 // Session Credentials (Server-verified userId + secret authToken)
+const KITTCHAT_VERSION = 'v39';
+window.KITTCHAT_VERSION = KITTCHAT_VERSION;
 let savedUserId = localStorage.getItem('chitchat_user_id') || '';
 let savedAuthToken = localStorage.getItem('chitchat_auth_token') || '';
 
@@ -1807,6 +1809,39 @@ function updateSettingsModalUI() {
     if (typeof applyChatFontSize === 'function') {
         applyChatFontSize(savedFontSize);
     }
+
+    // Show exact installed app version & check live server for newer release
+    const verEl = document.getElementById('app-version-text');
+    const footerVerEl = document.getElementById('settings-version-footer');
+    const updateBtn = document.getElementById('btn-app-update');
+    if (verEl) verEl.textContent = `${KITTCHAT_VERSION} · Checking...`;
+    if (footerVerEl) footerVerEl.textContent = `KittChat ${KITTCHAT_VERSION}`;
+    if (updateBtn) updateBtn.classList.remove('has-update');
+    fetch('/sw.js', { cache: 'no-store' })
+        .then(r => r.ok ? r.text() : '')
+        .then(txt => {
+            const m = /CACHE_NAME\s*=\s*['"]kittchat-shell-(v\d+)['"]/.exec(txt || '');
+            if (!m) {
+                if (verEl) verEl.textContent = KITTCHAT_VERSION;
+                return;
+            }
+            const liveVer = m[1];
+            const curNum = parseInt(KITTCHAT_VERSION.slice(1), 10) || 0;
+            const liveNum = parseInt(liveVer.slice(1), 10) || 0;
+            if (liveNum > curNum) {
+                if (verEl) verEl.textContent = `${KITTCHAT_VERSION} → ${liveVer} available`;
+                if (updateBtn) {
+                    updateBtn.textContent = `Update ${liveVer}`;
+                    updateBtn.classList.add('has-update');
+                }
+            } else {
+                if (verEl) verEl.textContent = `${KITTCHAT_VERSION} · Up to date`;
+                if (updateBtn) updateBtn.textContent = 'Update';
+            }
+        })
+        .catch(() => {
+            if (verEl) verEl.textContent = KITTCHAT_VERSION;
+        });
 }
 
 // Close Settings page

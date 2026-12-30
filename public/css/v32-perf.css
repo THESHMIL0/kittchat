@@ -327,6 +327,23 @@
     padding-top: 8px !important;
 }
 
+/* v39 — Clean version footer & highlighted update pill */
+.v39-version-footer {
+    text-align: center;
+    padding: 8px 0 28px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--text-secondary);
+    opacity: 0.72;
+}
+
+#btn-app-update.has-update {
+    background: var(--accent) !important;
+    color: var(--text-inverse) !important;
+    font-weight: 700 !important;
+}
+
 .kitt-lite .v31-chat-pill {
     animation: none !important;
 }
