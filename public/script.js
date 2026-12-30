@@ -1,5 +1,5 @@
 // Session Credentials (Server-verified userId + secret authToken)
-const KITTCHAT_VERSION = 'v43';
+const KITTCHAT_VERSION = 'v44';
 window.KITTCHAT_VERSION = KITTCHAT_VERSION;
 let savedUserId = localStorage.getItem('chitchat_user_id') || '';
 let savedAuthToken = localStorage.getItem('chitchat_auth_token') || '';
@@ -2289,6 +2289,7 @@ if (backBtn) {
         clearChatSearchHighlights();
         if (socket) socket.emit('leave room');
         activeRoomId = null; activeRoomIsDM = false; activeDmPeer = null; activeRoomNicknames = {}; isGhostMode = false;
+        if (dmInboxDirty && lobbyTab === 'dm') { dmInboxDirty = false; renderDmInbox(); }
         if (ghostBtn) ghostBtn.classList.remove('active');
         currentlyTyping.clear();
         const headerDot = document.getElementById('chat-header-online-dot');
@@ -2436,6 +2437,17 @@ function startDirectMessage(targetUserId) {
         return;
     }
     hapticFeedback('medium');
+    const existingThread = Array.isArray(dmThreadsCache)
+        ? dmThreadsCache.find(t => t && t.peerUserId === cleanTargetId && t.roomId)
+        : null;
+    if (existingThread) {
+        window.__pendingUnreadRoom = existingThread.roomId;
+        window.__pendingUnreadCount = Number(existingThread.unreadCount || 0);
+        existingThread.unreadCount = 0;
+        updateLobbyTabBadges();
+        joinRoom(existingThread.roomId, '', false);
+        return;
+    }
     socket.emit('start dm', { targetUserId: cleanTargetId });
 }
 
@@ -2769,7 +2781,12 @@ if (socket) {
         dmPeopleCache = Array.isArray(payload.people) ? payload.people : [];
         updateLobbyTabBadges();
         updateNavPeerBadges();
-        renderDmInbox();
+        if (roomListScreen && !roomListScreen.classList.contains('hidden')) {
+            dmInboxDirty = false;
+            renderDmInbox();
+        } else {
+            dmInboxDirty = true;
+        }
 
         // Live-sync active DM peer online status if currently viewing that DM
         if (activeRoomIsDM && activeDmPeer && activeRoomId) {
@@ -2809,7 +2826,6 @@ if (socket) {
     socket.on('dm ready', (data) => {
         if (data && data.roomId) {
             lobbyTab = 'dm';
-            switchLobbyTab('dm');
             joinRoom(data.roomId, '', false);
         }
     });
@@ -2896,7 +2912,41 @@ if (joinRoomSubmit) {
 }
 
 const roomHistoryCache = new Map(); // Bounded instant-open cache (max 15 rooms)
+let dmInboxDirty = false;
 let roomPaginationState = { roomId: '', hasMore: false, oldestTs: 0, loading: false };
+
+function saveFastDmSnapshot(roomId, payload) {
+    if (!roomId || !String(roomId).startsWith('dm_') || !payload || !payload.room) return;
+    try {
+        const lightMsgs = (Array.isArray(payload.history) ? payload.history.slice(-20) : []).map(m => {
+            if (!m || typeof m !== 'object') return null;
+            const copy = { ...m };
+            if (typeof copy.uploadedImage === 'string' && copy.uploadedImage.length > 8000) return null;
+            if (typeof copy.audioData === 'string' && copy.audioData.length > 8000) return null;
+            if (typeof copy.videoData === 'string' && copy.videoData.length > 8000) return null;
+            return copy;
+        }).filter(Boolean);
+        const safeRoom = { ...payload.room };
+        if (typeof safeRoom.wallpaper === 'string' && safeRoom.wallpaper.length > 8000) safeRoom.wallpaper = null;
+        localStorage.setItem('fast_dm_' + roomId, JSON.stringify({
+            room: safeRoom,
+            history: lightMsgs,
+            hasMore: !!payload.hasMore,
+            oldestTs: Number(payload.oldestTs || 0)
+        }));
+    } catch (e) { /* quota safe */ }
+}
+
+function loadFastDmSnapshot(roomId) {
+    if (!roomId || !String(roomId).startsWith('dm_')) return null;
+    try {
+        const raw = localStorage.getItem('fast_dm_' + roomId);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.room && Array.isArray(parsed.history)) return parsed;
+    } catch (e) { }
+    return null;
+}
 
 function setRoomHistoryCache(roomId, payload) {
     if (!roomId || !payload) return;
@@ -2906,6 +2956,7 @@ function setRoomHistoryCache(roomId, payload) {
         const oldestKey = roomHistoryCache.keys().next().value;
         roomHistoryCache.delete(oldestKey);
     }
+    if (String(roomId).startsWith('dm_')) saveFastDmSnapshot(roomId, payload);
 }
 
 function syncLoadOlderButton() {
@@ -3042,14 +3093,26 @@ function joinRoom(roomId, password, isReconnect) {
         window.__pendingUnreadRoom = roomId;
         window.__pendingUnreadCount = Number(unreadCounts[roomId] || 0);
     }
-    if (!isReconnect && roomId && roomHistoryCache.has(roomId) && activeRoomId !== roomId) {
-        const cached = roomHistoryCache.get(roomId);
+    if (!isReconnect && roomId && activeRoomId !== roomId) {
+        const cached = roomHistoryCache.get(roomId) || loadFastDmSnapshot(roomId);
         if (cached && cached.room && Array.isArray(cached.history)) {
+            if (!roomHistoryCache.has(roomId)) roomHistoryCache.set(roomId, cached);
+            activeRoomId = roomId;
+            activeRoomIsDM = !!cached.room.isDM;
+            activeDmPeer = cached.room.peer || null;
+            activeRoomNicknames = (activeRoomIsDM && cached.room.nicknames && typeof cached.room.nicknames === 'object')
+                ? { ...cached.room.nicknames }
+                : {};
             showScreenAnimated(chatScreen, 'forward');
             updateGroupHeader(cached.room);
+            if (activeRoomIsDM) {
+                baseOnlineText = formatDmStatusText(activeDmPeer);
+                updateHeaderSubtitle();
+            }
+            const cachedWp = cached.room.wallpaper || localStorage.getItem('wallpaper_' + roomId) || localStorage.getItem('chitchat_global_wallpaper');
+            applyChatWallpaper(cachedWp);
             messages.innerHTML = '';
             window.__lastRenderedDateKey = '';
-            activeRoomId = roomId;
             roomPaginationState = {
                 roomId,
                 hasMore: !!cached.hasMore,
@@ -3060,6 +3123,29 @@ function joinRoom(roomId, password, isReconnect) {
             syncLoadOlderButton();
             checkEmptyMessages();
             pinMessagesToBottom(900);
+        } else if (String(roomId).startsWith('dm_')) {
+            const t = Array.isArray(dmThreadsCache) ? dmThreadsCache.find(x => x && x.roomId === roomId) : null;
+            if (t) {
+                activeRoomId = roomId;
+                activeRoomIsDM = true;
+                activeDmPeer = {
+                    userId: t.peerUserId,
+                    name: t.peerName,
+                    avatar: t.peerAvatar,
+                    about: t.peerAbout,
+                    isOnline: !!t.peerIsOnline,
+                    activity: t.peerActivity || 'chat',
+                    lastSeen: t.peerLastSeen || 0
+                };
+                activeRoomNicknames = (t.nicknames && typeof t.nicknames === 'object') ? { ...t.nicknames } : {};
+                showScreenAnimated(chatScreen, 'forward');
+                updateGroupHeader({ id: roomId, name: t.peerName, logo: t.peerAvatar, isDM: true, peer: activeDmPeer });
+                baseOnlineText = formatDmStatusText(activeDmPeer);
+                updateHeaderSubtitle();
+                applyChatWallpaper(localStorage.getItem('wallpaper_' + roomId) || localStorage.getItem('chitchat_global_wallpaper'));
+                messages.innerHTML = '';
+                window.__lastRenderedDateKey = '';
+            }
         }
     }
     socket.emit('join room', { roomId, password, user: currentUser, isReconnect });
@@ -3114,7 +3200,6 @@ socket.on('chat history', (data) => {
     emitUserActivity('chat');
     if (activeRoomIsDM) {
         lobbyTab = 'dm';
-        switchLobbyTab('dm');
     } else {
         renderRoomList();
     }

@@ -3192,6 +3192,7 @@ io.on('connection', (socket) => {
 
         const dmRoomId = getDmRoomId(verifiedUserId, targetUserId);
         let dmRoom = rooms.get(dmRoomId);
+        const isNewDmRoom = !dmRoom;
 
         if (!dmRoom) {
             const targetSafety = getSafetyRecord(targetUserId);
@@ -3246,7 +3247,7 @@ io.on('connection', (socket) => {
         }
         scheduleDataSave();
 
-        emitDmListToUser(verifiedUserId);
+        if (isNewDmRoom) emitDmListToUser(verifiedUserId);
         socket.emit('dm ready', { roomId: dmRoomId, peer: peerProfile });
     });
 
@@ -3403,20 +3404,22 @@ io.on('connection', (socket) => {
                 (dbErr) => { if (dbErr) console.error('Upsert user error:', dbErr.message); }
             );
 
-            // Deliver any pending public sent messages to this joining recipient
+            // Deliver pending sent messages via indexed tail scan (last 60 messages of this room only)
             const newlyDeliveredIds = [];
-            historyStore.forEach(h => {
-                if (h.roomId === room.id) {
-                    try {
-                        const m = typeof h.data === 'string' ? JSON.parse(h.data) : h.data;
-                        if (m && !m.isPrivateAI && m.userId !== verifiedUserId && m.status === 'sent') {
-                            m.status = 'delivered';
-                            h.data = JSON.stringify(m);
-                            newlyDeliveredIds.push(m.id);
-                        }
-                    } catch (e) { }
-                }
-            });
+            const deliverBucket = historyByRoom.get(room.id) || [];
+            const deliverFrom = Math.max(0, deliverBucket.length - 60);
+            for (let di = deliverBucket.length - 1; di >= deliverFrom; di--) {
+                const h = deliverBucket[di];
+                if (!h || !h.data) continue;
+                try {
+                    const m = typeof h.data === 'string' ? JSON.parse(h.data) : h.data;
+                    if (m && !m.isPrivateAI && m.userId !== verifiedUserId && m.status === 'sent') {
+                        m.status = 'delivered';
+                        h.data = JSON.stringify(m);
+                        newlyDeliveredIds.push(m.id);
+                    }
+                } catch (e) { }
+            }
             if (newlyDeliveredIds.length > 0) {
                 scheduleDataSave();
                 io.to(room.id).emit('messages delivered', { roomId: room.id, msgIds: newlyDeliveredIds });
@@ -3480,7 +3483,7 @@ io.on('connection', (socket) => {
                 hasMore,
                 oldestTs
             });
-            if (room.isDM) {
+            if (room.isDM && !data.isReconnect) {
                 emitDmListToUser(verifiedUserId);
             }
 
